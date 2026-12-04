@@ -1,0 +1,12 @@
+{
+  "skills": {
+    "java-junit": {
+      "commit": "43a11657b19afaa96568f4736a14f80583b8f583",
+      "computedHash": "53d2be39e3fe25b0d3b5f2aa5fee78689b8e1c63d31bb96150190d31429b60fd",
+      "skillPath": "skills/java-junit/SKILL.md",
+      "source": "github/awesome-copilot",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
