@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Share2 } from 'lucide-react'
 import chatService from '../services/chatService'
 
 export default function ShareButton({ postId, post, onShareClick }) {
@@ -89,22 +90,10 @@ export default function ShareButton({ postId, post, onShareClick }) {
       {/* Share Button */}
       <button
         onClick={handleOpenModal}
-        className="flex items-center gap-1.5 px-2 py-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-slate-800 transition-colors group"
+        className="flex items-center justify-center px-1 py-1.5 rounded-xl hover:bg-violet-500/10 transition-colors group text-slate-600 dark:text-slate-400 hover:text-violet-500"
         title="Chia sẻ bài viết"
       >
-        <svg
-          className="w-5 h-5 text-gray-600 dark:text-slate-400"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2.5"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          viewBox="0 0 24 24"
-        >
-          {/* Curved share arrow like the reference image */}
-          <path d="M4 12c0-4.4 3.6-8 8-8s8 3.6 8 8"/>
-          <polyline points="18 5 22 9 18 13"/>
-        </svg>
+        <Share2 size={20} strokeWidth={1.75} />
       </button>
 
       {/* Share Modal - Large centered modal */}

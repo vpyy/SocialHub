@@ -6,20 +6,6 @@ import apiClient from './api';
  */
 const postService = {
   /**
-   * Search posts by keyword
-   */
-  searchPosts: async (keyword, page = 0, size = 20) => {
-    try {
-      const response = await apiClient.get('/posts/search', {
-        params: { q: keyword, page, size }
-      })
-      return response.data
-    } catch (error) {
-      throw error
-    }
-  },
-
-  /**
    * Create a new post
    * @param {Object} postData - Post data (content, media, hashtags, visibility)
    * @returns {Promise<Object>} Created post
@@ -42,23 +28,6 @@ const postService = {
   getFeed: async (page = 0, size = 20) => {
     try {
       const response = await apiClient.get('/posts/feed', {
-        params: { page, size }
-      });
-      return response.data;
-    } catch (error) {
-      throw error;
-    }
-  },
-
-  /**
-   * Get public feed (explore)
-   * @param {number} page - Page number (0-indexed)
-   * @param {number} size - Number of posts per page
-   * @returns {Promise<Object>} Paginated public feed data
-   */
-  getPublicFeed: async (page = 0, size = 20) => {
-    try {
-      const response = await apiClient.get('/posts/public', {
         params: { page, size }
       });
       return response.data;
@@ -138,6 +107,62 @@ const postService = {
       const response = await apiClient.get(`/posts/user/${userId}`, {
         params: { page, size }
       });
+      return response.data;
+    } catch (error) {
+      throw error;
+    }
+  },
+
+  /**
+   * Upload a single media file
+   * @param {File} file - File to upload
+   * @returns {Promise<Object>} Upload response with media URL
+   */
+  uploadMedia: async (file) => {
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      const response = await apiClient.post('/media/upload', formData, {
+        headers: {
+          'Content-Type': 'multipart/form-data'
+        }
+      });
+      return response.data;
+    } catch (error) {
+      throw error;
+    }
+  },
+
+  /**
+   * Upload multiple media files
+   * @param {File[]} files - Array of files to upload
+   * @returns {Promise<Object>} Upload response with array of media URLs
+   */
+  uploadMediaBatch: async (files) => {
+    try {
+      const formData = new FormData();
+      files.forEach((file, index) => {
+        formData.append('files', file);
+      });
+      const response = await apiClient.post('/media/upload/batch', formData, {
+        headers: {
+          'Content-Type': 'multipart/form-data'
+        }
+      });
+      return response.data;
+    } catch (error) {
+      throw error;
+    }
+  },
+
+  /**
+   * Toggle repost (share) for a post
+   * @param {string} postId - Post ID
+   * @returns {Promise<Object>} Repost response
+   */
+  toggleRepost: async (postId) => {
+    try {
+      const response = await apiClient.post(`/posts/${postId}/repost`);
       return response.data;
     } catch (error) {
       throw error;

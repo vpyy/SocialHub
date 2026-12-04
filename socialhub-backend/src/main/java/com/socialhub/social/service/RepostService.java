@@ -1,5 +1,6 @@
 package com.socialhub.social.service;
 
+import com.socialhub.common.exception.ResourceNotFoundException;
 import com.socialhub.post.document.Post;
 import com.socialhub.post.repository.PostRepository;
 import com.socialhub.social.document.Repost;
@@ -30,7 +31,7 @@ public class RepostService {
     public Map<String, Object> toggleRepost(String userId, String postId) {
         // Validate post exists
         Post post = postRepository.findById(postId)
-                .orElseThrow(() -> new IllegalArgumentException("Post not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Post not found"));
 
         Optional<Repost> existing = repostRepository.findByUserIdAndPostId(userId, postId);
         boolean nowReposted;

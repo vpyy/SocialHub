@@ -1,274 +1,242 @@
-import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
-import PostCard from "../components/PostCard";
-
-const API_BASE = "http://localhost:8080/api";
+import { useState, useEffect } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
+import { motion, useReducedMotion } from 'framer-motion'
+import {
+  Compass, TrendingUp, UserSearch, UserPlus, UserCheck,
+  AlertCircle, Loader2, RefreshCw
+} from 'lucide-react'
+import PostCard from '../components/PostCard'
+import discoverService from '../services/discoverService'
+import userService from '../services/userService'
 
 export default function Discover() {
-  const navigate = useNavigate();
-  const token = localStorage.getItem("token");
+  const { t } = useTranslation()
+  const navigate = useNavigate()
+  const shouldReduceMotion = useReducedMotion()
+  const token = localStorage.getItem('token')
 
   // Tab state: 'users' | 'posts'
-  const [activeTab, setActiveTab] = useState("posts");
+  const [activeTab, setActiveTab] = useState('posts')
 
   // Posts state
-  const [popularPosts, setPopularPosts] = useState([]);
-  const [postsLoading, setPostsLoading] = useState(false);
-  const [postsError, setPostsError] = useState("");
+  const [popularPosts, setPopularPosts] = useState([])
+  const [postsLoading, setPostsLoading] = useState(false)
+  const [postsError, setPostsError] = useState('')
 
   // Users state
-  const [suggestedUsers, setSuggestedUsers] = useState([]);
-  const [usersLoading, setUsersLoading] = useState(false);
-  const [usersError, setUsersError] = useState("");
+  const [suggestedUsers, setSuggestedUsers] = useState([])
+  const [usersLoading, setUsersLoading] = useState(false)
+  const [usersError, setUsersError] = useState('')
 
   // Follow action loading state
-  const [followingIds, setFollowingIds] = useState(new Set());
-  const [followActionLoadingId, setFollowActionLoadingId] = useState(null);
+  const [followingIds, setFollowingIds] = useState(new Set())
+  const [followActionLoadingId, setFollowActionLoadingId] = useState(null)
 
-  // ──────────────────────────────────────────────────────
-  // Fetch Popular Posts
-  // ──────────────────────────────────────────────────────
   useEffect(() => {
-    if (activeTab === "posts") {
-      fetchPopularPosts();
+    if (activeTab === 'posts') {
+      fetchPopularPosts()
     }
-  }, [activeTab]);
+  }, [activeTab])
 
   const fetchPopularPosts = async () => {
-    setPostsLoading(true);
-    setPostsError("");
+    setPostsLoading(true)
+    setPostsError('')
     try {
-      const headers = { "Content-Type": "application/json" };
-      if (token) headers["Authorization"] = `Bearer ${token}`;
-
-      const res = await fetch(`${API_BASE}/discover/popular-posts?limit=20`, {
-        headers,
-      });
-      const data = await res.json();
-
-      if (data.success) {
-        setPopularPosts(data.data || []);
-      } else {
-        setPostsError(data.message || "Không thể tải bài viết");
-      }
+      const data = await discoverService.getPopularPosts(20)
+      setPopularPosts(Array.isArray(data) ? data : [])
     } catch (err) {
-      setPostsError("Lỗi kết nối: " + err.message);
+      setPostsError(err?.response?.data?.message || t('discover.loadPostsError'))
     } finally {
-      setPostsLoading(false);
+      setPostsLoading(false)
     }
-  };
+  }
 
-  // ──────────────────────────────────────────────────────
-  // Fetch Suggested Users
-  // ──────────────────────────────────────────────────────
   useEffect(() => {
-    if (activeTab === "users") {
+    if (activeTab === 'users') {
       if (!token) {
-        setUsersError("Vui lòng đăng nhập để xem gợi ý người dùng");
-        return;
+        setUsersError(t('discover.loginToSeeSuggestionsDesc'))
+        return
       }
-      fetchSuggestedUsers();
+      fetchSuggestedUsers()
     }
-  }, [activeTab]);
+  }, [activeTab])
 
   const fetchSuggestedUsers = async () => {
-    setUsersLoading(true);
-    setUsersError("");
+    setUsersLoading(true)
+    setUsersError('')
     try {
-      const headers = {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-      };
-
-      const res = await fetch(`${API_BASE}/discover/suggested-users?limit=20`, {
-        headers,
-      });
-      const data = await res.json();
-
-      if (data.success) {
-        setSuggestedUsers(data.data || []);
-        // Initialize following state from the response
-        const initialFollowing = new Set(
-          (data.data || [])
-            .filter((user) => user.isFollowing)
-            .map((user) => user.id)
-        );
-        setFollowingIds(initialFollowing);
-      } else {
-        setUsersError(data.message || "Không thể tải gợi ý người dùng");
-      }
+      const data = await discoverService.getSuggestedUsers(20)
+      const list = Array.isArray(data) ? data : []
+      setSuggestedUsers(list)
+      const initialFollowing = new Set(
+        list.filter((user) => user.isFollowing).map((user) => user.id)
+      )
+      setFollowingIds(initialFollowing)
     } catch (err) {
-      setUsersError("Lỗi kết nối: " + err.message);
+      setUsersError(err?.response?.data?.message || t('discover.loadUsersError'))
     } finally {
-      setUsersLoading(false);
+      setUsersLoading(false)
     }
-  };
+  }
 
-  // ──────────────────────────────────────────────────────
-  // Handle Follow/Unfollow
-  // ──────────────────────────────────────────────────────
   const handleToggleFollow = async (userId) => {
     if (!token) {
-      navigate("/login");
-      return;
+      navigate('/login')
+      return
     }
 
-    setFollowActionLoadingId(userId);
+    setFollowActionLoadingId(userId)
     try {
-      const res = await fetch(`${API_BASE}/users/${userId}/follow`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-      });
-      const data = await res.json();
+      const data = await userService.toggleFollow(userId)
+      const isNowFollowing = Boolean(data?.following)
 
-      if (res.ok && data.success) {
-        const isNowFollowing = data.data.following;
-        
-        // Update UI
-        if (isNowFollowing) {
-          setFollowingIds((prev) => new Set([...prev, userId]));
-        } else {
-          setFollowingIds((prev) => {
-            const newSet = new Set(prev);
-            newSet.delete(userId);
-            return newSet;
-          });
-        }
-
-        // Update the suggested users list
-        setSuggestedUsers((prev) =>
-          prev.map((user) =>
-            user.id === userId ? { ...user, isFollowing: isNowFollowing } : user
-          )
-        );
+      if (isNowFollowing) {
+        setFollowingIds((prev) => new Set([...prev, userId]))
       } else {
-        alert(data.message || "Không thể thực hiện thao tác follow");
+        setFollowingIds((prev) => {
+          const newSet = new Set(prev)
+          newSet.delete(userId)
+          return newSet
+        })
       }
+
+      setSuggestedUsers((prev) =>
+        prev.map((user) =>
+          user.id === userId ? { ...user, isFollowing: isNowFollowing } : user
+        )
+      )
     } catch (err) {
-      console.error("Follow error:", err);
-      alert("Lỗi kết nối khi follow");
+      console.error('Follow error:', err)
+      alert(err?.response?.data?.message || t('common.error'))
     } finally {
-      setFollowActionLoadingId(null);
+      setFollowActionLoadingId(null)
     }
-  };
-
-  // ──────────────────────────────────────────────────────
-  // Render: Loading State
-  // ──────────────────────────────────────────────────────
-  if (activeTab === "posts" && postsLoading) {
-    return (
-      <section className="flex-1 w-full max-w-5xl mx-auto border-x border-gray-200 dark:border-gray-800 min-h-screen pb-20 bg-white dark:bg-gray-950 p-4">
-        <div className="flex justify-center items-center py-12">
-          <div className="inline-block w-6 h-6 border-2 border-indigo-600 dark:border-indigo-400 border-t-transparent rounded-full animate-spin"></div>
-        </div>
-      </section>
-    );
   }
 
-  if (activeTab === "users" && usersLoading) {
-    return (
-      <section className="flex-1 w-full max-w-5xl mx-auto border-x border-gray-200 dark:border-gray-800 min-h-screen pb-20 bg-white dark:bg-gray-950 p-4">
-        <div className="flex justify-center items-center py-12">
-          <div className="inline-block w-6 h-6 border-2 border-indigo-600 dark:border-indigo-400 border-t-transparent rounded-full animate-spin"></div>
-        </div>
-      </section>
-    );
-  }
+  const isLoadingCurrent =
+    (activeTab === 'posts' && postsLoading) ||
+    (activeTab === 'users' && usersLoading)
 
   return (
-    <section className="flex-1 w-full max-w-5xl mx-auto border-x border-gray-200 dark:border-gray-800 min-h-screen pb-20 flex flex-col bg-white dark:bg-gray-950">
-      {/* Header */}
-      <div className="sticky top-0 z-20 bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800 px-4 md:px-6 py-3 backdrop-blur-md">
-        <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
-          Khám phá
-        </h1>
-        <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
-          Khám phá những bài viết, người dùng và nội dung mới
-        </p>
-      </div>
+    <section className="w-full max-w-4xl mx-auto min-h-screen pb-24 px-3 sm:px-4 flex flex-col">
+      {/* Sticky Glass Header + Tabs */}
+      <header className="sticky top-0 z-20 mb-5 rounded-2xl bg-white/60 dark:bg-white/5 backdrop-blur-xl border border-white/40 dark:border-white/10 shadow-lg shadow-black/5 px-4 sm:px-6 py-4">
+        <div className="flex items-center justify-between gap-3 mb-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-indigo-500 to-purple-600 text-white flex items-center justify-center shadow-md shrink-0">
+              <Compass size={20} />
+            </div>
+            <div className="min-w-0">
+              <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-slate-100 truncate">
+                {t('discover.title')}
+              </h1>
+              <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 truncate">
+                {t('discover.subtitle')}
+              </p>
+            </div>
+          </div>
 
-      {/* Tabs */}
-      <div className="flex border-b border-gray-200 dark:border-gray-800 sticky top-[70px] bg-white dark:bg-gray-900 z-10">
-        <button
-          onClick={() => setActiveTab("posts")}
-          className={`flex-1 py-3.5 text-center text-sm font-semibold transition-all relative ${
-            activeTab === "posts"
-              ? "text-indigo-600 dark:text-indigo-400 font-bold"
-              : "text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
-          }`}
-        >
-          <span>Bài viết nổi bật</span>
-          {activeTab === "posts" && (
-            <div className="absolute bottom-0 left-1/4 right-1/4 h-1 bg-indigo-600 dark:bg-indigo-400 rounded-full"></div>
-          )}
-        </button>
+          <button
+            onClick={() => (activeTab === 'posts' ? fetchPopularPosts() : fetchSuggestedUsers())}
+            className="p-2 rounded-xl bg-white/50 dark:bg-white/10 hover:bg-white/80 dark:hover:bg-white/20 text-slate-700 dark:text-slate-200 transition-colors shrink-0"
+            title={t('messages.retry')}
+          >
+            <RefreshCw size={18} className={isLoadingCurrent ? 'animate-spin' : ''} />
+          </button>
+        </div>
 
-        <button
-          onClick={() => setActiveTab("users")}
-          className={`flex-1 py-3.5 text-center text-sm font-semibold transition-all relative ${
-            activeTab === "users"
-              ? "text-indigo-600 dark:text-indigo-400 font-bold"
-              : "text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
-          }`}
-        >
-          <span>Gợi ý mới</span>
-          {activeTab === "users" && (
-            <div className="absolute bottom-0 left-1/4 right-1/4 h-1 bg-indigo-600 dark:bg-indigo-400 rounded-full"></div>
-          )}
-        </button>
-      </div>
+        {/* Glass Pill Tabs */}
+        <div className="flex gap-2 p-1 rounded-2xl bg-white/40 dark:bg-white/5 border border-white/30 dark:border-white/10">
+          <button
+            onClick={() => setActiveTab('posts')}
+            className={`flex-1 py-2.5 px-4 rounded-xl text-sm font-semibold transition-all flex items-center justify-center gap-2 ${
+              activeTab === 'posts'
+                ? 'bg-gradient-to-r from-indigo-600 to-purple-600 text-white shadow-md'
+                : 'text-slate-700 dark:text-slate-300 hover:bg-white/40 dark:hover:bg-white/10'
+            }`}
+          >
+            <TrendingUp size={18} />
+            <span>{t('discover.popularPosts')}</span>
+          </button>
+
+          <button
+            onClick={() => setActiveTab('users')}
+            className={`flex-1 py-2.5 px-4 rounded-xl text-sm font-semibold transition-all flex items-center justify-center gap-2 ${
+              activeTab === 'users'
+                ? 'bg-gradient-to-r from-indigo-600 to-purple-600 text-white shadow-md'
+                : 'text-slate-700 dark:text-slate-300 hover:bg-white/40 dark:hover:bg-white/10'
+            }`}
+          >
+            <UserSearch size={18} />
+            <span>{t('discover.suggestedUsers')}</span>
+          </button>
+        </div>
+      </header>
 
       {/* Content */}
-      <div className="flex-1">
+      <motion.div
+        key={activeTab}
+        initial={shouldReduceMotion ? false : { opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.22 }}
+        className="flex-1"
+      >
         {/* ─── Posts Tab ─── */}
-        {activeTab === "posts" && (
-          <div>
-            {postsError && (
-              <div className="p-4 m-4 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg text-red-700 dark:text-red-400 text-sm">
-                {postsError}
+        {activeTab === 'posts' && (
+          <div className="space-y-4">
+            {postsLoading && (
+              <div className="glass p-12 flex flex-col items-center justify-center gap-3">
+                <Loader2 size={28} className="animate-spin text-indigo-600 dark:text-indigo-400" />
+                <p className="text-sm text-slate-700 dark:text-slate-300">{t('common.loading')}</p>
               </div>
             )}
 
-            {popularPosts && popularPosts.length > 0 ? (
-              <div className="divide-y divide-gray-200 dark:divide-gray-800">
+            {postsError && !postsLoading && (
+              <div className="glass p-6 border-rose-300/60 dark:border-rose-500/30 flex items-center justify-between gap-4">
+                <div className="flex items-center gap-3 text-rose-700 dark:text-rose-300 text-sm">
+                  <AlertCircle size={20} className="shrink-0" />
+                  <span>{postsError}</span>
+                </div>
+                <button
+                  onClick={fetchPopularPosts}
+                  className="px-4 py-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 text-white text-xs font-semibold hover:scale-[1.02] transition-transform shrink-0"
+                >
+                  {t('messages.retry')}
+                </button>
+              </div>
+            )}
+
+            {!postsLoading && !postsError && popularPosts.length > 0 && (
+              <div className="space-y-4">
                 {popularPosts.map((item) => (
-                  <div
-                    key={item.post.id}
-                    className="p-4 border-b border-gray-200 dark:border-gray-800 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
-                  >
+                  <div key={item.post.id} className="space-y-2">
                     <PostCard
                       post={item.post}
                       onLike={() => fetchPopularPosts()}
                       onBookmark={() => {}}
                     />
-
-                    {/* Engagement badge */}
-                    <div className="mt-2 flex items-center gap-2 text-xs text-gray-600 dark:text-gray-400">
-                      <span className="material-symbols-outlined text-[14px]">
-                        trending_up
-                      </span>
+                    <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-white/50 dark:bg-white/10 border border-white/30 dark:border-white/10 text-xs font-medium text-slate-700 dark:text-slate-200 ml-2">
+                      <TrendingUp size={14} className="text-indigo-600 dark:text-indigo-400" />
                       <span>
-                        {item.totalEngagement} lượt tương tác
+                        {item.totalEngagement} {t('discover.engagements')}
                       </span>
                     </div>
                   </div>
                 ))}
               </div>
-            ) : (
-              <div className="py-16 text-center px-4">
-                <div className="w-14 h-14 rounded-2xl bg-gray-100 dark:bg-gray-800 flex items-center justify-center text-gray-400 dark:text-gray-500 mx-auto mb-3">
-                  <span className="material-symbols-outlined text-[30px]">
-                    trending_up
-                  </span>
+            )}
+
+            {!postsLoading && !postsError && popularPosts.length === 0 && (
+              <div className="glass py-16 text-center px-4">
+                <div className="w-14 h-14 rounded-2xl bg-indigo-100/80 dark:bg-indigo-900/40 flex items-center justify-center text-indigo-600 dark:text-indigo-300 mx-auto mb-3">
+                  <TrendingUp size={28} />
                 </div>
-                <h3 className="text-base font-bold text-gray-900 dark:text-white">
-                  Chưa có bài viết nổi bật
+                <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
+                  {t('discover.noPopularPosts')}
                 </h3>
-                <p className="text-gray-600 dark:text-gray-400 text-sm mt-1 max-w-xs mx-auto">
-                  Hãy quay lại sau để xem những bài viết được nhiều người tương tác
+                <p className="text-slate-600 dark:text-slate-300 text-sm mt-1 max-w-xs mx-auto">
+                  {t('discover.noPopularPostsDesc')}
                 </p>
               </div>
             )}
@@ -276,122 +244,152 @@ export default function Discover() {
         )}
 
         {/* ─── Users Tab ─── */}
-        {activeTab === "users" && (
+        {activeTab === 'users' && (
           <div>
-            {usersError && (
-              <div className="p-4 m-4 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg text-red-700 dark:text-red-400 text-sm">
-                {usersError}
+            {usersLoading && (
+              <div className="glass p-12 flex flex-col items-center justify-center gap-3">
+                <Loader2 size={28} className="animate-spin text-indigo-600 dark:text-indigo-400" />
+                <p className="text-sm text-slate-700 dark:text-slate-300">{t('common.loading')}</p>
+              </div>
+            )}
+
+            {usersError && !usersLoading && token && (
+              <div className="glass p-6 mb-4 border-rose-300/60 dark:border-rose-500/30 flex items-center justify-between gap-4">
+                <div className="flex items-center gap-3 text-rose-700 dark:text-rose-300 text-sm">
+                  <AlertCircle size={20} className="shrink-0" />
+                  <span>{usersError}</span>
+                </div>
+                <button
+                  onClick={fetchSuggestedUsers}
+                  className="px-4 py-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 text-white text-xs font-semibold hover:scale-[1.02] transition-transform shrink-0"
+                >
+                  {t('messages.retry')}
+                </button>
               </div>
             )}
 
             {!token ? (
-              <div className="py-16 text-center px-4">
-                <div className="w-14 h-14 rounded-2xl bg-gray-100 dark:bg-gray-800 flex items-center justify-center text-gray-400 dark:text-gray-500 mx-auto mb-3">
-                  <span className="material-symbols-outlined text-[30px]">
-                    person_search
-                  </span>
+              <div className="glass py-16 text-center px-4">
+                <div className="w-14 h-14 rounded-2xl bg-indigo-100/80 dark:bg-indigo-900/40 flex items-center justify-center text-indigo-600 dark:text-indigo-300 mx-auto mb-3">
+                  <UserSearch size={28} />
                 </div>
-                <h3 className="text-base font-bold text-gray-900 dark:text-white">
-                  Đăng nhập để xem gợi ý
+                <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
+                  {t('discover.loginToSeeSuggestions')}
                 </h3>
-                <p className="text-gray-600 dark:text-gray-400 text-sm mt-1 max-w-xs mx-auto">
-                  Hãy đăng nhập để nhận gợi ý những người dùng phù hợp với bạn
+                <p className="text-slate-600 dark:text-slate-300 text-sm mt-1 max-w-xs mx-auto">
+                  {t('discover.loginToSeeSuggestionsDesc')}
                 </p>
                 <button
-                  onClick={() => navigate("/login")}
-                  className="mt-4 px-6 py-2 bg-indigo-600 dark:bg-indigo-600 text-white rounded-full hover:bg-indigo-700 dark:hover:bg-indigo-700 transition-colors font-semibold text-sm"
+                  onClick={() => navigate('/login')}
+                  className="mt-4 px-6 py-2.5 bg-gradient-to-r from-indigo-600 to-purple-600 text-white rounded-xl hover:scale-[1.02] hover:shadow-lg transition-all font-semibold text-sm"
                 >
-                  Đăng nhập
+                  {t('auth.login')}
                 </button>
               </div>
-            ) : suggestedUsers && suggestedUsers.length > 0 ? (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 p-4">
-                {suggestedUsers.map((user) => (
-                  <div
-                    key={user.id}
-                    className="p-4 rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 hover:shadow-md dark:hover:shadow-gray-800 transition-all"
-                  >
-                    {/* User Info */}
-                    <div className="flex items-center gap-3 mb-3">
-                      <img
-                        src={
-                          user.avatarUrl ||
-                          "https://via.placeholder.com/48?text=User"
-                        }
-                        alt={user.displayName}
-                        className="w-12 h-12 rounded-full object-cover border border-gray-300 dark:border-gray-700"
-                      />
-                      <div className="flex-1 min-w-0">
-                        <h3 className="font-bold text-gray-900 dark:text-white truncate">
-                          {user.displayName || user.username}
-                        </h3>
-                        <p className="text-xs text-gray-600 dark:text-gray-400 truncate">
-                          @{user.username}
-                        </p>
-                      </div>
-                    </div>
-
-                    {/* Bio */}
-                    {user.bio && (
-                      <p className="text-sm text-gray-700 dark:text-gray-300 mb-2 line-clamp-2">
-                        {user.bio}
-                      </p>
-                    )}
-
-                    {/* Mutual followers info */}
-                    {user.mutualFollowersCount > 0 && (
-                      <p className="text-xs text-gray-600 dark:text-gray-400 mb-3">
-                        <span className="font-semibold">{user.mutualFollowersCount}</span>{" "}
-                        người theo dõi chung
-                      </p>
-                    )}
-
-                    {/* Reason badge */}
-                    <div className="mb-3 inline-block px-2.5 py-1 rounded-full bg-indigo-100 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300 text-xs font-medium">
-                      {user.reason === "mutual_followers"
-                        ? "Bạn chung"
-                        : "Được theo dõi bởi bạn bè"}
-                    </div>
-
-                    {/* Follow Button */}
-                    <button
-                      onClick={() => handleToggleFollow(user.id)}
-                      disabled={followActionLoadingId === user.id}
-                      className={`w-full py-2 rounded-lg font-semibold text-sm transition-all active:scale-95 ${
-                        followingIds.has(user.id)
-                          ? "border border-gray-400 dark:border-gray-600 text-gray-900 dark:text-white hover:border-red-500 dark:hover:border-red-500 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20"
-                          : "bg-indigo-600 dark:bg-indigo-600 text-white hover:bg-indigo-700 dark:hover:bg-indigo-700"
-                      }`}
+            ) : !usersLoading && !usersError && suggestedUsers.length > 0 ? (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {suggestedUsers.map((user) => {
+                  const isFollowing = followingIds.has(user.id)
+                  const initial = (user.displayName || user.username || 'U').charAt(0).toUpperCase()
+                  return (
+                    <div
+                      key={user.id}
+                      className="card-glass p-4 rounded-2xl hover:shadow-xl hover:-translate-y-0.5 transition-all flex flex-col justify-between"
                     >
-                      {followActionLoadingId === user.id ? (
-                        <span className="inline-block w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin"></span>
-                      ) : followingIds.has(user.id) ? (
-                        "Đang theo dõi"
-                      ) : (
-                        "Theo dõi"
-                      )}
-                    </button>
-                  </div>
-                ))}
+                      <div>
+                        {/* User Info */}
+                        <div
+                          onClick={() => navigate(`/profile/${user.username}`)}
+                          className="flex items-center gap-3 mb-3 cursor-pointer"
+                        >
+                          {user.avatarUrl ? (
+                            <img
+                              src={user.avatarUrl}
+                              alt={user.displayName}
+                              className="w-12 h-12 rounded-full object-cover border border-white/40 dark:border-white/10 shrink-0"
+                            />
+                          ) : (
+                            <div className="w-12 h-12 rounded-full bg-gradient-to-br from-indigo-500 to-purple-600 text-white flex items-center justify-center font-bold text-lg shrink-0">
+                              {initial}
+                            </div>
+                          )}
+                          <div className="flex-1 min-w-0">
+                            <h3 className="font-bold text-slate-900 dark:text-slate-100 truncate hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors">
+                              {user.displayName || user.username}
+                            </h3>
+                            <p className="text-xs text-slate-600 dark:text-slate-400 truncate">
+                              @{user.username}
+                            </p>
+                          </div>
+                        </div>
+
+                        {/* Bio */}
+                        {user.bio && (
+                          <p className="text-sm text-slate-700 dark:text-slate-300 mb-2 line-clamp-2">
+                            {user.bio}
+                          </p>
+                        )}
+
+                        {/* Mutual followers info */}
+                        {user.mutualFollowersCount > 0 && (
+                          <p className="text-xs text-slate-600 dark:text-slate-300 mb-2">
+                            <span className="font-semibold">{user.mutualFollowersCount}</span>{' '}
+                            {t('discover.mutualFollowers')}
+                          </p>
+                        )}
+
+                        {/* Reason badge */}
+                        <div className="mb-3 inline-block px-2.5 py-1 rounded-full bg-indigo-100/80 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300 text-xs font-medium">
+                          {user.reason === 'mutual_followers'
+                            ? t('discover.mutualBadge')
+                            : t('discover.followedByFriends')}
+                        </div>
+                      </div>
+
+                      {/* Follow Button */}
+                      <button
+                        onClick={() => handleToggleFollow(user.id)}
+                        disabled={followActionLoadingId === user.id}
+                        className={`w-full py-2.5 px-4 rounded-xl font-semibold text-sm transition-all flex items-center justify-center gap-2 ${
+                          isFollowing
+                            ? 'bg-white/50 dark:bg-white/10 border border-slate-300 dark:border-white/20 text-slate-900 dark:text-slate-100 hover:border-rose-400 hover:text-rose-600 dark:hover:text-rose-400'
+                            : 'bg-gradient-to-r from-indigo-600 to-purple-600 text-white hover:scale-[1.02] hover:shadow-lg hover:shadow-indigo-400/25'
+                        }`}
+                      >
+                        {followActionLoadingId === user.id ? (
+                          <Loader2 size={16} className="animate-spin" />
+                        ) : isFollowing ? (
+                          <>
+                            <UserCheck size={16} />
+                            <span>{t('discover.following')}</span>
+                          </>
+                        ) : (
+                          <>
+                            <UserPlus size={16} />
+                            <span>{t('discover.follow')}</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  )
+                })}
               </div>
-            ) : (
-              <div className="py-16 text-center px-4">
-                <div className="w-14 h-14 rounded-2xl bg-gray-100 dark:bg-gray-800 flex items-center justify-center text-gray-400 dark:text-gray-500 mx-auto mb-3">
-                  <span className="material-symbols-outlined text-[30px]">
-                    person_search
-                  </span>
+            ) : !usersLoading && !usersError ? (
+              <div className="glass py-16 text-center px-4">
+                <div className="w-14 h-14 rounded-2xl bg-indigo-100/80 dark:bg-indigo-900/40 flex items-center justify-center text-indigo-600 dark:text-indigo-300 mx-auto mb-3">
+                  <UserSearch size={28} />
                 </div>
-                <h3 className="text-base font-bold text-gray-900 dark:text-white">
-                  Chưa có gợi ý người dùng
+                <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
+                  {t('discover.noSuggestions')}
                 </h3>
-                <p className="text-gray-600 dark:text-gray-400 text-sm mt-1 max-w-xs mx-auto">
-                  Bạn đã theo dõi mọi người hoặc không có người dùng phù hợp để gợi ý
+                <p className="text-slate-600 dark:text-slate-300 text-sm mt-1 max-w-xs mx-auto">
+                  {t('discover.noSuggestionsDesc')}
                 </p>
               </div>
-            )}
+            ) : null}
           </div>
         )}
-      </div>
+      </motion.div>
     </section>
-  );
+  )
 }

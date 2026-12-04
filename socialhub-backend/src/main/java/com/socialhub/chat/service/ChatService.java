@@ -9,6 +9,7 @@ import com.socialhub.chat.repository.CallRepository;
 import com.socialhub.chat.repository.ConversationRepository;
 import com.socialhub.chat.repository.MessageRepository;
 import com.socialhub.chat.repository.UserConversationSettingsRepository;
+import com.socialhub.common.exception.ForbiddenException;
 import com.socialhub.common.exception.ResourceNotFoundException;
 import com.socialhub.common.exception.ValidationException;
 import com.socialhub.notification.service.NotificationService;
@@ -91,6 +92,10 @@ public class ChatService {
     }
 
     public Page<ConversationDto> getConversations(String userId, int page, int size) {
+        return getConversations(userId, page, size, false);
+    }
+
+    public Page<ConversationDto> getConversations(String userId, int page, int size, boolean archived) {
         List<String> archivedConvIds = userConversationSettingsRepository
                 .findByUserIdAndIsArchived(userId, true)
                 .stream().map(UserConversationSettings::getConversationId).toList();
@@ -98,7 +103,7 @@ public class ChatService {
         List<ConversationDto> all = conversationRepository
                 .findByParticipantIdsContainingOrderByLastMessageAtDesc(userId, PageRequest.of(0, 1000))
                 .stream()
-                .filter(c -> !archivedConvIds.contains(c.getId()))
+                .filter(c -> archived ? archivedConvIds.contains(c.getId()) : !archivedConvIds.contains(c.getId()))
                 .map(c -> toConversationDto(c, userId))
                 .toList();
 
@@ -117,7 +122,7 @@ public class ChatService {
         Conversation conv = conversationRepository.findById(conversationId)
                 .orElseThrow(() -> new ResourceNotFoundException("Conversation not found"));
         if (!conv.getParticipantIds().contains(userId)) {
-            throw new ValidationException("Access denied");
+            throw new ForbiddenException("Access denied");
         }
 
         Optional<Instant> clearedBefore = userConversationSettingsRepository
@@ -142,7 +147,7 @@ public class ChatService {
         Conversation conv = conversationRepository.findById(conversationId)
                 .orElseThrow(() -> new ResourceNotFoundException("Conversation not found"));
         if (!conv.getParticipantIds().contains(userId)) {
-            throw new ValidationException("Access denied");
+            throw new ForbiddenException("Access denied");
         }
 
         Optional<Instant> clearedBefore = userConversationSettingsRepository
@@ -170,7 +175,7 @@ public class ChatService {
         Conversation conv = conversationRepository.findById(conversationId)
                 .orElseThrow(() -> new ResourceNotFoundException("Conversation not found"));
         if (!conv.getParticipantIds().contains(senderId)) {
-            throw new ValidationException("Access denied");
+            throw new ForbiddenException("Access denied");
         }
 
         String type = req.getMessageType() != null ? req.getMessageType().toUpperCase() : "TEXT";
@@ -289,7 +294,7 @@ public class ChatService {
         Message msg = messageRepository.findById(messageId)
                 .orElseThrow(() -> new ResourceNotFoundException("Message not found"));
         if (!msg.getSenderId().equals(userId)) {
-            throw new ValidationException("Chi co the sua tin nhan cua chinh minh");
+            throw new ForbiddenException("Chi co the sua tin nhan cua chinh minh");
         }
         if (req.getContent() == null || req.getContent().trim().isEmpty()) {
             throw new ValidationException("Noi dung tin nhan khong duoc de trong");
@@ -306,7 +311,7 @@ public class ChatService {
         Message msg = messageRepository.findById(messageId)
                 .orElseThrow(() -> new ResourceNotFoundException("Message not found"));
         if (!msg.getSenderId().equals(userId)) {
-            throw new ValidationException("Chi co the xoa tin nhan cua chinh minh");
+            throw new ForbiddenException("Chi co the xoa tin nhan cua chinh minh");
         }
         messageRepository.deleteById(messageId);
         log.info("Message {} deleted", messageId);
@@ -317,7 +322,7 @@ public class ChatService {
         Conversation conv = conversationRepository.findById(conversationId)
                 .orElseThrow(() -> new ResourceNotFoundException("Conversation not found"));
         if (!conv.getParticipantIds().contains(userId)) {
-            throw new ValidationException("Access denied");
+            throw new ForbiddenException("Access denied");
         }
         return messageRepository
                 .findByConversationIdAndContentContainingIgnoreCaseOrderByCreatedAtDesc(
@@ -331,6 +336,11 @@ public class ChatService {
     public MessageDto addReaction(String messageId, String userId, AddReactionRequest req) {
         Message msg = messageRepository.findById(messageId)
                 .orElseThrow(() -> new ResourceNotFoundException("Message not found"));
+        Conversation conv = conversationRepository.findById(msg.getConversationId())
+                .orElseThrow(() -> new ResourceNotFoundException("Conversation not found"));
+        if (!conv.getParticipantIds().contains(userId)) {
+            throw new ForbiddenException("Access denied");
+        }
         if (msg.getReactions() == null) msg.setReactions(new HashMap<>());
         msg.getReactions().put(userId, req.getReaction());
         messageRepository.save(msg);
@@ -349,6 +359,11 @@ public class ChatService {
     public MessageDto removeReaction(String messageId, String userId) {
         Message msg = messageRepository.findById(messageId)
                 .orElseThrow(() -> new ResourceNotFoundException("Message not found"));
+        Conversation conv = conversationRepository.findById(msg.getConversationId())
+                .orElseThrow(() -> new ResourceNotFoundException("Conversation not found"));
+        if (!conv.getParticipantIds().contains(userId)) {
+            throw new ForbiddenException("Access denied");
+        }
         if (msg.getReactions() != null && msg.getReactions().containsKey(userId)) {
             msg.getReactions().remove(userId);
             messageRepository.save(msg);
@@ -386,7 +401,7 @@ public class ChatService {
                 .orElseThrow(() -> new ResourceNotFoundException("Conversation not found"));
         if (!conv.isGroup()) throw new ValidationException("Chi co the cap nhat nhom chat");
         if (!conv.getAdminIds().contains(userId))
-            throw new ValidationException("Chi admin moi co the cap nhat nhom");
+            throw new ForbiddenException("Chi admin moi co the cap nhat nhom");
 
         if (req.getGroupName() != null && !req.getGroupName().trim().isEmpty())
             conv.setGroupName(req.getGroupName().trim());
@@ -418,7 +433,7 @@ public class ChatService {
                 .orElseThrow(() -> new ResourceNotFoundException("Conversation not found"));
         if (!conv.isGroup()) throw new ValidationException("Chi co the thoat nhom chat");
         if (!conv.getParticipantIds().contains(userId))
-            throw new ValidationException("Ban khong phai thanh vien nhom");
+            throw new ForbiddenException("Ban khong phai thanh vien nhom");
         conv.getParticipantIds().remove(userId);
         if (conv.getAdminIds() != null) conv.getAdminIds().remove(userId);
         conversationRepository.save(conv);
@@ -433,7 +448,7 @@ public class ChatService {
         Conversation conv = conversationRepository.findById(conversationId)
                 .orElseThrow(() -> new ResourceNotFoundException("Conversation not found"));
         if (!conv.getParticipantIds().contains(userId)) {
-            throw new ValidationException("Access denied");
+            throw new ForbiddenException("Access denied");
         }
 
         Instant now = Instant.now();
@@ -454,7 +469,7 @@ public class ChatService {
                                     String replyToMessageId, ReplyMessageRequest req) {
         Conversation conv = conversationRepository.findById(conversationId)
                 .orElseThrow(() -> new ResourceNotFoundException("Conversation not found"));
-        if (!conv.getParticipantIds().contains(userId)) throw new ValidationException("Access denied");
+        if (!conv.getParticipantIds().contains(userId)) throw new ForbiddenException("Access denied");
 
         Message originalMsg = messageRepository.findById(replyToMessageId)
                 .orElseThrow(() -> new ResourceNotFoundException("Original message not found"));
@@ -478,7 +493,7 @@ public class ChatService {
     public MessageDto pinMessage(String conversationId, String messageId, String userId) {
         Conversation conv = conversationRepository.findById(conversationId)
                 .orElseThrow(() -> new ResourceNotFoundException("Conversation not found"));
-        if (!conv.getParticipantIds().contains(userId)) throw new ValidationException("Access denied");
+        if (!conv.getParticipantIds().contains(userId)) throw new ForbiddenException("Access denied");
 
         Message msg = messageRepository.findById(messageId)
                 .orElseThrow(() -> new ResourceNotFoundException("Message not found"));
@@ -509,7 +524,7 @@ public class ChatService {
         Message msg = messageRepository.findById(messageId)
                 .orElseThrow(() -> new ResourceNotFoundException("Message not found"));
         if (!msg.getSenderId().equals(userId))
-            throw new ValidationException("Chi nguoi gui moi co the thu hoi tin nhan");
+            throw new ForbiddenException("Chi nguoi gui moi co the thu hoi tin nhan");
         msg.setDeletedForEveryone(true);
         msg.setContent("Tin nhan da duoc thu hoi");
         msg.setMediaUrl(null);
@@ -554,7 +569,7 @@ public class ChatService {
                 .orElseThrow(() -> new ResourceNotFoundException("Conversation not found"));
         if (!conv.isGroup()) throw new ValidationException("Chi ap dung cho nhom chat");
         if (!conv.getAdminIds().contains(adminId))
-            throw new ValidationException("Chi admin moi co the thang cap thanh vien");
+            throw new ForbiddenException("Chi admin moi co the thang cap thanh vien");
         if (!conv.getAdminIds().contains(memberId)) conv.getAdminIds().add(memberId);
         conversationRepository.save(conv);
         return toConversationDto(conv, adminId);
@@ -566,7 +581,7 @@ public class ChatService {
                 .orElseThrow(() -> new ResourceNotFoundException("Conversation not found"));
         if (!conv.isGroup()) throw new ValidationException("Chi ap dung cho nhom chat");
         if (!conv.getAdminIds().contains(adminId))
-            throw new ValidationException("Chi admin moi co the go quyen thanh vien");
+            throw new ForbiddenException("Chi admin moi co the go quyen thanh vien");
         conv.getAdminIds().remove(memberId);
         conversationRepository.save(conv);
         return toConversationDto(conv, adminId);
@@ -578,7 +593,7 @@ public class ChatService {
     public CallDto initiateCall(String conversationId, String callerId, String calleeId, String callType) {
         Conversation conv = conversationRepository.findById(conversationId)
                 .orElseThrow(() -> new ResourceNotFoundException("Conversation not found"));
-        if (!conv.getParticipantIds().contains(callerId)) throw new ValidationException("Access denied");
+        if (!conv.getParticipantIds().contains(callerId)) throw new ForbiddenException("Access denied");
 
         User caller = userRepository.findById(callerId)
                 .orElseThrow(() -> new ResourceNotFoundException("Caller not found"));
@@ -604,7 +619,7 @@ public class ChatService {
         Call call = callRepository.findById(callId)
                 .orElseThrow(() -> new ResourceNotFoundException("Call not found"));
         if (!call.getCallerId().equals(userId) && !call.getCalleeId().equals(userId))
-            throw new ValidationException("Access denied");
+            throw new ForbiddenException("Access denied");
 
         call.setStatus(status);
         if ("ACCEPTED".equals(status)) {
@@ -628,7 +643,7 @@ public class ChatService {
     public Page<CallDto> getCallHistory(String conversationId, String userId, int page, int size) {
         Conversation conv = conversationRepository.findById(conversationId)
                 .orElseThrow(() -> new ResourceNotFoundException("Conversation not found"));
-        if (!conv.getParticipantIds().contains(userId)) throw new ValidationException("Access denied");
+        if (!conv.getParticipantIds().contains(userId)) throw new ForbiddenException("Access denied");
         return callRepository
                 .findByConversationIdOrderByCreatedAtDesc(conversationId, PageRequest.of(page, size))
                 .map(this::toCallDto);
@@ -713,12 +728,19 @@ public class ChatService {
         long unread = messageRepository
                 .countByConversationIdAndSenderIdNotAndIsReadFalse(c.getId(), currentUserId);
 
+        Optional<UserConversationSettings> settingsOpt = userConversationSettingsRepository
+                .findByUserIdAndConversationId(currentUserId, c.getId());
+        boolean isPinned = settingsOpt.map(UserConversationSettings::isPinned).orElse(false);
+        boolean isMuted = settingsOpt.map(UserConversationSettings::isMuted).orElse(false);
+        boolean isArchived = settingsOpt.map(UserConversationSettings::isArchived).orElse(false);
+
         return ConversationDto.builder()
                 .id(c.getId()).participants(participants)
                 .lastMessage(c.getLastMessage()).lastMessageAt(c.getLastMessageAt())
                 .createdAt(c.getCreatedAt()).unreadCount(unread)
                 .isGroup(c.isGroup()).groupName(c.getGroupName())
                 .groupAvatarUrl(c.getGroupAvatarUrl()).adminIds(c.getAdminIds())
+                .isPinned(isPinned).isMuted(isMuted).isArchived(isArchived)
                 .build();
     }
 

@@ -1,13 +1,16 @@
 import { useState, useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import { motion, useReducedMotion } from 'framer-motion'
 import {
   Search, Send, Plus, Trash2, Edit, Undo2, Pin, Share2, Reply, Settings,
-  Users, Phone, Video, Loader2, X, ChevronDown, MoreVertical, Heart
+  Users, Phone, Video, Loader2, X, ChevronDown, MoreVertical, Heart,
+  Archive, ArchiveRestore, ShieldCheck, ShieldOff, Camera, Tag, History,
+  PhoneIncoming, PhoneOutgoing, PhoneMissed, Ban, AlertTriangle, RefreshCw
 } from 'lucide-react'
 import chatService from '../services/chatService'
 import userService from '../services/userService'
-import groupChatService from '../services/groupChatService'
+import nicknameService from '../services/nicknameService'
 import websocketService from '../services/websocketService'
 import CallStateManager, { CALL_STATES, CALL_EVENTS } from '../utils/callStateMachine'
 import { CallControls, PermissionsHandler, NetworkRecovery, AudioFocusManager } from '../utils/callControls'
@@ -225,11 +228,15 @@ function SearchMessagesModal({ show, onClose, conversationId, activeConv, curren
 // Create Group Modal
 function CreateGroupModal({ onClose, onCreated, allUsers, currentUserId, conversations }) {
   const { t } = useTranslation()
+  const shouldReduceMotion = useReducedMotion()
   const [groupName, setGroupName] = useState('')
+  const [groupAvatarUrl, setGroupAvatarUrl] = useState('')
+  const [uploadingAvatar, setUploadingAvatar] = useState(false)
   const [selectedMembers, setSelectedMembers] = useState([])
   const [searchTerm, setSearchTerm] = useState('')
   const [loading, setLoading] = useState(false)
   const [followingUsers, setFollowingUsers] = useState([])
+  const avatarInputRef = useRef(null)
 
   useEffect(() => {
     const fetchFollowing = async () => {
@@ -286,6 +293,23 @@ function CreateGroupModal({ onClose, onCreated, allUsers, currentUserId, convers
     )
   }
 
+  const handleAvatarUpload = async (e) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    setUploadingAvatar(true)
+    try {
+      const res = await chatService.uploadAttachment(file)
+      const data = res?.data ?? res
+      if (data?.url) setGroupAvatarUrl(data.url)
+    } catch (err) {
+      console.error('Failed to upload group avatar:', err)
+      alert(t('common.error'))
+    } finally {
+      setUploadingAvatar(false)
+      if (avatarInputRef.current) avatarInputRef.current.value = ''
+    }
+  }
+
   const handleCreate = async () => {
     if (!groupName.trim()) {
       alert(t('common.required'))
@@ -300,7 +324,8 @@ function CreateGroupModal({ onClose, onCreated, allUsers, currentUserId, convers
     try {
       const res = await chatService.createGroup({
         groupName: groupName.trim(),
-        memberIds: selectedMembers
+        memberIds: selectedMembers,
+        ...(groupAvatarUrl ? { groupAvatarUrl } : {})
       })
       const newConv = res.data ?? res
       onCreated?.(newConv)
@@ -315,43 +340,64 @@ function CreateGroupModal({ onClose, onCreated, allUsers, currentUserId, convers
 
   return (
     <div className="fixed inset-0 bg-black/30 backdrop-blur-md flex items-center justify-center z-50 p-4">
-      <div className="bg-white/60 dark:bg-white/5 backdrop-blur-xl rounded-3xl shadow-2xl shadow-black/20 border border-white/30 dark:border-white/10 max-w-md w-full max-h-screen overflow-hidden flex flex-col">
+      <motion.div
+        initial={shouldReduceMotion ? false : { opacity: 0, scale: 0.95 }}
+        animate={{ opacity: 1, scale: 1 }}
+        transition={{ duration: 0.2 }}
+        className="bg-white/65 dark:bg-slate-900/70 backdrop-blur-xl rounded-3xl shadow-2xl shadow-black/20 border border-white/30 dark:border-white/10 max-w-md w-full max-h-[85vh] overflow-hidden flex flex-col"
+      >
         <div className="p-4 border-b border-white/20 dark:border-white/10 flex justify-between items-center">
-          <h2 className="font-bold text-gray-900 dark:text-white">{t('messages.createGroup')}</h2>
-          <button onClick={onClose} className="p-1 rounded-full hover:bg-gray-100 dark:hover:bg-white/10 transition-colors">
-            <X size={20} className="text-gray-600 dark:text-gray-400" />
+          <h2 className="font-bold text-slate-900 dark:text-slate-100">{t('messages.createGroup')}</h2>
+          <button onClick={onClose} className="p-1.5 rounded-xl hover:bg-white/40 dark:hover:bg-white/10 transition-colors">
+            <X size={20} className="text-slate-700 dark:text-slate-300" />
           </button>
         </div>
 
         <div className="flex-1 overflow-y-auto p-4 space-y-4">
-          <div>
-            <label className="text-xs font-semibold text-gray-700 dark:text-gray-300 mb-2 block">{t('messages.groupName')}</label>
-            <input
-              value={groupName}
-              onChange={e => setGroupName(e.target.value)}
-              placeholder={t('messages.enterGroupName')}
-              className="w-full px-3 py-2 bg-white/50 dark:bg-white/5 rounded-xl text-sm dark:text-white outline-none focus:ring-2 focus:ring-indigo-400/60 border border-white/20 dark:border-white/10 transition-all"
-            />
+          {/* Group Avatar Picker */}
+          <div className="flex items-center gap-4">
+            <div className="relative shrink-0">
+              <Avatar src={groupAvatarUrl} name={groupName || 'G'} size="xl" />
+              <button
+                type="button"
+                onClick={() => avatarInputRef.current?.click()}
+                disabled={uploadingAvatar}
+                className="absolute -bottom-1 -right-1 w-7 h-7 rounded-full bg-gradient-to-r from-indigo-600 to-purple-600 text-white flex items-center justify-center shadow-lg hover:scale-105 transition-transform disabled:opacity-50"
+                title={t('messages.groupAvatar')}
+              >
+                {uploadingAvatar ? <Loader2 size={14} className="animate-spin" /> : <Camera size={14} />}
+              </button>
+              <input ref={avatarInputRef} type="file" accept="image/*" className="hidden" onChange={handleAvatarUpload} />
+            </div>
+            <div className="flex-1 min-w-0">
+              <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5 block">{t('messages.groupName')}</label>
+              <input
+                value={groupName}
+                onChange={e => setGroupName(e.target.value)}
+                placeholder={t('messages.enterGroupName')}
+                className="w-full px-3 py-2 bg-white/50 dark:bg-white/5 rounded-xl text-sm text-slate-900 dark:text-slate-100 outline-none focus:ring-2 focus:ring-indigo-400/60 border border-white/30 dark:border-white/10 transition-all"
+              />
+            </div>
           </div>
 
           <div>
-            <label className="text-xs font-semibold text-gray-700 dark:text-gray-300 mb-2 block">
+            <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 mb-2 block">
               {t('messages.selectMembers')} ({selectedMembers.length})
             </label>
             
             <div className="relative mb-3">
-              <Search size={16} className="absolute left-2 top-1/2 -translate-y-1/2 text-gray-400" />
+              <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
               <input
                 value={searchTerm}
                 onChange={e => setSearchTerm(e.target.value)}
                 placeholder={t('messages.searchUsers')}
-                className="w-full pl-8 pr-3 py-2 bg-white/50 dark:bg-white/5 rounded-xl text-sm dark:text-white outline-none focus:ring-2 focus:ring-indigo-400/60 border border-white/20 dark:border-white/10 transition-all"
+                className="w-full pl-9 pr-3 py-2 bg-white/50 dark:bg-white/5 rounded-xl text-sm text-slate-900 dark:text-slate-100 outline-none focus:ring-2 focus:ring-indigo-400/60 border border-white/30 dark:border-white/10 transition-all"
               />
             </div>
 
-            <div className="space-y-2 max-h-48 overflow-y-auto">
+            <div className="space-y-1.5 max-h-48 overflow-y-auto">
               {filteredUsers.length === 0 ? (
-                <p className="text-sm text-gray-500 text-center py-4">
+                <p className="text-sm text-slate-600 dark:text-slate-400 text-center py-4">
                   {searchTerm.trim() ? t('messages.noUsersFound') : t('messages.noUsersToAdd')}
                 </p>
               ) : (
@@ -359,22 +405,22 @@ function CreateGroupModal({ onClose, onCreated, allUsers, currentUserId, convers
                   <button
                     key={user.id}
                     onClick={() => toggleMember(user.id)}
-                    className={`w-full flex items-center gap-3 p-2 rounded-lg transition-colors ${
+                    className={`w-full flex items-center gap-3 p-2 rounded-xl transition-colors ${
                       selectedMembers.includes(user.id)
-                        ? 'bg-indigo-100/50 dark:bg-indigo-900/30'
-                        : 'hover:bg-white/30 dark:hover:bg-white/10'
+                        ? 'bg-indigo-100/70 dark:bg-indigo-900/40'
+                        : 'hover:bg-white/40 dark:hover:bg-white/10'
                     }`}
                   >
                     <input
                       type="checkbox"
                       checked={selectedMembers.includes(user.id)}
                       onChange={() => {}}
-                      className="w-4 h-4"
+                      className="w-4 h-4 accent-indigo-600"
                     />
                     <Avatar src={user.avatarUrl} name={user.displayName} size="xs" />
-                    <div className="flex-1 text-left">
-                      <p className="text-sm font-medium text-gray-900 dark:text-white">{user.displayName}</p>
-                      <p className="text-xs text-gray-500">@{user.username}</p>
+                    <div className="flex-1 text-left min-w-0">
+                      <p className="text-sm font-medium text-slate-900 dark:text-slate-100 truncate">{user.displayName}</p>
+                      <p className="text-xs text-slate-600 dark:text-slate-400 truncate">@{user.username}</p>
                     </div>
                   </button>
                 ))
@@ -387,28 +433,31 @@ function CreateGroupModal({ onClose, onCreated, allUsers, currentUserId, convers
           <button
             onClick={onClose}
             disabled={loading}
-            className="flex-1 px-4 py-2 bg-gray-200 dark:bg-gray-600 text-gray-900 dark:text-white rounded-xl hover:bg-gray-300 dark:hover:bg-gray-500 disabled:opacity-50 font-medium transition-colors"
+            className="flex-1 px-4 py-2 bg-white/50 dark:bg-white/10 text-slate-900 dark:text-slate-100 rounded-xl hover:bg-white/70 dark:hover:bg-white/20 disabled:opacity-50 font-medium transition-colors border border-white/20 dark:border-white/10"
           >
             {t('common.cancel')}
           </button>
           <button
             onClick={handleCreate}
-            disabled={loading || !groupName.trim() || selectedMembers.length < 1}
-            className="flex-1 px-4 py-2 bg-gradient-to-r from-indigo-600 to-purple-600 text-white rounded-xl hover:shadow-lg hover:shadow-indigo-400/30 disabled:opacity-50 font-medium transition-all"
+            disabled={loading || uploadingAvatar || !groupName.trim() || selectedMembers.length < 1}
+            className="flex-1 px-4 py-2 bg-gradient-to-r from-indigo-600 to-purple-600 text-white rounded-xl hover:scale-[1.02] hover:shadow-lg hover:shadow-indigo-400/30 disabled:opacity-50 font-medium transition-all"
           >
             {loading ? '...' : t('messages.create')}
           </button>
         </div>
-      </div>
+      </motion.div>
     </div>
   )
 }
 
 // Group Management Modal
-function GroupManagementModal({ conversation, currentUserId, onClose, onUpdate, onDelete, onLeave }) {
+function GroupManagementModal({ conversation, currentUserId, nicknames = {}, onOpenNickname, onClose, onUpdate, onDelete, onLeave }) {
   const { t } = useTranslation()
+  const shouldReduceMotion = useReducedMotion()
   const [tab, setTab] = useState('members')
   const [loading, setLoading] = useState(false)
+  const [uploadingAvatar, setUploadingAvatar] = useState(false)
+  const [convData, setConvData] = useState(conversation)
   const [groupName, setGroupName] = useState(conversation?.groupName || '')
   const [members, setMembers] = useState(conversation?.participants || [])
   const [searchUser, setSearchUser] = useState('')
@@ -416,7 +465,15 @@ function GroupManagementModal({ conversation, currentUserId, onClose, onUpdate, 
   const [searching, setSearching] = useState(false)
 
   const searchDebounce = useRef(null)
-  const isAdmin = members.find(m => m.userId === currentUserId)?.role === 'ADMIN'
+  const avatarInputRef = useRef(null)
+  const adminIds = convData?.adminIds || []
+  const isAdmin = adminIds.includes(currentUserId)
+
+  useEffect(() => {
+    setConvData(conversation)
+    setGroupName(conversation?.groupName || '')
+    setMembers(conversation?.participants || [])
+  }, [conversation])
 
   const handleSearchUsers = (val) => {
     setSearchUser(val)
@@ -437,20 +494,29 @@ function GroupManagementModal({ conversation, currentUserId, onClose, onUpdate, 
     }, 400)
   }
 
+  const syncUpdatedConv = (res) => {
+    const updatedConv = res?.data ?? res
+    if (updatedConv && updatedConv.id) {
+      setConvData(updatedConv)
+      if (updatedConv.participants) setMembers(updatedConv.participants)
+      if (updatedConv.groupName) setGroupName(updatedConv.groupName)
+      onUpdate?.(updatedConv)
+    }
+    return updatedConv
+  }
+
   const handleAddMember = async (userId) => {
     setLoading(true)
     try {
-      const updatedConv = await chatService.updateConversation(conversation.id, {
-        ...conversation,
-        participants: [...members.map(m => m.userId), userId]
+      const res = await chatService.updateConversation(conversation.id, {
+        addMemberIds: [userId]
       })
-      setMembers(updatedConv.participants || conversation.participants)
+      syncUpdatedConv(res)
       setSearchUser('')
       setSearchResults([])
-      onUpdate?.(updatedConv)
     } catch (e) {
       console.error(e)
-      alert(t('common.error'))
+      alert(e?.response?.data?.message || t('common.error'))
     } finally { setLoading(false) }
   }
 
@@ -458,17 +524,59 @@ function GroupManagementModal({ conversation, currentUserId, onClose, onUpdate, 
     if (!window.confirm(t('messages.confirmRemoveMember'))) return
     setLoading(true)
     try {
-      const updatedMembers = members.filter(m => m.userId !== userId)
-      const updatedConv = await chatService.updateConversation(conversation.id, {
-        ...conversation,
-        participants: updatedMembers.map(m => m.userId)
+      const res = await chatService.updateConversation(conversation.id, {
+        removeMemberIds: [userId]
       })
-      setMembers(updatedConv.participants || updatedMembers)
-      onUpdate?.(updatedConv)
+      syncUpdatedConv(res)
     } catch (e) {
       console.error(e)
-      alert(t('common.error'))
+      alert(e?.response?.data?.message || t('common.error'))
     } finally { setLoading(false) }
+  }
+
+  const handlePromoteMember = async (memberId) => {
+    setLoading(true)
+    try {
+      const res = await chatService.promoteMember(conversation.id, memberId)
+      syncUpdatedConv(res)
+    } catch (e) {
+      console.error(e)
+      alert(e?.response?.data?.message || t('common.error'))
+    } finally { setLoading(false) }
+  }
+
+  const handleDemoteMember = async (memberId) => {
+    setLoading(true)
+    try {
+      const res = await chatService.demoteMember(conversation.id, memberId)
+      syncUpdatedConv(res)
+    } catch (e) {
+      console.error(e)
+      alert(e?.response?.data?.message || t('common.error'))
+    } finally { setLoading(false) }
+  }
+
+  const handleUploadGroupAvatar = async (e) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    setUploadingAvatar(true)
+    try {
+      // 1) Upload qua /api/media/upload trước
+      const mediaRes = await chatService.uploadAttachment(file)
+      const mediaData = mediaRes?.data ?? mediaRes
+      // 2) Cập nhật avatar nhóm qua POST /api/conversations/{id}/avatar
+      const avatarRes = await chatService.uploadGroupAvatar(conversation.id, file)
+      const newAvatarUrl = avatarRes?.data ?? avatarRes ?? mediaData?.url
+      const updated = { ...convData, groupAvatarUrl: newAvatarUrl }
+      setConvData(updated)
+      onUpdate?.(updated)
+    } catch (e) {
+      console.error(e)
+      alert(e?.response?.data?.message || t('common.error'))
+    } finally {
+      setUploadingAvatar(false)
+      if (avatarInputRef.current) avatarInputRef.current.value = ''
+    }
   }
 
   const handleUpdateGroupName = async () => {
@@ -478,15 +586,14 @@ function GroupManagementModal({ conversation, currentUserId, onClose, onUpdate, 
     }
     setLoading(true)
     try {
-      const updatedConv = await chatService.updateConversation(conversation.id, {
-        ...conversation,
+      const res = await chatService.updateConversation(conversation.id, {
         groupName: groupName.trim()
       })
-      onUpdate?.(updatedConv)
+      syncUpdatedConv(res)
       alert(t('common.success'))
     } catch (e) {
       console.error(e)
-      alert(t('common.error'))
+      alert(e?.response?.data?.message || t('common.error'))
     } finally {
       setLoading(false)
     }
@@ -524,19 +631,46 @@ function GroupManagementModal({ conversation, currentUserId, onClose, onUpdate, 
 
   return (
     <div className="fixed inset-0 bg-black/30 backdrop-blur-md flex items-center justify-center z-50 p-4">
-      <div className="bg-white/60 dark:bg-white/5 backdrop-blur-xl rounded-3xl shadow-2xl shadow-black/20 border border-white/30 dark:border-white/10 max-w-md w-full max-h-96 overflow-hidden flex flex-col">
-        <div className="p-4 border-b border-white/20 dark:border-white/10 flex justify-between items-center">
-          <h2 className="font-bold text-gray-900 dark:text-white truncate">{conversation?.groupName}</h2>
-          <button onClick={onClose} className="p-1 rounded-full hover:bg-gray-100 dark:hover:bg-white/10 transition-colors shrink-0">
-            <X size={20} className="text-gray-600 dark:text-gray-400" />
+      <motion.div
+        initial={shouldReduceMotion ? false : { opacity: 0, scale: 0.95 }}
+        animate={{ opacity: 1, scale: 1 }}
+        transition={{ duration: 0.2 }}
+        className="bg-white/65 dark:bg-slate-900/70 backdrop-blur-xl rounded-3xl shadow-2xl shadow-black/20 border border-white/30 dark:border-white/10 max-w-md w-full max-h-[85vh] overflow-hidden flex flex-col"
+      >
+        <div className="p-4 border-b border-white/20 dark:border-white/10 flex justify-between items-center gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="relative shrink-0">
+              <Avatar src={convData?.groupAvatarUrl} name={convData?.groupName} size="md" />
+              {isAdmin && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => avatarInputRef.current?.click()}
+                    disabled={uploadingAvatar}
+                    className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-gradient-to-r from-indigo-600 to-purple-600 text-white flex items-center justify-center shadow hover:scale-105 transition-transform disabled:opacity-50"
+                    title={t('messages.changeGroupAvatar')}
+                  >
+                    {uploadingAvatar ? <Loader2 size={12} className="animate-spin" /> : <Camera size={12} />}
+                  </button>
+                  <input ref={avatarInputRef} type="file" accept="image/*" className="hidden" onChange={handleUploadGroupAvatar} />
+                </>
+              )}
+            </div>
+            <div className="min-w-0">
+              <h2 className="font-bold text-slate-900 dark:text-slate-100 truncate">{convData?.groupName}</h2>
+              <p className="text-xs text-slate-600 dark:text-slate-400">{members.length} {t('messages.members')}</p>
+            </div>
+          </div>
+          <button onClick={onClose} className="p-1.5 rounded-xl hover:bg-white/40 dark:hover:bg-white/10 transition-colors shrink-0">
+            <X size={20} className="text-slate-700 dark:text-slate-300" />
           </button>
         </div>
 
         <div className="flex border-b border-white/20 dark:border-white/10">
-          <button onClick={() => setTab('members')} className={`flex-1 py-3 text-center font-medium text-sm transition-colors ${tab === 'members' ? 'text-indigo-600 dark:text-indigo-400 border-b-2 border-indigo-600' : 'text-gray-600 dark:text-gray-400'}`}>
+          <button onClick={() => setTab('members')} className={`flex-1 py-3 text-center font-medium text-sm transition-colors ${tab === 'members' ? 'text-indigo-600 dark:text-indigo-400 border-b-2 border-indigo-600' : 'text-slate-600 dark:text-slate-400'}`}>
             {t('messages.members')} ({members.length})
           </button>
-          <button onClick={() => setTab('settings')} className={`flex-1 py-3 text-center font-medium text-sm transition-colors ${tab === 'settings' ? 'text-indigo-600 dark:text-indigo-400 border-b-2 border-indigo-600' : 'text-gray-600 dark:text-gray-400'}`}>
+          <button onClick={() => setTab('settings')} className={`flex-1 py-3 text-center font-medium text-sm transition-colors ${tab === 'settings' ? 'text-indigo-600 dark:text-indigo-400 border-b-2 border-indigo-600' : 'text-slate-600 dark:text-slate-400'}`}>
             {t('common.settings')}
           </button>
         </div>
@@ -546,13 +680,19 @@ function GroupManagementModal({ conversation, currentUserId, onClose, onUpdate, 
             <div className="space-y-3">
               {isAdmin && (
                 <div className="relative mb-4">
-                  <Search size={16} className="absolute left-2 top-1/2 -translate-y-1/2 text-gray-400" />
+                  <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
                   <input
                     value={searchUser}
                     onChange={e => handleSearchUsers(e.target.value)}
                     placeholder={t('messages.addMember')}
-                    className="w-full pl-8 pr-3 py-2 bg-white/50 dark:bg-white/5 rounded-xl text-sm outline-none focus:ring-2 focus:ring-indigo-400/60 dark:text-white border border-white/20 dark:border-white/10 transition-all"
+                    className="w-full pl-9 pr-3 py-2 bg-white/50 dark:bg-white/5 rounded-xl text-sm outline-none focus:ring-2 focus:ring-indigo-400/60 text-slate-900 dark:text-slate-100 border border-white/30 dark:border-white/10 transition-all"
                   />
+                </div>
+              )}
+
+              {searching && (
+                <div className="flex justify-center py-2">
+                  <Loader2 size={18} className="animate-spin text-indigo-600" />
                 </div>
               )}
 
@@ -563,66 +703,131 @@ function GroupManagementModal({ conversation, currentUserId, onClose, onUpdate, 
                       key={user.id}
                       onClick={() => handleAddMember(user.id)}
                       disabled={loading}
-                      className="w-full flex items-center gap-2 p-2 hover:bg-white/30 dark:hover:bg-white/10 rounded transition-colors mb-1"
+                      className="w-full flex items-center gap-2 p-2 hover:bg-white/40 dark:hover:bg-white/10 rounded-xl transition-colors mb-1"
                     >
                       <Avatar src={user.avatarUrl} name={user.displayName} size="xs" />
-                      <span className="text-sm text-gray-900 dark:text-white flex-1 text-left truncate">{user.displayName}</span>
-                      <Plus size={16} className="text-green-600 shrink-0" />
+                      <span className="text-sm text-slate-900 dark:text-slate-100 flex-1 text-left truncate">{user.displayName}</span>
+                      <Plus size={16} className="text-emerald-600 shrink-0" />
                     </button>
                   ))}
                 </div>
               )}
 
-              {members.map(member => (
-                <div key={member.userId} className="flex items-center justify-between p-2 hover:bg-white/30 dark:hover:bg-white/10 rounded transition-colors">
-                  <div className="flex items-center gap-2 flex-1 min-w-0">
-                    <Avatar src={member.avatarUrl} name={member.displayName} size="xs" />
-                    <div className="min-w-0">
-                      <p className="text-sm font-medium text-gray-900 dark:text-white truncate">{member.displayName}</p>
-                      {member.userId === currentUserId && <p className="text-xs text-gray-500">({t('messages.you')})</p>}
-                      {member.role === 'ADMIN' && <p className="text-xs text-indigo-600 dark:text-indigo-400">{t('messages.admin')}</p>}
+              {members.map(member => {
+                const memberIsAdmin = adminIds.includes(member.userId)
+                const memberDisplayName = nicknames[member.userId] || member.displayName
+                return (
+                  <div key={member.userId} className="flex items-center justify-between gap-2 p-2 hover:bg-white/40 dark:hover:bg-white/10 rounded-xl transition-colors">
+                    <div className="flex items-center gap-2.5 flex-1 min-w-0">
+                      <Avatar src={member.avatarUrl} name={memberDisplayName} size="xs" />
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <p className="text-sm font-medium text-slate-900 dark:text-slate-100 truncate">{memberDisplayName}</p>
+                          {nicknames[member.userId] && (
+                            <span className="text-[11px] text-slate-500 dark:text-slate-400 truncate">({member.displayName})</span>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-2">
+                          {member.userId === currentUserId && <span className="text-xs text-slate-500 dark:text-slate-400">({t('messages.you')})</span>}
+                          {memberIsAdmin && (
+                            <span className="text-[11px] font-semibold px-1.5 py-0.5 rounded-md bg-indigo-100 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300">
+                              {t('messages.admin')}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-1 shrink-0">
+                      {member.userId !== currentUserId && onOpenNickname && (
+                        <button
+                          onClick={() => onOpenNickname(member)}
+                          disabled={loading}
+                          className="p-1.5 hover:bg-white/50 dark:hover:bg-white/10 rounded-lg transition-colors text-slate-600 dark:text-slate-300"
+                          title={t('messages.setNickname')}
+                        >
+                          <Tag size={15} />
+                        </button>
+                      )}
+                      {isAdmin && member.userId !== currentUserId && (
+                        <>
+                          {memberIsAdmin ? (
+                            <button
+                              onClick={() => handleDemoteMember(member.userId)}
+                              disabled={loading}
+                              className="p-1.5 hover:bg-amber-100 dark:hover:bg-amber-900/30 rounded-lg transition-colors text-amber-600 dark:text-amber-400"
+                              title={t('messages.demoteAdmin')}
+                            >
+                              <ShieldOff size={15} />
+                            </button>
+                          ) : (
+                            <button
+                              onClick={() => handlePromoteMember(member.userId)}
+                              disabled={loading}
+                              className="p-1.5 hover:bg-indigo-100 dark:hover:bg-indigo-900/30 rounded-lg transition-colors text-indigo-600 dark:text-indigo-400"
+                              title={t('messages.promoteAdmin')}
+                            >
+                              <ShieldCheck size={15} />
+                            </button>
+                          )}
+                          <button
+                            onClick={() => handleRemoveMember(member.userId)}
+                            disabled={loading}
+                            className="p-1.5 hover:bg-red-100 dark:hover:bg-red-900/30 rounded-lg transition-colors text-red-600"
+                            title={t('common.delete')}
+                          >
+                            <Trash2 size={15} />
+                          </button>
+                        </>
+                      )}
                     </div>
                   </div>
-                  {isAdmin && member.userId !== currentUserId && (
-                    <button
-                      onClick={() => handleRemoveMember(member.userId)}
-                      disabled={loading}
-                      className="p-1 hover:bg-red-100 dark:hover:bg-red-900/30 rounded transition-colors shrink-0"
-                    >
-                      <Trash2 size={16} className="text-red-600" />
-                    </button>
-                  )}
-                </div>
-              ))}
+                )
+              })}
             </div>
           )}
 
           {tab === 'settings' && (
             <div className="space-y-4">
               {isAdmin && (
-                <div>
-                  <label className="text-xs font-semibold text-gray-700 dark:text-gray-300 mb-2 block">{t('messages.groupName')}</label>
-                  <div className="flex gap-2">
-                    <input
-                      value={groupName}
-                      onChange={e => setGroupName(e.target.value)}
-                      className="flex-1 px-3 py-2 bg-white/50 dark:bg-white/5 rounded-xl text-sm dark:text-white outline-none focus:ring-2 focus:ring-indigo-400/60 border border-white/20 dark:border-white/10 transition-all"
-                    />
+                <>
+                  <div>
+                    <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 mb-2 block">{t('messages.groupAvatar')}</label>
                     <button
-                      onClick={handleUpdateGroupName}
-                      disabled={loading}
-                      className="px-3 py-2 bg-gradient-to-r from-indigo-600 to-purple-600 text-white rounded-xl text-sm hover:shadow-lg hover:shadow-indigo-400/30 disabled:opacity-50 font-medium transition-all shrink-0"
+                      type="button"
+                      onClick={() => avatarInputRef.current?.click()}
+                      disabled={uploadingAvatar}
+                      className="w-full px-4 py-2.5 bg-white/50 dark:bg-white/5 hover:bg-white/70 dark:hover:bg-white/10 text-slate-900 dark:text-slate-100 rounded-xl text-sm font-medium border border-white/30 dark:border-white/10 flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
                     >
-                      {t('common.save')}
+                      {uploadingAvatar ? <Loader2 size={16} className="animate-spin" /> : <Camera size={16} />}
+                      <span>{uploadingAvatar ? t('messages.uploadingAvatar') : t('messages.changeGroupAvatar')}</span>
                     </button>
                   </div>
-                </div>
+
+                  <div>
+                    <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 mb-2 block">{t('messages.groupName')}</label>
+                    <div className="flex gap-2">
+                      <input
+                        value={groupName}
+                        onChange={e => setGroupName(e.target.value)}
+                        className="flex-1 px-3 py-2 bg-white/50 dark:bg-white/5 rounded-xl text-sm text-slate-900 dark:text-slate-100 outline-none focus:ring-2 focus:ring-indigo-400/60 border border-white/30 dark:border-white/10 transition-all"
+                      />
+                      <button
+                        onClick={handleUpdateGroupName}
+                        disabled={loading}
+                        className="px-4 py-2 bg-gradient-to-r from-indigo-600 to-purple-600 text-white rounded-xl text-sm hover:scale-[1.02] hover:shadow-lg hover:shadow-indigo-400/30 disabled:opacity-50 font-medium transition-all shrink-0"
+                      >
+                        {t('common.save')}
+                      </button>
+                    </div>
+                  </div>
+                </>
               )}
 
               <button
                 onClick={handleLeaveGroup}
                 disabled={loading}
-                className="w-full px-4 py-2 bg-yellow-100 dark:bg-yellow-900/20 text-yellow-700 dark:text-yellow-300 rounded-xl text-sm font-medium hover:bg-yellow-200 dark:hover:bg-yellow-900/30 disabled:opacity-50 transition-colors border border-yellow-200 dark:border-yellow-900/30"
+                className="w-full px-4 py-2.5 bg-amber-100/80 dark:bg-amber-900/20 text-amber-800 dark:text-amber-300 rounded-xl text-sm font-medium hover:bg-amber-200/80 dark:hover:bg-amber-900/30 disabled:opacity-50 transition-colors border border-amber-200 dark:border-amber-900/30"
               >
                 {t('messages.leaveGroup')}
               </button>
@@ -631,7 +836,7 @@ function GroupManagementModal({ conversation, currentUserId, onClose, onUpdate, 
                 <button
                   onClick={handleDeleteGroup}
                   disabled={loading}
-                  className="w-full px-4 py-2 bg-red-100 dark:bg-red-900/20 text-red-700 dark:text-red-300 rounded-xl text-sm font-medium hover:bg-red-200 dark:hover:bg-red-900/30 disabled:opacity-50 transition-colors border border-red-200 dark:border-red-900/30"
+                  className="w-full px-4 py-2.5 bg-rose-100/80 dark:bg-rose-900/20 text-rose-700 dark:text-rose-300 rounded-xl text-sm font-medium hover:bg-rose-200/80 dark:hover:bg-rose-900/30 disabled:opacity-50 transition-colors border border-rose-200 dark:border-rose-900/30"
                 >
                   {t('messages.deleteGroup')}
                 </button>
@@ -639,7 +844,253 @@ function GroupManagementModal({ conversation, currentUserId, onClose, onUpdate, 
             </div>
           )}
         </div>
-      </div>
+      </motion.div>
+    </div>
+  )
+}
+
+// Nickname Modal
+function NicknameModal({ show, targetUser, currentNickname, onClose, onSaved }) {
+  const { t } = useTranslation()
+  const shouldReduceMotion = useReducedMotion()
+  const [value, setValue] = useState(currentNickname || '')
+  const [saving, setSaving] = useState(false)
+
+  useEffect(() => {
+    setValue(currentNickname || '')
+  }, [currentNickname, targetUser?.userId, show])
+
+  if (!show || !targetUser) return null
+
+  const handleSave = async (e) => {
+    e?.preventDefault()
+    setSaving(true)
+    try {
+      await nicknameService.setNickname(targetUser.userId, value.trim())
+      onSaved?.(targetUser.userId, value.trim())
+      onClose?.()
+    } catch (err) {
+      console.error('Failed to set nickname:', err)
+      alert(err?.response?.data?.message || t('common.error'))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 bg-black/30 backdrop-blur-md flex items-center justify-center z-50 p-4">
+      <motion.div
+        initial={shouldReduceMotion ? false : { opacity: 0, scale: 0.95 }}
+        animate={{ opacity: 1, scale: 1 }}
+        transition={{ duration: 0.2 }}
+        className="bg-white/65 dark:bg-slate-900/70 backdrop-blur-xl rounded-3xl shadow-2xl shadow-black/20 border border-white/30 dark:border-white/10 max-w-sm w-full overflow-hidden"
+      >
+        <div className="p-4 border-b border-white/20 dark:border-white/10 flex justify-between items-center">
+          <h2 className="font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+            <Tag size={18} className="text-indigo-600 dark:text-indigo-400" />
+            <span>{t('messages.setNickname')}</span>
+          </h2>
+          <button onClick={onClose} className="p-1 rounded-xl hover:bg-white/40 dark:hover:bg-white/10 transition-colors">
+            <X size={20} className="text-slate-700 dark:text-slate-300" />
+          </button>
+        </div>
+
+        <form onSubmit={handleSave} className="p-4 space-y-4">
+          <div className="flex items-center gap-3">
+            <Avatar src={targetUser.avatarUrl} name={targetUser.displayName} size="md" />
+            <div className="min-w-0">
+              <p className="font-semibold text-sm text-slate-900 dark:text-slate-100 truncate">{targetUser.displayName}</p>
+              {targetUser.username && (
+                <p className="text-xs text-slate-600 dark:text-slate-400 truncate">@{targetUser.username}</p>
+              )}
+            </div>
+          </div>
+
+          <div>
+            <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5 block">{t('messages.nickname')}</label>
+            <input
+              value={value}
+              onChange={e => setValue(e.target.value)}
+              maxLength={50}
+              placeholder={t('messages.enterNickname')}
+              className="w-full px-3 py-2.5 bg-white/50 dark:bg-white/5 rounded-xl text-sm text-slate-900 dark:text-slate-100 outline-none focus:ring-2 focus:ring-indigo-400/60 border border-white/30 dark:border-white/10 transition-all"
+              autoFocus
+            />
+          </div>
+
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={saving}
+              className="flex-1 px-4 py-2 bg-white/50 dark:bg-white/10 text-slate-900 dark:text-slate-100 rounded-xl hover:bg-white/70 dark:hover:bg-white/20 disabled:opacity-50 font-medium text-sm transition-colors border border-white/20 dark:border-white/10"
+            >
+              {t('common.cancel')}
+            </button>
+            <button
+              type="submit"
+              disabled={saving}
+              className="flex-1 px-4 py-2 bg-gradient-to-r from-indigo-600 to-purple-600 text-white rounded-xl hover:scale-[1.02] hover:shadow-lg hover:shadow-indigo-400/30 disabled:opacity-50 font-medium text-sm transition-all"
+            >
+              {saving ? '...' : t('common.save')}
+            </button>
+          </div>
+        </form>
+      </motion.div>
+    </div>
+  )
+}
+
+// Call History Modal
+function CallHistoryModal({ show, conversationId, currentUserId, onClose, onCallBack }) {
+  const { t } = useTranslation()
+  const shouldReduceMotion = useReducedMotion()
+  const [calls, setCalls] = useState([])
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState(null)
+
+  const fetchCalls = async () => {
+    if (!conversationId) return
+    setLoading(true)
+    setError(null)
+    try {
+      const res = await chatService.getCallHistory(conversationId, 0, 30)
+      const list = res?.data?.content ?? res?.content ?? []
+      setCalls(Array.isArray(list) ? list : [])
+    } catch (e) {
+      console.error('Failed to load call history:', e)
+      setError(t('common.error'))
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    if (show && conversationId) {
+      fetchCalls()
+    }
+  }, [show, conversationId])
+
+  if (!show) return null
+
+  const formatDurationMs = (ms) => {
+    if (!ms || ms <= 0) return null
+    const totalSec = Math.floor(ms / 1000)
+    const mins = Math.floor(totalSec / 60)
+    const secs = totalSec % 60
+    return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`
+  }
+
+  return (
+    <div className="fixed inset-0 bg-black/30 backdrop-blur-md flex items-center justify-center z-50 p-4">
+      <motion.div
+        initial={shouldReduceMotion ? false : { opacity: 0, scale: 0.95 }}
+        animate={{ opacity: 1, scale: 1 }}
+        transition={{ duration: 0.2 }}
+        className="bg-white/65 dark:bg-slate-900/70 backdrop-blur-xl rounded-3xl shadow-2xl shadow-black/20 border border-white/30 dark:border-white/10 max-w-md w-full max-h-[80vh] overflow-hidden flex flex-col"
+      >
+        <div className="p-4 border-b border-white/20 dark:border-white/10 flex justify-between items-center">
+          <h2 className="font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+            <History size={20} className="text-indigo-600 dark:text-indigo-400" />
+            <span>{t('messages.callHistory')}</span>
+          </h2>
+          <button onClick={onClose} className="p-1.5 rounded-xl hover:bg-white/40 dark:hover:bg-white/10 transition-colors">
+            <X size={20} className="text-slate-700 dark:text-slate-300" />
+          </button>
+        </div>
+
+        <div className="flex-1 overflow-y-auto p-4 space-y-2">
+          {loading && (
+            <div className="flex justify-center py-10">
+              <Loader2 size={24} className="animate-spin text-indigo-600" />
+            </div>
+          )}
+
+          {!loading && error && (
+            <div className="flex flex-col items-center justify-center py-10 gap-3 text-center">
+              <AlertTriangle size={32} className="text-rose-500" />
+              <p className="text-sm text-slate-700 dark:text-slate-300">{error}</p>
+              <button
+                onClick={fetchCalls}
+                className="px-4 py-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 text-white text-xs font-medium flex items-center gap-1.5 hover:scale-[1.02] transition-transform"
+              >
+                <RefreshCw size={14} />
+                {t('messages.retry')}
+              </button>
+            </div>
+          )}
+
+          {!loading && !error && calls.length === 0 && (
+            <div className="flex flex-col items-center justify-center py-12 text-center">
+              <History size={40} className="text-slate-400 mb-2" />
+              <p className="text-sm text-slate-600 dark:text-slate-400">{t('messages.noCallHistory')}</p>
+            </div>
+          )}
+
+          {!loading && !error && calls.map(call => {
+            const isOutgoing = call.callerId === currentUserId
+            const isMissedOrDeclined = ['MISSED', 'DECLINED', 'FAILED'].includes(call.status)
+            const durText = formatDurationMs(call.duration)
+            const statusText = call.status === 'MISSED'
+              ? t('messages.missedCall')
+              : call.status === 'DECLINED'
+                ? t('messages.declinedCall')
+                : isOutgoing
+                  ? t('messages.outgoingCall')
+                  : t('messages.incomingCall')
+
+            return (
+              <div
+                key={call.id}
+                className="flex items-center justify-between gap-3 p-3 rounded-2xl bg-white/40 dark:bg-white/5 border border-white/25 dark:border-white/10"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
+                    isMissedOrDeclined
+                      ? 'bg-rose-100 dark:bg-rose-900/30 text-rose-600 dark:text-rose-400'
+                      : 'bg-indigo-100 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400'
+                  }`}>
+                    {isMissedOrDeclined
+                      ? <PhoneMissed size={18} />
+                      : isOutgoing
+                        ? <PhoneOutgoing size={18} />
+                        : <PhoneIncoming size={18} />
+                    }
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      <p className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">
+                        {call.callType === 'VIDEO' ? t('messages.videoCall') : t('messages.voiceCall')}
+                      </p>
+                      <span className={`text-[11px] px-1.5 py-0.5 rounded-md font-medium ${
+                        isMissedOrDeclined
+                          ? 'bg-rose-100 dark:bg-rose-900/40 text-rose-700 dark:text-rose-300'
+                          : 'bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300'
+                      }`}>
+                        {statusText}
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
+                      {new Date(call.startedAt || call.createdAt).toLocaleString('vi-VN')}
+                      {durText ? ` · ${durText}` : ''}
+                    </p>
+                  </div>
+                </div>
+
+                {onCallBack && (
+                  <button
+                    onClick={() => { onCallBack(call.callType || 'VOICE'); onClose?.() }}
+                    className="p-2 rounded-xl bg-white/60 dark:bg-white/10 hover:bg-indigo-100 dark:hover:bg-indigo-900/40 text-indigo-600 dark:text-indigo-400 transition-colors shrink-0"
+                    title={t('messages.callBack')}
+                  >
+                    {call.callType === 'VIDEO' ? <Video size={16} /> : <Phone size={16} />}
+                  </button>
+                )}
+              </div>
+            )
+          })}
+        </div>
+      </motion.div>
     </div>
   )
 }
@@ -680,10 +1131,11 @@ function Avatar({ src, name, size = 'md', online = false }) {
 }
 
 // Conversation Item - WITH MENU
-function ConversationItem({ conv, currentUserId, isActive, onClick, online, onAction }) {
+function ConversationItem({ conv, currentUserId, isActive, onClick, online, onAction, nicknames = {}, isArchivedView = false }) {
   const { t } = useTranslation()
   const other = conv.participants?.find(p => p.userId !== currentUserId)
-  const displayName = conv.isGroup ? conv.groupName : (other?.displayName || 'User')
+  const nickname = !conv.isGroup && other?.userId ? nicknames[other.userId] : null
+  const displayName = conv.isGroup ? conv.groupName : (nickname || other?.displayName || 'User')
   const avatar = conv.isGroup ? conv.groupAvatarUrl : other?.avatarUrl
   const [showMenu, setShowMenu] = useState(false)
   const menuRef = useRef(null)
@@ -714,12 +1166,13 @@ function ConversationItem({ conv, currentUserId, isActive, onClick, online, onAc
 
         <div className="flex-1 min-w-0 flex flex-col items-start">
           <div className="flex items-center justify-between gap-2 w-full">
-            <p className={`font-medium truncate ${conv.unreadCount > 0 ? 'text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300'}`}>
-              {displayName}
+            <p className={`font-medium truncate flex items-center gap-1 ${conv.unreadCount > 0 ? 'text-slate-900 dark:text-slate-100' : 'text-slate-800 dark:text-slate-200'}`}>
+              {conv.isPinned && <Pin size={12} className="text-indigo-500 shrink-0" />}
+              <span className="truncate">{displayName}</span>
             </p>
-            <span className="text-xs text-gray-500 shrink-0 whitespace-nowrap">{formatTime(conv.lastMessageAt)}</span>
+            <span className="text-xs text-slate-500 dark:text-slate-400 shrink-0 whitespace-nowrap">{formatTime(conv.lastMessageAt)}</span>
           </div>
-          <p className={`text-sm truncate text-left w-full ${conv.unreadCount > 0 ? 'text-gray-900 dark:text-gray-200 font-medium' : 'text-gray-600 dark:text-gray-400'}`}>
+          <p className={`text-sm truncate text-left w-full ${conv.unreadCount > 0 ? 'text-slate-900 dark:text-slate-200 font-medium' : 'text-slate-600 dark:text-slate-400'}`}>
             {(conv.lastMessage || t('messages.startConversation')).replace(/\n/g, ' ')}
           </p>
         </div>
@@ -731,14 +1184,14 @@ function ConversationItem({ conv, currentUserId, isActive, onClick, online, onAc
           onClick={(e) => { e.stopPropagation(); setShowMenu(!showMenu) }}
           className="p-2 rounded-full hover:bg-white/50 dark:hover:bg-white/20 opacity-0 group-hover:opacity-100 transition-opacity shrink-0"
         >
-          <MoreVertical size={18} className="text-gray-600 dark:text-gray-400" />
+          <MoreVertical size={18} className="text-slate-600 dark:text-slate-400" />
         </button>
         
         {showMenu && (
-          <div className="absolute right-0 top-10 bg-white/80 dark:bg-gray-800/80 backdrop-blur-md rounded-2xl shadow-2xl shadow-black/20 border border-white/30 dark:border-white/10 py-1 min-w-[200px] z-50">
+          <div className="absolute right-0 top-10 bg-white/85 dark:bg-slate-900/90 backdrop-blur-md rounded-2xl shadow-2xl shadow-black/20 border border-white/30 dark:border-white/10 py-1 min-w-[200px] z-50">
             <button 
               onClick={() => { onAction?.('pin', conv.id); setShowMenu(false) }}
-              className="w-full px-4 py-2 text-sm text-left hover:bg-white/50 dark:hover:bg-white/10 flex items-center gap-2 text-gray-900 dark:text-white transition-colors"
+              className="w-full px-4 py-2 text-sm text-left hover:bg-white/50 dark:hover:bg-white/10 flex items-center gap-2 text-slate-900 dark:text-slate-100 transition-colors"
             >
               <Pin size={16} />
               {conv.isPinned ? t('messages.unpin') : t('messages.pin')}
@@ -746,7 +1199,7 @@ function ConversationItem({ conv, currentUserId, isActive, onClick, online, onAc
 
             <button 
               onClick={() => { onAction?.('mute', conv.id); setShowMenu(false) }}
-              className="w-full px-4 py-2 text-sm text-left hover:bg-white/50 dark:hover:bg-white/10 flex items-center gap-2 text-gray-900 dark:text-white transition-colors"
+              className="w-full px-4 py-2 text-sm text-left hover:bg-white/50 dark:hover:bg-white/10 flex items-center gap-2 text-slate-900 dark:text-slate-100 transition-colors"
             >
               <Settings size={16} />
               {conv.isMuted ? t('messages.unmute') : t('messages.mute')}
@@ -754,18 +1207,46 @@ function ConversationItem({ conv, currentUserId, isActive, onClick, online, onAc
 
             <button 
               onClick={() => { onAction?.('unread', conv.id); setShowMenu(false) }}
-              className="w-full px-4 py-2 text-sm text-left hover:bg-white/50 dark:hover:bg-white/10 flex items-center gap-2 text-gray-900 dark:text-white transition-colors"
+              className="w-full px-4 py-2 text-sm text-left hover:bg-white/50 dark:hover:bg-white/10 flex items-center gap-2 text-slate-900 dark:text-slate-100 transition-colors"
             >
               <Heart size={16} />
               {t('messages.markUnread')}
             </button>
+
+            {isArchivedView || conv.isArchived ? (
+              <button 
+                onClick={() => { onAction?.('unarchive', conv.id); setShowMenu(false) }}
+                className="w-full px-4 py-2 text-sm text-left hover:bg-white/50 dark:hover:bg-white/10 flex items-center gap-2 text-indigo-600 dark:text-indigo-400 transition-colors"
+              >
+                <ArchiveRestore size={16} />
+                {t('messages.unarchive')}
+              </button>
+            ) : (
+              <button 
+                onClick={() => { onAction?.('archive', conv.id); setShowMenu(false) }}
+                className="w-full px-4 py-2 text-sm text-left hover:bg-white/50 dark:hover:bg-white/10 flex items-center gap-2 text-slate-900 dark:text-slate-100 transition-colors"
+              >
+                <Archive size={16} />
+                {t('messages.archive')}
+              </button>
+            )}
+
+            {!conv.isGroup && (
+              <button 
+                onClick={() => { onAction?.('nickname', conv.id); setShowMenu(false) }}
+                className="w-full px-4 py-2 text-sm text-left hover:bg-white/50 dark:hover:bg-white/10 flex items-center gap-2 text-slate-900 dark:text-slate-100 transition-colors"
+              >
+                <Tag size={16} />
+                {t('messages.setNickname')}
+              </button>
+            )}
 
             {!conv.isGroup && (
               <button 
                 onClick={() => { onAction?.('block', conv.id); setShowMenu(false) }}
                 className="w-full px-4 py-2 text-sm text-left hover:bg-red-100 dark:hover:bg-red-900/20 flex items-center gap-2 text-red-600 dark:text-red-400 transition-colors"
               >
-                <X size={16} />
+                <Ban size={16} />
                 {t('messages.blockUser')}
               </button>
             )}
@@ -831,11 +1312,17 @@ export default function Messages() {
   const [createGroupModal, setCreateGroupModal] = useState(false)
   const [allUsers, setAllUsers] = useState([])
 
-  // NEW: Reply, Pin, Forward, Search
+  // NEW: Reply, Pin, Forward, Search, Archive, Nickname, CallHistory, BlockStatus
   const [replyingTo, setReplyingTo] = useState(null)
   const [pinnedMessage, setPinnedMessage] = useState(null)
   const [forwardModal, setForwardModal] = useState({ show: false, messageId: null })
   const [searchMessagesOpen, setSearchMessagesOpen] = useState(false)
+  const [convTab, setConvTab] = useState('active') // 'active' | 'archived'
+  const [archivedConversations, setArchivedConversations] = useState([])
+  const [nicknames, setNicknames] = useState({})
+  const [nicknameModal, setNicknameModal] = useState({ show: false, targetUser: null })
+  const [callHistoryOpen, setCallHistoryOpen] = useState(false)
+  const [blockStatus, setBlockStatus] = useState({ isBlocked: false, isBlockedBy: false, loading: false })
 
   // Call
   const [callState, setCallState] = useState({ active: false, type: null, otherUser: null, status: 'idle', callId: null })
@@ -1125,10 +1612,21 @@ export default function Messages() {
   const loadConversations = async () => {
     setLoadingConvs(true)
     try {
-      const res = await chatService.getConversations(0, 50)
-      const convList = res?.data?.content ?? res?.content ?? []
+      const [activeRes, archivedRes] = await Promise.allSettled([
+        chatService.getConversations(0, 50, false),
+        chatService.getConversations(0, 50, true)
+      ])
+      const convList = activeRes.status === 'fulfilled'
+        ? (activeRes.value?.data?.content ?? activeRes.value?.content ?? [])
+        : []
+      const archList = archivedRes.status === 'fulfilled'
+        ? (archivedRes.value?.data?.content ?? archivedRes.value?.content ?? [])
+        : []
       setConversations(convList)
-      const userIds = [...new Set(convList.flatMap(c => c.participants?.map(p => p.userId) ?? []).filter(id => id !== currentUser.id))]
+      setArchivedConversations(archList)
+
+      const allConvs = [...convList, ...archList]
+      const userIds = [...new Set(allConvs.flatMap(c => c.participants?.map(p => p.userId) ?? []).filter(id => id !== currentUser.id))]
       if (userIds.length > 0) {
         try {
           const presence = await chatService.getPresence(userIds)
@@ -1143,9 +1641,47 @@ export default function Messages() {
     finally { setLoadingConvs(false) }
   }
 
+  const refreshBlockAndNickname = async (conv) => {
+    if (!conv) {
+      setBlockStatus({ isBlocked: false, isBlockedBy: false, loading: false })
+      return
+    }
+    // Load nicknames for other participants in conversation
+    const otherParticipants = (conv.participants || []).filter(p => p.userId !== currentUser.id)
+    otherParticipants.forEach(async (p) => {
+      try {
+        const res = await nicknameService.getNickname(p.userId)
+        const nick = res?.data ?? res
+        if (typeof nick === 'string' && nick.trim()) {
+          setNicknames(prev => ({ ...prev, [p.userId]: nick.trim() }))
+        }
+      } catch {}
+    })
+
+    // Check block status for 1-1 conversations
+    if (!conv.isGroup && otherParticipants[0]?.userId) {
+      setBlockStatus(prev => ({ ...prev, loading: true }))
+      try {
+        const res = await chatService.checkBlockStatus(otherParticipants[0].userId)
+        const data = res?.data ?? res ?? {}
+        setBlockStatus({
+          isBlocked: Boolean(data.isBlocked ?? data.blocked),
+          isBlockedBy: Boolean(data.isBlockedBy ?? data.blockedBy),
+          loading: false
+        })
+      } catch {
+        setBlockStatus({ isBlocked: false, isBlockedBy: false, loading: false })
+      }
+    } else {
+      setBlockStatus({ isBlocked: false, isBlockedBy: false, loading: false })
+    }
+  }
+
   const openConversation = async (convId) => {
     setActiveConvId(convId); setMessages([]); setTypingUsers([]); setAttachments([]); setPinnedMessage(null); setReplyingTo(null)
     setLoadingMsgs(true); isUserAtBottom.current = true
+    const conv = conversations.find(c => c.id === convId) || archivedConversations.find(c => c.id === convId)
+    refreshBlockAndNickname(conv)
     try {
       const res = await chatService.getMessages(convId, 0, 100)
       const msgs = res?.data?.content ?? res?.content ?? []
@@ -1154,6 +1690,7 @@ export default function Messages() {
       setTimeout(() => messagesEndRef.current?.scrollIntoView({ behavior: 'instant' }), 50)
       await chatService.markRead(convId)
       setConversations(prev => prev.map(c => c.id === convId ? { ...c, unreadCount: 0 } : c))
+      setArchivedConversations(prev => prev.map(c => c.id === convId ? { ...c, unreadCount: 0 } : c))
     } catch (e) { console.error(e) }
     finally { setLoadingMsgs(false) }
   }
@@ -1374,16 +1911,69 @@ export default function Messages() {
   // ── Conversation actions ──────────────────────────────────────────────
 
   const handleConversationAction = async (action, convId) => {
+    const allList = [...conversations, ...archivedConversations]
+    const targetConv = allList.find(x => x.id === convId)
     try {
       switch (action) {
-        case 'pin': { const c = conversations.find(x => x.id === convId); if (c?.isPinned) await chatService.unpinConversation(convId); else await chatService.pinConversation(convId); loadConversations(); break }
-        case 'mute': { const c = conversations.find(x => x.id === convId); if (c?.isMuted) await chatService.unmuteConversation(convId); else await chatService.muteConversation(convId); loadConversations(); break }
-        case 'unread': await chatService.markAsUnread(convId); setConversations(prev => prev.map(c => c.id === convId ? { ...c, unreadCount: 1 } : c)); break
-        case 'block': { const c = conversations.find(x => x.id === convId); const other = c?.participants?.find(p => p.userId !== currentUser.id); if (other && window.confirm(t('messages.confirmBlock') + ' ' + other.displayName + '?')) { await chatService.blockUser(other.userId); setConversations(prev => prev.filter(c => c.id !== convId)); if (activeConvId === convId) setActiveConvId(null) } break }
+        case 'pin': {
+          if (targetConv?.isPinned) await chatService.unpinConversation(convId)
+          else await chatService.pinConversation(convId)
+          loadConversations()
+          break
+        }
+        case 'mute': {
+          if (targetConv?.isMuted) await chatService.unmuteConversation(convId)
+          else await chatService.muteConversation(convId)
+          loadConversations()
+          break
+        }
+        case 'unread': {
+          await chatService.markAsUnread(convId)
+          setConversations(prev => prev.map(c => c.id === convId ? { ...c, unreadCount: 1 } : c))
+          setArchivedConversations(prev => prev.map(c => c.id === convId ? { ...c, unreadCount: 1 } : c))
+          break
+        }
+        case 'archive': {
+          await chatService.archiveConversation(convId)
+          if (activeConvId === convId) { setActiveConvId(null); setMessages([]) }
+          loadConversations()
+          break
+        }
+        case 'unarchive': {
+          await chatService.unarchiveConversation(convId)
+          loadConversations()
+          break
+        }
+        case 'nickname': {
+          const other = targetConv?.participants?.find(p => p.userId !== currentUser.id)
+          if (other) setNicknameModal({ show: true, targetUser: other })
+          break
+        }
+        case 'block': {
+          const other = targetConv?.participants?.find(p => p.userId !== currentUser.id)
+          if (other && window.confirm(t('messages.confirmBlock') + ' ' + other.displayName + '?')) {
+            await chatService.blockUser(other.userId)
+            if (activeConvId === convId) {
+              setBlockStatus({ isBlocked: true, isBlockedBy: blockStatus.isBlockedBy, loading: false })
+            }
+          }
+          break
+        }
         case 'delete': await handleClearConversation(convId); break
         default: break
       }
     } catch (e) { console.error(e); alert(t('common.error')) }
+  }
+
+  const handleUnblockActiveUser = async () => {
+    if (!otherUser?.userId) return
+    try {
+      await chatService.unblockUser(otherUser.userId)
+      setBlockStatus(prev => ({ ...prev, isBlocked: false }))
+    } catch (e) {
+      console.error(e)
+      alert(t('common.error'))
+    }
   }
 
   // ── Call ──────────────────────────────────────────────────────────────
@@ -1437,14 +2027,22 @@ export default function Messages() {
 
   // ── Derived values ────────────────────────────────────────────────────
 
-  const activeConv = conversations.find(c => c.id === activeConvId)
+  const activeConv = conversations.find(c => c.id === activeConvId) || archivedConversations.find(c => c.id === activeConvId)
   const otherUser  = activeConv?.participants?.find(p => p.userId !== currentUser.id)
+  const otherNickname = !activeConv?.isGroup && otherUser?.userId ? nicknames[otherUser.userId] : null
   const isOnline   = onlineUsers.has(otherUser?.userId)
   const otherLastSeen = lastSeenMap[otherUser?.userId]
+  const isChatBlocked = !activeConv?.isGroup && (blockStatus.isBlocked || blockStatus.isBlockedBy)
 
+  const currentTabList = convTab === 'archived' ? archivedConversations : conversations
   const filteredConversations = searchQ.trim()
-    ? conversations.filter(c => { const o = c.participants?.find(p => p.userId !== currentUser.id); const name = c.isGroup ? c.groupName : (o?.displayName || 'User'); return name.toLowerCase().includes(searchQ.toLowerCase()) })
-    : conversations
+    ? currentTabList.filter(c => {
+        const o = c.participants?.find(p => p.userId !== currentUser.id)
+        const nick = !c.isGroup && o?.userId ? nicknames[o.userId] : null
+        const name = c.isGroup ? c.groupName : (nick || o?.displayName || 'User')
+        return name.toLowerCase().includes(searchQ.toLowerCase())
+      })
+    : currentTabList
 
   const myMessages = messages.filter(m => m.senderId === currentUser.id)
   const lastMyMsg  = myMessages[myMessages.length - 1]
@@ -1515,9 +2113,39 @@ export default function Messages() {
             </button>
           </div>
           <div className="relative">
-            <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+            <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
             <input value={searchQ} onChange={e => handleSearchChange(e.target.value)} placeholder={t('messages.searchOrStart')}
-              className="w-full pl-9 pr-4 py-2.5 bg-white/50 dark:bg-white/5 rounded-full text-sm outline-none focus:ring-2 focus:ring-indigo-400/60 dark:text-white border border-white/20 dark:border-white/10 transition-all" />
+              className="w-full pl-9 pr-4 py-2.5 bg-white/50 dark:bg-white/5 rounded-full text-sm outline-none focus:ring-2 focus:ring-indigo-400/60 text-slate-900 dark:text-slate-100 border border-white/20 dark:border-white/10 transition-all" />
+          </div>
+
+          {/* Tabs: Tất cả / Đã lưu trữ */}
+          <div className="flex gap-1.5 mt-3 p-1 bg-white/40 dark:bg-white/5 rounded-2xl border border-white/25 dark:border-white/10">
+            <button
+              onClick={() => setConvTab('active')}
+              className={`flex-1 py-1.5 px-3 rounded-xl text-xs font-semibold transition-all ${
+                convTab === 'active'
+                  ? 'bg-gradient-to-r from-indigo-600 to-purple-600 text-white shadow'
+                  : 'text-slate-700 dark:text-slate-300 hover:bg-white/40 dark:hover:bg-white/10'
+              }`}
+            >
+              {t('messages.allChatsTab')}
+            </button>
+            <button
+              onClick={() => setConvTab('archived')}
+              className={`flex-1 py-1.5 px-3 rounded-xl text-xs font-semibold transition-all flex items-center justify-center gap-1.5 ${
+                convTab === 'archived'
+                  ? 'bg-gradient-to-r from-indigo-600 to-purple-600 text-white shadow'
+                  : 'text-slate-700 dark:text-slate-300 hover:bg-white/40 dark:hover:bg-white/10'
+              }`}
+            >
+              <Archive size={13} />
+              <span>{t('messages.archivedTab')}</span>
+              {archivedConversations.length > 0 && (
+                <span className={`px-1.5 py-0.2 rounded-full text-[10px] ${convTab === 'archived' ? 'bg-white/25 text-white' : 'bg-indigo-100 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300'}`}>
+                  {archivedConversations.length}
+                </span>
+              )}
+            </button>
           </div>
         </div>
 
@@ -1538,10 +2166,15 @@ export default function Messages() {
 
         <div className="flex-1 overflow-y-auto">
           {loadingConvs && <div className="flex justify-center py-8"><Loader2 size={24} className="animate-spin text-indigo-600" /></div>}
-          {!loadingConvs && conversations.length === 0 && (
+          {!loadingConvs && filteredConversations.length === 0 && (
             <div className="flex flex-col items-center justify-center py-12 text-center px-4">
-              <Heart size={48} className="text-gray-300 dark:text-gray-700 mb-3" />
-              <p className="text-sm text-gray-600 dark:text-gray-400">{t('messages.noMessages')}</p>
+              {convTab === 'archived'
+                ? <Archive size={42} className="text-slate-400 dark:text-slate-600 mb-3" />
+                : <Heart size={48} className="text-slate-300 dark:text-slate-700 mb-3" />
+              }
+              <p className="text-sm text-slate-600 dark:text-slate-400">
+                {convTab === 'archived' ? t('messages.noArchivedConversations') : t('messages.noMessages')}
+              </p>
             </div>
           )}
           {filteredConversations.map(c => (
@@ -1549,6 +2182,8 @@ export default function Messages() {
               isActive={c.id === activeConvId}
               onClick={() => openConversation(c.id)}
               online={!c.isGroup && onlineUsers.has(c.participants?.find(p => p.userId !== currentUser.id)?.userId)}
+              nicknames={nicknames}
+              isArchivedView={convTab === 'archived'}
               onAction={handleConversationAction} />
           ))}
         </div>
@@ -1586,24 +2221,39 @@ export default function Messages() {
             {/* Header */}
             <div className="bg-white/60 dark:bg-white/5 backdrop-blur-xl border-b border-white/20 dark:border-white/10 px-4 lg:px-8 py-3 flex items-center justify-between sticky top-0 z-10 shrink-0">
               <div className="flex items-center gap-3 flex-1 min-w-0">
-                <Avatar src={activeConv?.isGroup ? activeConv?.groupAvatarUrl : otherUser?.avatarUrl} name={activeConv?.isGroup ? activeConv?.groupName : otherUser?.displayName} size="md" online={isOnline && !activeConv?.isGroup} />
+                <Avatar src={activeConv?.isGroup ? activeConv?.groupAvatarUrl : otherUser?.avatarUrl} name={activeConv?.isGroup ? activeConv?.groupName : (otherNickname || otherUser?.displayName)} size="md" online={isOnline && !activeConv?.isGroup} />
                 <div className="min-w-0">
-                  <p className="font-semibold text-gray-900 dark:text-white truncate">{activeConv?.isGroup ? activeConv?.groupName : (otherUser?.displayName || 'User')}</p>
-                  <p className="text-xs text-gray-500 dark:text-gray-400">{getPresenceLabel()}</p>
+                  <div className="flex items-center gap-2">
+                    <p className="font-semibold text-slate-900 dark:text-slate-100 truncate">
+                      {activeConv?.isGroup ? activeConv?.groupName : (otherNickname || otherUser?.displayName || 'User')}
+                    </p>
+                    {otherNickname && otherUser?.displayName && (
+                      <span className="text-xs text-slate-500 dark:text-slate-400 truncate">({otherUser.displayName})</span>
+                    )}
+                  </div>
+                  <p className="text-xs text-slate-600 dark:text-slate-400">{getPresenceLabel()}</p>
                 </div>
               </div>
               <div className="flex gap-1 shrink-0">
-                <button onClick={() => setSearchMessagesOpen(true)} className="p-2 rounded-full hover:bg-white/50 dark:hover:bg-white/20 transition-colors" title={t('messages.searchMessages')}>
-                  <Search size={20} className="text-gray-700 dark:text-gray-300" />
+                <button onClick={() => setSearchMessagesOpen(true)} className="p-2 rounded-xl hover:bg-white/50 dark:hover:bg-white/20 transition-colors" title={t('messages.searchMessages')}>
+                  <Search size={20} className="text-slate-700 dark:text-slate-300" />
                 </button>
-                <button onClick={() => handleInitiateCall('VOICE')} className="p-2 rounded-full hover:bg-white/50 dark:hover:bg-white/20 transition-colors" title={t('messages.voiceCall')}>
-                  <Phone size={20} className="text-gray-700 dark:text-gray-300" />
+                {!activeConv?.isGroup && otherUser && (
+                  <button onClick={() => setNicknameModal({ show: true, targetUser: otherUser })} className="p-2 rounded-xl hover:bg-white/50 dark:hover:bg-white/20 transition-colors" title={t('messages.setNickname')}>
+                    <Tag size={20} className="text-slate-700 dark:text-slate-300" />
+                  </button>
+                )}
+                <button onClick={() => setCallHistoryOpen(true)} className="p-2 rounded-xl hover:bg-white/50 dark:hover:bg-white/20 transition-colors" title={t('messages.callHistory')}>
+                  <History size={20} className="text-slate-700 dark:text-slate-300" />
                 </button>
-                <button onClick={() => handleInitiateCall('VIDEO')} className="p-2 rounded-full hover:bg-white/50 dark:hover:bg-white/20 transition-colors" title={t('messages.videoCall')}>
-                  <Video size={20} className="text-gray-700 dark:text-gray-300" />
+                <button onClick={() => handleInitiateCall('VOICE')} disabled={isChatBlocked} className="p-2 rounded-xl hover:bg-white/50 dark:hover:bg-white/20 disabled:opacity-40 transition-colors" title={t('messages.voiceCall')}>
+                  <Phone size={20} className="text-slate-700 dark:text-slate-300" />
                 </button>
-                {activeConv?.isGroup && <button onClick={() => setGroupManageModal(true)} className="p-2 rounded-full hover:bg-white/50 dark:hover:bg-white/20 transition-colors">
-                  <Users size={20} className="text-gray-700 dark:text-gray-300" />
+                <button onClick={() => handleInitiateCall('VIDEO')} disabled={isChatBlocked} className="p-2 rounded-xl hover:bg-white/50 dark:hover:bg-white/20 disabled:opacity-40 transition-colors" title={t('messages.videoCall')}>
+                  <Video size={20} className="text-slate-700 dark:text-slate-300" />
+                </button>
+                {activeConv?.isGroup && <button onClick={() => setGroupManageModal(true)} className="p-2 rounded-xl hover:bg-white/50 dark:hover:bg-white/20 transition-colors" title={t('common.settings')}>
+                  <Users size={20} className="text-slate-700 dark:text-slate-300" />
                 </button>}
               </div>
             </div>
@@ -1757,20 +2407,44 @@ export default function Messages() {
               </div>
             )}
 
+            {/* Block status banner */}
+            {isChatBlocked && (
+              <div className={`px-4 lg:px-8 py-3 border-t border-white/20 dark:border-white/10 backdrop-blur-md flex items-center justify-between gap-3 shrink-0 ${
+                blockStatus.isBlocked
+                  ? 'bg-amber-50/80 dark:bg-amber-950/50 text-amber-900 dark:text-amber-200'
+                  : 'bg-rose-50/80 dark:bg-rose-950/50 text-rose-900 dark:text-rose-200'
+              }`}>
+                <div className="flex items-center gap-2.5 min-w-0">
+                  {blockStatus.isBlocked ? <Ban size={18} className="shrink-0 text-amber-600 dark:text-amber-400" /> : <AlertTriangle size={18} className="shrink-0 text-rose-600 dark:text-rose-400" />}
+                  <p className="text-sm font-medium">
+                    {blockStatus.isBlocked ? t('messages.youBlockedBanner') : t('messages.blockedByBanner')}
+                  </p>
+                </div>
+                {blockStatus.isBlocked && (
+                  <button
+                    onClick={handleUnblockActiveUser}
+                    className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 text-white text-xs font-semibold hover:scale-[1.02] transition-transform shrink-0"
+                  >
+                    {t('messages.unblock')}
+                  </button>
+                )}
+              </div>
+            )}
+
             {/* Input bar */}
             <div className="bg-white/60 dark:bg-white/5 backdrop-blur-xl border-t border-white/20 dark:border-white/10 px-4 lg:px-8 py-3 shrink-0">
               <form onSubmit={handleSend} className="flex gap-2 items-center">
-                <button type="button" onClick={() => fileInputRef.current?.click()} disabled={uploadingFile || attachments.length >= 10}
-                  className="p-2.5 rounded-full hover:bg-white/50 dark:hover:bg-white/20 text-gray-500 dark:text-gray-400 disabled:opacity-40 shrink-0 transition-colors" title={t('messages.attach')}>
+                <button type="button" onClick={() => fileInputRef.current?.click()} disabled={isChatBlocked || uploadingFile || attachments.length >= 10}
+                  className="p-2.5 rounded-full hover:bg-white/50 dark:hover:bg-white/20 text-slate-600 dark:text-slate-400 disabled:opacity-40 shrink-0 transition-colors" title={t('messages.attach')}>
                   <Plus size={20} />
                 </button>
                 <input ref={fileInputRef} type="file" multiple accept="image/*,video/*,.pdf,.docx,.doc,.zip,.rar" className="hidden" onChange={handleFileSelect} />
 
-                <input value={input} onChange={handleInputChange} placeholder="Aa" disabled={sending}
-                  className="flex-1 px-4 py-2.5 bg-white/50 dark:bg-white/5 rounded-full text-sm outline-none focus:ring-2 focus:ring-indigo-400/60 dark:text-white border border-white/20 dark:border-white/10 transition-all"
+                <input value={input} onChange={handleInputChange} placeholder={isChatBlocked ? (blockStatus.isBlocked ? t('messages.youBlockedBanner') : t('messages.blockedByBanner')) : 'Aa'} disabled={isChatBlocked || sending}
+                  className="flex-1 px-4 py-2.5 bg-white/50 dark:bg-white/5 rounded-full text-sm outline-none focus:ring-2 focus:ring-indigo-400/60 text-slate-900 dark:text-slate-100 border border-white/20 dark:border-white/10 transition-all disabled:opacity-50"
                   onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSend(e) } }} />
 
-                <button type="submit" disabled={(!input.trim() && attachments.filter(a => !a.uploading).length === 0) || sending || uploadingFile}
+                <button type="submit" disabled={isChatBlocked || (!input.trim() && attachments.filter(a => !a.uploading).length === 0) || sending || uploadingFile}
                   className="p-2.5 rounded-full bg-gradient-to-r from-indigo-600 to-purple-600 text-white hover:shadow-lg hover:shadow-indigo-400/30 disabled:opacity-40 shrink-0 transition-all">
                   {sending ? <Loader2 size={20} className="animate-spin" /> : <Send size={20} />}
                 </button>
@@ -1794,11 +2468,41 @@ export default function Messages() {
       {/* Group Management Modal */}
       {groupManageModal && activeConv?.isGroup && (
         <GroupManagementModal conversation={activeConv} currentUserId={currentUser.id}
+          nicknames={nicknames}
+          onOpenNickname={member => setNicknameModal({ show: true, targetUser: member })}
           onClose={() => setGroupManageModal(false)}
-          onUpdate={updatedConv => setConversations(prev => prev.map(c => c.id === updatedConv.id ? updatedConv : c))}
+          onUpdate={updatedConv => {
+            setConversations(prev => prev.map(c => c.id === updatedConv.id ? updatedConv : c))
+            setArchivedConversations(prev => prev.map(c => c.id === updatedConv.id ? updatedConv : c))
+          }}
           onDelete={() => { setActiveConvId(null); loadConversations() }}
           onLeave={() => { setActiveConvId(null); loadConversations() }} />
       )}
+
+      {/* Nickname Modal */}
+      <NicknameModal
+        show={nicknameModal.show}
+        targetUser={nicknameModal.targetUser}
+        currentNickname={nicknameModal.targetUser ? nicknames[nicknameModal.targetUser.userId] : ''}
+        onClose={() => setNicknameModal({ show: false, targetUser: null })}
+        onSaved={(uid, nick) => {
+          setNicknames(prev => {
+            const next = { ...prev }
+            if (nick) next[uid] = nick
+            else delete next[uid]
+            return next
+          })
+        }}
+      />
+
+      {/* Call History Modal */}
+      <CallHistoryModal
+        show={callHistoryOpen}
+        conversationId={activeConvId}
+        currentUserId={currentUser.id}
+        onClose={() => setCallHistoryOpen(false)}
+        onCallBack={!activeConv?.isGroup && !isChatBlocked ? handleInitiateCall : null}
+      />
 
       {/* Create Group Modal */}
       {createGroupModal && (

@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
+import { Heart, MessageCircle, Bookmark } from "lucide-react";
 import likeService from "../services/likeService";
 import commentService from "../services/commentService";
 import postService from "../services/postService";
@@ -87,8 +88,8 @@ export default function PostCard({
 
   if (!post || !post.author) {
     return (
-      <article className="bg-white dark:bg-gray-900 border-b border-gray-100 dark:border-gray-800 p-4 md:p-6">
-        <div className="text-center text-gray-500 dark:text-gray-400 py-8">
+      <article className="card-glass p-4 md:p-6">
+        <div className="text-center text-slate-600 dark:text-slate-300 py-8">
           <p>Không thể hiển thị bài viết này</p>
         </div>
       </article>
@@ -260,22 +261,11 @@ export default function PostCard({
 
     setIsUploadingImage(true);
     try {
-      const formData = new FormData();
-      formData.append("image", file);
-
-      const response = await fetch("https://api.imgur.com/3/image", {
-        method: "POST",
-        headers: {
-          Authorization: "Client-ID a18f7b37088b840",
-        },
-        body: formData,
-      });
-
-      const data = await response.json();
-      if (data.success) {
+      const data = await postService.uploadMedia(file);
+      if (data?.url) {
         const newImage = {
           type: "IMAGE",
-          url: data.data.link,
+          url: data.url,
         };
         setEditImages([...editImages, newImage]);
       } else {
@@ -359,9 +349,7 @@ export default function PostCard({
   };
 
   return (
-    <article 
-      className={`bg-white dark:bg-gray-900 ${noBorder ? 'p-3 md:p-4' : 'p-4 md:p-6 border-b border-gray-100 dark:border-gray-800'}`}
-    >
+    <article className={`card-glass ${noBorder ? 'p-3 md:p-4' : 'p-4 md:p-5'}`}>
       {/* Header */}
       <div className="flex items-start justify-between mb-2">
         <div className="flex items-center gap-2.5">
@@ -479,35 +467,26 @@ export default function PostCard({
         </div>
       )}
 
-      {/* Engagement Bar */}
-      <div className="flex items-center justify-between py-1.5 mt-1">
+      {/* Engagement Bar — lưới 5 cột đều */}
+      <div className="grid grid-cols-5 mt-2">
         {/* Like Button */}
         <button
           onClick={handleLike}
           disabled={isLiking}
-          className="flex items-center gap-1.5 px-2 py-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-slate-800 transition-colors group disabled:opacity-50"
+          className="flex items-center justify-center gap-1.5 py-1.5 rounded-xl hover:bg-indigo-500/10 transition-colors group disabled:opacity-50"
         >
-          <svg
-            className={`w-5 h-5 transition-colors ${
-              localLiked ? "text-red-500 fill-current" : "text-gray-600 dark:text-slate-400"
-            }`}
+          <Heart
+            size={20}
+            strokeWidth={1.75}
+            className={`transition-colors ${localLiked ? "text-rose-500" : "text-slate-600 dark:text-slate-400 group-hover:text-rose-500"}`}
             fill={localLiked ? "currentColor" : "none"}
-            stroke="currentColor"
-            strokeWidth="2"
-            viewBox="0 0 24 24"
-          >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"
-            />
-          </svg>
+          />
           <span
             onClick={(e) => {
               e.stopPropagation()
               setEngagementModal({ type: 'likes', open: true })
             }}
-            className="text-sm font-medium hover:underline cursor-pointer text-gray-700 dark:text-slate-300"
+            className="text-sm font-semibold text-slate-700 dark:text-slate-200 hover:underline cursor-pointer"
           >
             {localLikeCount}
           </span>
@@ -516,71 +495,58 @@ export default function PostCard({
         {/* Comment Button */}
         <button
           onClick={loadComments}
-          className="flex items-center gap-1.5 px-2 py-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-slate-800 transition-colors group"
+          className="flex items-center justify-center gap-1.5 py-1.5 rounded-xl hover:bg-sky-500/10 transition-colors group"
         >
-          <svg
-            className="w-5 h-5 text-gray-600 dark:text-slate-400"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            viewBox="0 0 24 24"
-          >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"
-            />
-          </svg>
+          <MessageCircle
+            size={20}
+            strokeWidth={1.75}
+            className="text-slate-600 dark:text-slate-400 group-hover:text-sky-500"
+          />
           <span
             onClick={(e) => {
               e.stopPropagation()
               setEngagementModal({ type: 'comments', open: true })
             }}
-            className="text-sm font-medium hover:underline cursor-pointer text-gray-700 dark:text-slate-300"
+            className="text-sm font-semibold text-slate-700 dark:text-slate-200 hover:underline cursor-pointer"
           >
             {localCommentCount}
           </span>
         </button>
 
         {/* Repost Button */}
-        <RepostButton
-          postId={post.id}
-          shareCount={post.shares || 0}
-          isReposted={post.isReposted || false}
-        />
+        <div className="flex justify-center">
+          <RepostButton
+            postId={post.id}
+            shareCount={post.shares || 0}
+            isReposted={post.isReposted || false}
+          />
+        </div>
 
         {/* Share Button */}
-        <ShareButton
-          postId={post.id}
-          post={post}
-        />
+        <div className="flex justify-center">
+          <ShareButton
+            postId={post.id}
+            post={post}
+          />
+        </div>
 
         {/* Bookmark Button */}
         <button
           onClick={handleBookmark}
-          className="p-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-slate-800 transition-colors group"
+          className="flex items-center justify-center py-1.5 rounded-xl hover:bg-blue-500/10 transition-colors group"
         >
-          <svg
-            className={`w-5 h-5 transition-colors ${
-              localBookmarked ? "text-blue-500 fill-current" : "text-gray-600 dark:text-slate-400"
-            }`}
+          <Bookmark
+            size={20}
+            strokeWidth={1.75}
+            className={`transition-colors ${localBookmarked ? "text-indigo-500" : "text-slate-600 dark:text-slate-400 group-hover:text-indigo-500"}`}
             fill={localBookmarked ? "currentColor" : "none"}
-            stroke="currentColor"
-            strokeWidth="2"
-            viewBox="0 0 24 24"
-          >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z"
-            />
-          </svg>
+          />
         </button>
       </div>
 
       {/* Comments Section */}
       {showComments && (
-        <div className="mt-3 pt-3 border-t border-gray-100 dark:border-slate-800">
+        <div className="mt-3 pt-3 border-t border-white/50 dark:border-white/10">
           {/* Comment Input */}
           <div className="flex items-start gap-2.5 mb-3">
             <img
@@ -602,7 +568,7 @@ export default function PostCard({
                   placeholder="Viết bình luận..."
                   disabled={isSubmittingComment}
                   rows="1"
-                  className="w-full px-4 py-2.5 bg-gray-50 dark:bg-slate-900 rounded-lg text-sm border-0 focus:bg-gray-100 dark:focus:bg-slate-800 outline-none resize-none disabled:opacity-50 transition-colors text-gray-900 dark:text-slate-100 placeholder:text-gray-500 dark:placeholder:text-slate-400"
+                  className="w-full px-4 py-2.5 bg-white/60 dark:bg-white/5 rounded-xl text-sm border-0 focus:bg-white/80 dark:focus:bg-white/10 outline-none resize-none disabled:opacity-50 transition-colors text-slate-900 dark:text-slate-100 placeholder:text-slate-500 dark:placeholder:text-slate-400"
                 />
                 <button
                   onClick={handleSubmitComment}

@@ -1,4 +1,10 @@
 import React, { useState, useEffect, useRef } from 'react'
+import { useTranslation } from 'react-i18next'
+import { motion, useReducedMotion } from 'framer-motion'
+import {
+  Mic, MicOff, Video, VideoOff, SwitchCamera,
+  Volume2, VolumeX, PictureInPicture2, Phone, PhoneOff, X
+} from 'lucide-react'
 import { CALL_STATES } from '../utils/callStateMachine'
 
 export default function AdvancedCallModal({
@@ -17,6 +23,8 @@ export default function AdvancedCallModal({
   localStream,
   remoteStream
 }) {
+  const { t } = useTranslation()
+  const shouldReduceMotion = useReducedMotion()
   const [duration, setDuration] = useState('00:00')
   const [isMuted, setIsMuted] = useState(false)
   const [isVideoEnabled, setIsVideoEnabled] = useState(true)
@@ -118,15 +126,19 @@ export default function AdvancedCallModal({
     }
   }
 
+  const isVideoConnected = callState.type === 'VIDEO' && isConnected
+
   return (
-    <div className="fixed inset-0 bg-black z-50 flex items-center justify-center overflow-hidden">
-      {/* Background gradient */}
-      <div className="absolute inset-0 bg-gradient-to-br from-gray-900 to-black" />
+    <div className="fixed inset-0 z-50 flex items-center justify-center overflow-hidden bg-slate-950/90 backdrop-blur-md">
+      {/* Ambient Glassmorphism Gradient & Blobs */}
+      <div className="absolute inset-0 bg-gradient-to-br from-slate-950 via-indigo-950 to-purple-950 pointer-events-none" />
+      <div className="absolute -top-24 -left-24 w-96 h-96 rounded-full bg-indigo-500/25 blur-3xl pointer-events-none" />
+      <div className="absolute -bottom-24 -right-24 w-96 h-96 rounded-full bg-purple-500/25 blur-3xl pointer-events-none" />
 
       {/* Video containers */}
       <div className="absolute inset-0 flex items-center justify-center">
         {/* Remote video (full screen) */}
-        {callState.type === 'VIDEO' && isConnected && (
+        {isVideoConnected && (
           <video
             ref={remoteVideoRef}
             autoPlay
@@ -144,19 +156,36 @@ export default function AdvancedCallModal({
             playsInline
             muted
             className={`absolute ${
-              isPiPEnabled ? 'hidden' : 'bottom-4 right-4 w-32 h-44 rounded-lg border-2 border-white'
-            } bg-black object-cover`}
+              isPiPEnabled
+                ? 'hidden'
+                : 'bottom-28 right-4 sm:bottom-6 sm:right-6 w-32 h-44 sm:w-40 sm:h-56 rounded-2xl border-2 border-white/30 shadow-2xl shadow-black/40'
+            } bg-black/80 object-cover z-20`}
             data-local-video
           />
         )}
       </div>
 
       {/* Content overlay */}
-      <div className="relative z-10 w-full h-full flex flex-col items-center justify-between p-8">
-        {/* Top section - User info and duration */}
-        <div className="text-center text-white">
-          <div className="mb-6">
-            <div className="w-24 h-24 rounded-full mx-auto bg-gradient-to-br from-indigo-400 to-indigo-600 flex items-center justify-center overflow-hidden mb-4 border-2 border-white">
+      <motion.div
+        initial={shouldReduceMotion ? false : { opacity: 0, scale: 0.96 }}
+        animate={{ opacity: 1, scale: 1 }}
+        transition={{ duration: 0.22 }}
+        className="relative z-10 w-full h-full flex flex-col items-center justify-between p-6 sm:p-8"
+      >
+        {/* Top section - Glass User info & Status */}
+        <div
+          className={`text-center text-slate-100 bg-white/10 backdrop-blur-xl border border-white/20 shadow-2xl shadow-black/30 transition-all ${
+            isVideoConnected
+              ? 'rounded-2xl px-6 py-3 flex items-center gap-4'
+              : 'rounded-3xl px-8 py-7 max-w-sm w-full mt-6'
+          }`}
+        >
+          <div className={isVideoConnected ? '' : 'mb-4'}>
+            <div
+              className={`${
+                isVideoConnected ? 'w-12 h-12' : 'w-24 h-24 mx-auto'
+              } rounded-full bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center overflow-hidden border-2 border-white/40 shadow-lg`}
+            >
               {otherUser?.avatarUrl ? (
                 <img
                   src={otherUser.avatarUrl}
@@ -164,82 +193,84 @@ export default function AdvancedCallModal({
                   className="w-full h-full object-cover"
                 />
               ) : (
-                <span className="text-4xl font-bold">
-                  {(otherUser?.displayName || 'User').charAt(0).toUpperCase()}
+                <span className={`${isVideoConnected ? 'text-lg' : 'text-4xl'} font-bold text-white`}>
+                  {(otherUser?.displayName || 'U').charAt(0).toUpperCase()}
                 </span>
               )}
             </div>
           </div>
 
-          <h2 className="text-3xl font-bold mb-2">{otherUser?.displayName || 'User'}</h2>
+          <div className={isVideoConnected ? 'text-left' : 'text-center'}>
+            <h2 className={`${isVideoConnected ? 'text-lg' : 'text-2xl sm:text-3xl'} font-bold text-white mb-1`}>
+              {otherUser?.displayName || 'User'}
+            </h2>
 
-          {/* Status message */}
-          <div className="mb-4">
-            {isIncoming && (
-              <p className="text-lg text-gray-300 animate-pulse">Cuộc gọi đến...</p>
-            )}
-            {isCalling && state !== CALL_STATES.CONNECTING && (
-              <p className="text-lg text-gray-300 animate-pulse">
-                {callState.type === 'VOICE' ? '📞 Gọi thoại...' : '📹 Gọi video...'}
+            {/* Status message */}
+            <div className={isVideoConnected ? '' : 'mb-2'}>
+              {isIncoming && (
+                <p className="text-sm sm:text-base text-indigo-200 animate-pulse">{t('messages.incomingCall')}...</p>
+              )}
+              {isCalling && state !== CALL_STATES.CONNECTING && (
+                <p className="text-sm sm:text-base text-indigo-200 animate-pulse">
+                  {callState.type === 'VOICE' ? t('messages.voiceCall') : t('messages.videoCall')}...
+                </p>
+              )}
+              {state === CALL_STATES.CONNECTING && (
+                <p className="text-sm sm:text-base text-indigo-200 animate-pulse">{t('common.loading')}</p>
+              )}
+              {isConnected && (
+                <p className="text-base sm:text-lg font-semibold text-emerald-300">{duration}</p>
+              )}
+              {state === CALL_STATES.FAILED && (
+                <p className="text-sm sm:text-base text-rose-300">{t('messages.callError')}</p>
+              )}
+              {state === CALL_STATES.BUSY && (
+                <p className="text-sm sm:text-base text-amber-300">{t('messages.offline')}</p>
+              )}
+              {state === CALL_STATES.MISSED && (
+                <p className="text-sm sm:text-base text-amber-300">{t('messages.missedCall')}</p>
+              )}
+            </div>
+
+            {!isVideoConnected && (
+              <p className="text-slate-300 text-xs sm:text-sm flex items-center justify-center gap-1.5 mt-1">
+                {callState.type === 'VOICE' ? <Mic size={15} /> : <Video size={15} />}
+                <span>{callState.type === 'VOICE' ? t('messages.voiceCall') : t('messages.videoCall')}</span>
               </p>
             )}
-            {state === CALL_STATES.CONNECTING && (
-              <p className="text-lg text-gray-300 animate-pulse">Đang kết nối...</p>
-            )}
-            {isConnected && (
-              <p className="text-xl font-semibold text-green-400">{duration}</p>
-            )}
-            {state === CALL_STATES.FAILED && (
-              <p className="text-lg text-red-400">Cuộc gọi thất bại</p>
-            )}
-            {state === CALL_STATES.BUSY && (
-              <p className="text-lg text-orange-400">Người dùng đang bận</p>
-            )}
-            {state === CALL_STATES.MISSED && (
-              <p className="text-lg text-yellow-400">Cuộc gọi đã bị bỏ lỡ</p>
-            )}
           </div>
-
-          {/* Call type indicator */}
-          <p className="text-gray-400 text-sm">
-            {callState.type === 'VOICE' ? '🎤 Gọi thoại' : '📹 Gọi video'}
-          </p>
         </div>
 
-        {/* Bottom section - Control buttons */}
-        <div className="flex flex-col items-center gap-8">
+        {/* Bottom section - Glass Control Dock */}
+        <div className="bg-white/10 backdrop-blur-xl border border-white/20 rounded-3xl px-6 py-4 shadow-2xl shadow-black/30 flex flex-col items-center gap-5 mb-2">
           {/* Advanced controls (only when connected) */}
           {isConnected && (
-            <div className="flex gap-4 items-center justify-center flex-wrap">
+            <div className="flex gap-3 sm:gap-4 items-center justify-center flex-wrap">
               {/* Mute button */}
               <button
                 onClick={handleMuteClick}
-                className={`w-14 h-14 rounded-full flex items-center justify-center transition-all hover:scale-110 ${
+                className={`w-12 h-12 sm:w-14 sm:h-14 rounded-2xl flex items-center justify-center transition-all hover:scale-105 border ${
                   isMuted
-                    ? 'bg-red-600 hover:bg-red-700'
-                    : 'bg-gray-600 hover:bg-gray-700'
+                    ? 'bg-rose-500/80 hover:bg-rose-600 border-rose-400/50'
+                    : 'bg-white/15 hover:bg-white/25 border-white/20'
                 } text-white`}
-                title={isMuted ? 'Bật âm thanh' : 'Tắt âm'}
+                title={isMuted ? t('messages.unmute') : t('messages.mute')}
               >
-                <span className="material-symbols-outlined">
-                  {isMuted ? 'mic_off' : 'mic'}
-                </span>
+                {isMuted ? <MicOff size={20} /> : <Mic size={20} />}
               </button>
 
               {/* Video toggle (only for video calls) */}
               {callState.type === 'VIDEO' && (
                 <button
                   onClick={handleVideoClick}
-                  className={`w-14 h-14 rounded-full flex items-center justify-center transition-all hover:scale-110 ${
+                  className={`w-12 h-12 sm:w-14 sm:h-14 rounded-2xl flex items-center justify-center transition-all hover:scale-105 border ${
                     isVideoEnabled
-                      ? 'bg-gray-600 hover:bg-gray-700'
-                      : 'bg-red-600 hover:bg-red-700'
+                      ? 'bg-white/15 hover:bg-white/25 border-white/20'
+                      : 'bg-rose-500/80 hover:bg-rose-600 border-rose-400/50'
                   } text-white`}
-                  title={isVideoEnabled ? 'Tắt video' : 'Bật video'}
+                  title={t('messages.videoCall')}
                 >
-                  <span className="material-symbols-outlined">
-                    {isVideoEnabled ? 'videocam' : 'videocam_off'}
-                  </span>
+                  {isVideoEnabled ? <Video size={20} /> : <VideoOff size={20} />}
                 </button>
               )}
 
@@ -247,40 +278,38 @@ export default function AdvancedCallModal({
               {callState.type === 'VIDEO' && isVideoEnabled && (
                 <button
                   onClick={handleCameraClick}
-                  className="w-14 h-14 rounded-full bg-gray-600 hover:bg-gray-700 text-white flex items-center justify-center transition-all hover:scale-110"
-                  title="Chuyển camera"
+                  className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-white/15 hover:bg-white/25 border border-white/20 text-white flex items-center justify-center transition-all hover:scale-105"
+                  title="Switch camera"
                 >
-                  <span className="material-symbols-outlined">flip_camera_android</span>
+                  <SwitchCamera size={20} />
                 </button>
               )}
 
               {/* Speaker button */}
               <button
                 onClick={handleSpeakerClick}
-                className={`w-14 h-14 rounded-full flex items-center justify-center transition-all hover:scale-110 ${
+                className={`w-12 h-12 sm:w-14 sm:h-14 rounded-2xl flex items-center justify-center transition-all hover:scale-105 border ${
                   isSpeakerOn
-                    ? 'bg-gray-600 hover:bg-gray-700'
-                    : 'bg-orange-600 hover:bg-orange-700'
+                    ? 'bg-white/15 hover:bg-white/25 border-white/20'
+                    : 'bg-amber-500/80 hover:bg-amber-600 border-amber-400/50'
                 } text-white`}
-                title={isSpeakerOn ? 'Tắt loa' : 'Bật loa'}
+                title={isSpeakerOn ? t('messages.mute') : t('messages.unmute')}
               >
-                <span className="material-symbols-outlined">
-                  {isSpeakerOn ? 'volume_up' : 'volume_off'}
-                </span>
+                {isSpeakerOn ? <Volume2 size={20} /> : <VolumeX size={20} />}
               </button>
 
               {/* Picture in Picture (only for video calls) */}
               {callState.type === 'VIDEO' && (
                 <button
                   onClick={handlePiPClick}
-                  className={`w-14 h-14 rounded-full flex items-center justify-center transition-all hover:scale-110 ${
+                  className={`w-12 h-12 sm:w-14 sm:h-14 rounded-2xl flex items-center justify-center transition-all hover:scale-105 border ${
                     isPiPEnabled
-                      ? 'bg-indigo-600 hover:bg-indigo-700'
-                      : 'bg-gray-600 hover:bg-gray-700'
+                      ? 'bg-gradient-to-r from-indigo-600 to-purple-600 border-indigo-400/50'
+                      : 'bg-white/15 hover:bg-white/25 border-white/20'
                   } text-white`}
-                  title={isPiPEnabled ? 'Thoát PiP' : 'Kích hoạt PiP'}
+                  title="Picture in Picture"
                 >
-                  <span className="material-symbols-outlined">picture_in_picture</span>
+                  <PictureInPicture2 size={20} />
                 </button>
               )}
             </div>
@@ -290,53 +319,46 @@ export default function AdvancedCallModal({
           <div className="flex gap-6 justify-center">
             {isIncoming && (
               <>
-                {/* Decline */}
                 <button
                   onClick={onDecline}
-                  className="w-16 h-16 rounded-full bg-red-600 hover:bg-red-700 text-white flex items-center justify-center transition-transform hover:scale-110 shadow-lg"
-                  title="Từ chối"
+                  className="w-16 h-16 rounded-2xl bg-gradient-to-br from-rose-500 to-red-600 hover:scale-105 text-white flex items-center justify-center transition-transform shadow-xl shadow-rose-500/30 border border-white/20"
+                  title={t('messages.declinedCall')}
                 >
-                  <span className="material-symbols-outlined text-3xl">call_end</span>
+                  <PhoneOff size={26} />
                 </button>
 
-                {/* Accept */}
                 <button
                   onClick={onAccept}
-                  className="w-16 h-16 rounded-full bg-green-600 hover:bg-green-700 text-white flex items-center justify-center transition-transform hover:scale-110 shadow-lg"
-                  title="Chấp nhận"
+                  className="w-16 h-16 rounded-2xl bg-gradient-to-br from-emerald-500 to-green-600 hover:scale-105 text-white flex items-center justify-center transition-transform shadow-xl shadow-emerald-500/30 border border-white/20"
+                  title={t('common.confirm')}
                 >
-                  <span className="material-symbols-outlined text-3xl">
-                    {callState.type === 'VOICE' ? 'call' : 'videocam'}
-                  </span>
+                  {callState.type === 'VOICE' ? <Phone size={26} /> : <Video size={26} />}
                 </button>
               </>
             )}
 
             {(isCalling || isConnected) && (
-              <>
-                {/* End Call */}
-                <button
-                  onClick={onEnd}
-                  className="w-16 h-16 rounded-full bg-red-600 hover:bg-red-700 text-white flex items-center justify-center transition-transform hover:scale-110 shadow-lg"
-                  title="Kết thúc gọi"
-                >
-                  <span className="material-symbols-outlined text-3xl">call_end</span>
-                </button>
-              </>
+              <button
+                onClick={onEnd}
+                className="w-16 h-16 rounded-2xl bg-gradient-to-br from-rose-500 to-red-600 hover:scale-105 text-white flex items-center justify-center transition-transform shadow-xl shadow-rose-500/30 border border-white/20"
+                title={t('messages.endedCall')}
+              >
+                <PhoneOff size={26} />
+              </button>
             )}
 
             {(state === CALL_STATES.FAILED || state === CALL_STATES.BUSY || state === CALL_STATES.MISSED) && (
               <button
                 onClick={onEnd}
-                className="w-16 h-16 rounded-full bg-gray-600 hover:bg-gray-700 text-white flex items-center justify-center transition-transform hover:scale-110 shadow-lg"
-                title="Đóng"
+                className="w-16 h-16 rounded-2xl bg-white/15 hover:bg-white/25 border border-white/20 text-white flex items-center justify-center transition-transform hover:scale-105 shadow-xl"
+                title={t('common.close')}
               >
-                <span className="material-symbols-outlined text-3xl">close</span>
+                <X size={26} />
               </button>
             )}
           </div>
         </div>
-      </div>
+      </motion.div>
 
       {/* Remote audio element */}
       <audio

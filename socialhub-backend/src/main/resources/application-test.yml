@@ -1,13 +1,41 @@
 # Test Configuration
-# Used when running tests
+# Used when running tests with @ActiveProfiles("test")
 
 spring:
   data:
     mongodb:
-      uri: mongodb://localhost:27017/socialhub-test
+      uri: mongodb://127.0.0.1:27017/socialhub_test
       auto-index-creation: true
+  mail:
+    host: localhost
+    port: 1025
+    username: ""
+    password: ""
+    protocol: smtp
+    properties:
+      mail:
+        smtp:
+          auth: false
+          starttls:
+            enable: false
+
+app:
+  jwtSecret: test-secret-key-for-junit-integration-tests-must-be-32chars
+  jwtExpirationMs: 3600000
+  mail:
+    from: noreply@socialhub.test
+  frontend:
+    base-url: http://localhost:5173
+  oauth:
+    google:
+      client-id: ""
+
+management:
+  health:
+    mail:
+      enabled: false
 
 logging:
   level:
     root: WARN
-    com.socialhub: DEBUG
+    com.socialhub: INFO

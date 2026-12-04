@@ -74,6 +74,14 @@ const userService = {
   },
 
   /**
+   * Toggle follow/unfollow a user
+   */
+  toggleFollow: async (userId) => {
+    const response = await apiClient.post(`/users/${userId}/follow`)
+    return response.data ?? response
+  },
+
+  /**
    * Update cover URL
    */
   updateCover: async (coverUrl) => {

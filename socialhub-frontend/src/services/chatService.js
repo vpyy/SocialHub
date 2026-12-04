@@ -7,9 +7,9 @@ const chatService = {
   startConversation: (targetUserId) =>
     apiClient.post('/conversations', { targetUserId }),
 
-  // List all conversations
-  getConversations: (page = 0, size = 20) =>
-    apiClient.get('/conversations', { params: { page, size } }),
+  // List all conversations (active or archived)
+  getConversations: (page = 0, size = 20, archived = false) =>
+    apiClient.get('/conversations', { params: { page, size, archived } }),
 
   // ─── Messages ────────────────────────────────────────────────────────
 
@@ -158,7 +158,7 @@ const chatService = {
   // Upload group avatar
   uploadGroupAvatar: (conversationId, file) => {
     const formData = new FormData()
-    formData.append('file', file)
+    formData.append('avatar', file)
     return apiClient.post(`/conversations/${conversationId}/avatar`, formData, {
       headers: { 'Content-Type': 'multipart/form-data' }
     })

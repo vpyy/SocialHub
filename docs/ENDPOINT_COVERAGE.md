@@ -8,8 +8,8 @@
 > - **D1** (Auth pages + Feed) ✅ COMPLETE
 > - **D2** (PostDetail, Bookmarks, nested comments, media upload) ✅ COMPLETE
 > - **D3** (Profile, Settings glassmorphism + pagination + API fixes) ✅ COMPLETE
-> - **D4** (Discover, Search, Hashtag, Notifications) — TODO
-> - **D5** (Calls/WebRTC) — TODO
+> - **D4b** (Messages, Group management, AdvancedCallModal glassmorphism + missing UI) ✅ COMPLETE
+> - **D5** (Discover, Search, Notifications glassmorphism + searchService/discoverService + dọn fetch/imgur/dead services) ✅ COMPLETE
 > - **D6** (Remaining)
 >
 > Endpoint coverage classification:
@@ -21,20 +21,20 @@
 
 | Endpoint | Hàm service | Component/Page dùng | Trạng thái |
 |---|---|---|---|
-| POST /auth/register | authApi.register *(không ai gọi)* | Register.jsx — `fetch` trực tiếp | OK |
-| POST /auth/login | authApi.login *(không ai gọi)* | AuthContext — `api.post` trực tiếp; Login form | OK |
-| POST /auth/refresh | authApi.refreshToken *(không ai gọi)* | api.js interceptor (401 retry) + AuthContext silent refresh | OK |
-| POST /auth/logout | authApi.logout *(không ai gọi)* | AuthContext.logout — nút đăng xuất | OK |
-| POST /auth/logout-all | authApi.logoutAllSessions *(không ai gọi)* | Settings.jsx — "Đăng xuất các thiết bị khác" | OK |
-| GET /auth/sessions | authApi.getSessions *(không ai gọi)* | Settings.jsx — tab Bảo mật / danh sách thiết bị | OK |
-| DELETE /auth/sessions/{sessionId} | authApi.revokeSession *(không ai gọi)* | Settings.jsx — nút "Đăng xuất" từng thiết bị | OK |
-| POST /auth/verify-email | authApi.verifyEmail *(không ai gọi)* | VerifyEmail.jsx (link từ email) | OK |
-| POST /auth/resend-verification | authApi.resendVerificationEmail | EmailVerificationBanner.jsx — nút "Gửi lại email" | OK |
-| POST /auth/forgot-password | authApi.requestPasswordReset *(không ai gọi)* | ForgotPassword.jsx — form submit | OK |
-| POST /auth/reset-password | authApi.resetPassword *(không ai gọi)* | ResetPassword.jsx — form submit | OK |
+| POST /auth/register | api.post('/auth/register') | Register.jsx (D5 fix) ✅ | OK |
+| POST /auth/login | api.post('/auth/login') | AuthContext — `api.post` trực tiếp; Login form | OK |
+| POST /auth/refresh | api.post('/auth/refresh') | api.js interceptor (401 retry) + AuthContext silent refresh | OK |
+| POST /auth/logout | api.post('/auth/logout') | AuthContext.logout — nút đăng xuất | OK |
+| POST /auth/logout-all | api.post('/auth/logout-all') | Settings.jsx — "Đăng xuất các thiết bị khác" | OK |
+| GET /auth/sessions | api.get('/auth/sessions') | Settings.jsx — tab Bảo mật / danh sách thiết bị | OK |
+| DELETE /auth/sessions/{sessionId} | api.delete('/auth/sessions/...') | Settings.jsx — nút "Đăng xuất" từng thiết bị | OK |
+| POST /auth/verify-email | authApi.verifyEmail | VerifyEmail.jsx (D5 fix) ✅ | OK |
+| POST /auth/resend-verification | authApi.resendVerificationEmail | EmailVerificationBanner.jsx, VerifyEmail.jsx (D5 fix) ✅ | OK |
+| POST /auth/forgot-password | authApi.requestPasswordReset | ForgotPassword.jsx (D5 fix) ✅ | OK |
+| POST /auth/reset-password | authApi.resetPassword | ResetPassword.jsx (D5 fix) ✅ | OK |
 | POST /auth/oauth/google | authApi.authenticateWithGoogle | Login.jsx — nút Google Sign-In | OK |
 
-Ghi chú: gần như toàn bộ authApi chỉ là wrapper trùm — UI gọi `api` trực tiếp. `authApi.changePassword` gửi sai field (`oldPassword` thay vì `currentPassword`) — hàm chết, xóa được.
+Ghi chú (D5): Đã xóa các hàm chết trong `authApi.js` (`login`, `refreshToken`, `logout`, `logoutAllSessions`, `getSessions`, `revokeSession`, `getCurrentUser`, `updateProfile`, `changePassword`).
 
 ## 2. Users — `/api/users` (UserController, BlockController)
 
@@ -49,16 +49,16 @@ Ghi chú: gần như toàn bộ authApi chỉ là wrapper trùm — UI gọi `ap
 | PUT /api/users/me/avatar | JWT | userService.updateAvatar | Profile.jsx — modal sửa hồ sơ (D3 fix) ✅ | OK |
 | PUT /api/users/me/cover | JWT | userService.updateCover | Profile.jsx — modal sửa hồ sơ (D3 fix) ✅ | OK |
 | GET /api/users/me/blocked | JWT | blockService.getBlockedUsers | Settings.jsx — danh sách đã chặn, nút Bỏ chặn | OK |
-| POST /api/users/{id}/follow | JWT | userService *(không có wrapper)* | Profile.jsx (nút Follow), Discover.jsx (nút follow gợi ý), cả 2 `fetch` trực tiếp | OK |
+| POST /api/users/{id}/follow | JWT | userService.toggleFollow | Profile.jsx, Discover.jsx (D5 fix) ✅ | OK |
 | GET /api/users/{id}/followers | public | userService.getFollowers | Profile.jsx — modal Followers (D3 fix) ✅ | OK |
 | GET /api/users/{id}/following | public | userService.getFollowing | Messages.jsx (users có thể chat), Profile.jsx modal Following (D3 fix) ✅ | OK |
 | GET /api/users/{id}/reposts | public | *(không có wrapper)* | Profile.jsx — tab Reposts | OK |
 | GET /api/users/{id}/liked-posts | public | *(không có wrapper)* | Profile.jsx — tab Đã thích | OK |
 | POST /api/users/{id}/block | JWT | blockService.blockUser | Messages.jsx (menu ngữ cảnh), Profile.jsx (nút Chặn, D3 fix) ✅ | OK |
 | DELETE /api/users/{id}/block | JWT | blockService.unblockUser | Settings.jsx — nút Bỏ chặn, Profile.jsx (D3 fix) ✅ | OK |
-| POST /api/users/{id}/nickname | JWT | nicknameService.setNickname | — | Có service nhưng chưa có UI |
-| GET /api/users/{id}/nickname | JWT | nicknameService.getNickname | — | Có service nhưng chưa có UI |
-| GET /api/users/{userId}/block/status | JWT | chatService.checkBlockStatus | — | Có service nhưng chưa có UI |
+| POST /api/users/{id}/nickname | JWT | nicknameService.setNickname | Messages.jsx — modal đặt biệt danh (D4b) ✅ | OK |
+| GET /api/users/{id}/nickname | JWT | nicknameService.getNickname | Messages.jsx — hiển thị biệt danh (D4b) ✅ | OK |
+| GET /api/users/{userId}/block/status | JWT | chatService.checkBlockStatus | Messages.jsx — banner đã chặn / bị chặn (D4b) ✅ | OK |
 | GET /api/users/blocked (BlockController) | public* | chatService.getBlockedUsers | — | Có service nhưng chưa có UI (trùng /me/blocked) |
 
 **D3 thay đổi (Profile.jsx glassmorphism + fixes):**
@@ -88,11 +88,11 @@ Ghi chú: gần như toàn bộ authApi chỉ là wrapper trùm — UI gọi `ap
 | POST /api/posts | JWT | postService.createPost | CreatePostBar.jsx — nút "Đăng" | OK |
 | GET /api/posts/feed | JWT | postService.getFeed | Feed.jsx — tab "For You" + infinite scroll | OK |
 | GET /api/posts/following | JWT | postService.getFollowingFeed | Feed.jsx — tab "Following" | OK |
-| GET /api/posts/public | public | postService.getPublicFeed | — (Discover dùng /discover/popular-posts) | Có service nhưng chưa có UI |
+| GET /api/posts/public | public | *(đã xóa wrapper trùng ở D5)* | — (Discover dùng /discover/popular-posts) | Đã dọn (D5) |
 | GET /api/posts/{id} | public | postService.getPostById | PostDetail.jsx (deep-link) | OK |
 | PUT /api/posts/{id} | JWT | postService.updatePost | PostCard.jsx — modal Sửa bài | OK |
 | DELETE /api/posts/{id} | JWT | postService.deletePost | PostCard.jsx — xóa bài | OK |
-| GET /api/posts/search | public | postService.searchPosts | — (Search.jsx dùng /search/posts) | Có service nhưng chưa có UI (trùng) |
+| GET /api/posts/search | public | *(đã xóa wrapper trùng ở D5)* | — (Search.jsx dùng /search/posts) | Đã dọn (D5) |
 | GET /api/posts/user/{userId} | JWT | postService.getUserPosts | Profile.jsx — tab Bài viết with pagination (D3 fix) ✅ | OK |
 | POST /api/posts/{id}/repost | JWT | *(không có wrapper)* | RepostButton.jsx — nút repost (`fetch` trực tiếp) | OK |
 | POST /api/posts/{id}/like | JWT | likeService.toggleLike | PostCard.jsx — nút tim | OK |
@@ -127,23 +127,23 @@ Ghi chú: gần như toàn bộ authApi chỉ là wrapper trùm — UI gọi `ap
 | POST /conversations/{id}/typing | chatService.startTyping | — (UI dùng WebSocket `/app/chat/typing`) | Có service nhưng chưa có UI |
 | DELETE /conversations/{id}/typing | chatService.stopTyping | — (UI dùng WebSocket) | Có service nhưng chưa có UI |
 | POST /conversations/{id}/messages/upload | chatService.uploadFile | — (UI dùng /media/upload) | Có service nhưng chưa có UI |
-| POST /conversations/{id}/avatar | chatService.uploadGroupAvatar | — | Có service nhưng chưa có UI |
+| POST /conversations/{id}/avatar | chatService.uploadGroupAvatar | Messages.jsx — upload /media/upload rồi POST /conversations/{id}/avatar (D4b) ✅ | OK |
 | PUT /conversations/{id} (cập nhật nhóm) | chatService.updateGroup / updateConversation | Messages.jsx — đổi tên nhóm, thêm/xóa thành viên | OK |
 | DELETE /conversations/{id}/leave | chatService.leaveGroup | Messages.jsx — nút Rời nhóm | OK |
 | DELETE /conversations/{id} | chatService.deleteConversation | Messages.jsx — xóa nhóm / xóa hội thoại phía mình | OK |
 | POST /conversations/users/presence | chatService.getPresence | Messages.jsx — chấm online/last seen | OK |
-| POST /conversations/{id}/members/{memberId}/promote | chatService.promoteMember | — | Có service nhưng chưa có UI |
-| DELETE /conversations/{id}/members/{memberId}/promote | chatService.demoteMember | — | Có service nhưng chưa có UI |
+| POST /conversations/{id}/members/{memberId}/promote | chatService.promoteMember | Messages.jsx — nút thăng Admin trong GroupManagementModal (D4b) ✅ | OK |
+| DELETE /conversations/{id}/members/{memberId}/promote | chatService.demoteMember | Messages.jsx — nút gỡ Admin trong GroupManagementModal (D4b) ✅ | OK |
 | POST /conversations/{id}/settings/pin | chatService.pinConversation | Messages.jsx — menu ngữ cảnh hội thoại | OK |
 | DELETE /conversations/{id}/settings/pin | chatService.unpinConversation | Messages.jsx — menu ngữ cảnh | OK |
 | POST /conversations/{id}/settings/mute | chatService.muteConversation | Messages.jsx — menu ngữ cảnh | OK |
 | DELETE /conversations/{id}/settings/mute | chatService.unmuteConversation | Messages.jsx — menu ngữ cảnh | OK |
-| POST /conversations/{id}/settings/archive | chatService.archiveConversation | — | Có service nhưng chưa có UI |
-| DELETE /conversations/{id}/settings/archive | chatService.unarchiveConversation | — | Có service nhưng chưa có UI |
+| POST /conversations/{id}/settings/archive | chatService.archiveConversation | Messages.jsx — menu ngữ cảnh + tab Đã lưu trữ (D4b) ✅ | OK |
+| DELETE /conversations/{id}/settings/archive | chatService.unarchiveConversation | Messages.jsx — tab Đã lưu trữ (D4b) ✅ | OK |
 | POST /conversations/{id}/settings/unread | chatService.markAsUnread | Messages.jsx — menu ngữ cảnh | OK |
 | GET /conversations/{id}/settings | chatService.getConversationSettings | — | Có service nhưng chưa có UI |
 
-Files service chết: `groupChatService.js`, `callService.js` (trùng chatService/callApi).
+Files service chết đã xóa (D4b): `groupChatService.js`, `callService.js`.
 
 ## 5. Calls — `/api/conversations/{id}/calls`, `/api/calls` (CallController, ChatController)
 
@@ -152,26 +152,26 @@ Files service chết: `groupChatService.js`, `callService.js` (trùng chatServic
 | GET /calls/ice-servers (public) | callApi.getIceServers + webrtcService | CallTest.jsx, Messages.jsx — thiết lập WebRTC | OK |
 | POST /conversations/{id}/calls | chatService.initiateCall / callApi.initiateCall | Messages.jsx (nút gọi thoại/video), CallTest.jsx | OK |
 | PUT /conversations/calls/{callId} | chatService.updateCallStatus / callApi.accept/decline/endCall | Messages.jsx (Accept/Decline/End), CallTest.jsx | OK |
-| GET /conversations/{id}/calls | chatService.getCallHistory / callApi.getCallHistory | — | Có service nhưng chưa có UI |
+| GET /conversations/{id}/calls | chatService.getCallHistory | Messages.jsx — modal Lịch sử cuộc gọi (D4b) ✅ | OK |
 
 ## 6. Notifications — `/api/notifications`
 
 | Endpoint | Hàm service | Component/Page dùng | Trạng thái |
 |---|---|---|---|
-| GET /api/notifications | notificationService.getNotifications | Notifications.jsx + phân trang | OK |
+| GET /api/notifications | notificationService.getNotifications | Notifications.jsx (Glassmorphism + nhóm Hôm nay/Trước đó, D5) ✅ | OK |
 | GET /api/notifications/unread-count | notificationService.getUnreadCount | Notifications.jsx, Sidebar.jsx (badge) | OK |
-| PUT /api/notifications/read-all | notificationService.markAllRead | Notifications.jsx — nút "Đọc tất cả" | OK |
-| PUT /api/notifications/{id}/read | notificationService.markOneRead | Notifications.jsx — click từng thông báo | OK |
+| PUT /api/notifications/read-all | notificationService.markAllRead | Notifications.jsx — nút "Đọc tất cả" (D5) ✅ | OK |
+| PUT /api/notifications/{id}/read | notificationService.markOneRead | Notifications.jsx — click từng thông báo (D5) ✅ | OK |
 
 ## 7. Search & Discover — `/api/search`, `/api/discover`
 
 | Endpoint | Auth | Hàm service | Component/Page dùng | Trạng thái |
 |---|---|---|---|---|
-| GET /api/search/users?q= | JWT | *(không có service file)* | Search.jsx — tab Người dùng (`fetch` trực tiếp) | OK |
-| GET /api/search/posts?q= | JWT | *(không có service file)* | Search.jsx — tab Bài viết | OK |
-| GET /api/search/hashtags?tag= | JWT | *(không có service file)* | Search.jsx — tab Hashtag | OK |
-| GET /api/discover/popular-posts | JWT | *(không có service file)* | Discover.jsx (`fetch` trực tiếp) | OK |
-| GET /api/discover/suggested-users | JWT | *(không có service file)* | Discover.jsx — kèm nút follow | OK |
+| GET /api/search/users?q= | JWT | searchService.searchUsers (D5 mới) | Search.jsx — tab Người dùng (D5 fix) ✅ | OK |
+| GET /api/search/posts?q= | JWT | searchService.searchPosts (D5 mới) | Search.jsx — tab Bài viết (D5 fix) ✅ | OK |
+| GET /api/search/hashtags?tag= | JWT | searchService.searchHashtags (D5 mới) | Search.jsx — tab Hashtag (D5 fix) ✅ | OK |
+| GET /api/discover/popular-posts | JWT | discoverService.getPopularPosts (D5 mới) | Discover.jsx (D5 fix) ✅ | OK |
+| GET /api/discover/suggested-users | JWT | discoverService.getSuggestedUsers (D5 mới) | Discover.jsx — kèm userService.toggleFollow (D5 fix) ✅ | OK |
 
 ## 8. Media — `/api/media`
 
@@ -198,17 +198,9 @@ Files service chết: `groupChatService.js`, `callService.js` (trùng chatServic
 
 ## 10. Vấn đề kiến trúc frontend phát hiện
 
-1. **Raw `fetch` hardcoded `http://localhost:8080/api`** dalam Profile ~~(D3 fix)~~, Discover, Search ~~RepostButton~~, Register — bỏ qua axios client → không có auto token-refresh, gãy khi deploy.
-   - **D2 fix:** RepostButton.jsx → `postService.toggleRepost()` ✅
-   - **D3 fix:** Profile.jsx → all userService, postService, blockService, chatService ✅
-   
-2. **Trùng lặp service:** `callService.js` + `callApi.js` + `chatService` (calls); `groupChatService.js` hoàn toàn chết; `chatService.updateGroup` vs `updateConversation` wrapper trùng nhau.
-
-3. **authApi** gần như chết toàn bộ (UI gọi trực tiếp), `authApi.changePassword` sai contract field.
-
-4. **Trùng endpoint:** `/users/blocked` (BlockController) vs `/users/me/blocked` (UserController) — chỉ `/me/blocked` được UI dùng.
-
-5. **CreatePostBar Imgur upload** — hủy bỏ, thay bằng `/api/media/upload` (D2 fix) ✅
+1. **Raw `fetch` hardcoded `http://localhost:8080/api`** đã loại bỏ hoàn toàn (D2: RepostButton, D3: Profile, D5: Discover, Search, Register, ForgotPassword, ResetPassword, VerifyEmail, PostCard Imgur) ✅
+2. **Trùng lặp service:** đã xóa `callService.js`, `groupChatService.js` (D4b), và `postService.getPublicFeed`/`searchPosts` + hàm chết `authApi` (D5) ✅
+3. **Loại bỏ hoàn toàn Imgur** khỏi `CreatePostBar.jsx` (D2) và `PostCard.jsx` (D5) — toàn bộ upload dùng `/api/media/upload` ✅
 
 ---
 

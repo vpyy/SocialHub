@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
+import { RefreshCw } from 'lucide-react'
 import PostCard from '../components/PostCard'
 import CreatePostBar from '../components/CreatePostBar'
 import postService from '../services/postService'
@@ -190,119 +191,122 @@ export default function Feed() {
   }
 
   return (
-    <section className="flex-1 w-full max-w-5xl mx-auto border-x border-gray-200 dark:border-gray-700 min-h-screen pb-20 flex flex-col bg-white dark:bg-gray-950">
-      {/* Header */}
-      <header className="sticky top-0 z-20 bg-white/85 dark:bg-gray-900/85 backdrop-blur-md border-b border-gray-200 dark:border-gray-700 px-4 md:px-6 py-3 flex items-center justify-between flex-shrink-0">
-        <h1 className="text-lg md:text-xl font-bold text-gray-900 dark:text-white hidden sm:block">
-          {user?.displayName ? `Welcome, ${user.displayName}` : 'Home Feed'}
-        </h1>
-        <h1 className="text-lg md:text-xl font-bold text-gray-900 dark:text-white sm:hidden">
-          Home
-        </h1>
-        
-        <div className="flex items-center gap-4 md:gap-6 ml-auto">
-          <button
-            onClick={() => handleTabChange('for-you')}
-            className={`pb-2 text-sm md:text-base font-medium transition-all whitespace-nowrap ${
-              feedTab === 'for-you'
-                ? 'text-indigo-600 dark:text-indigo-400 border-b-2 border-indigo-600 dark:border-indigo-400 font-bold'
-                : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
-            }`}
-          >
-            {t('feed.forYou')}
-          </button>
-          <button
-            onClick={() => handleTabChange('following')}
-            className={`pb-2 text-sm md:text-base font-medium transition-all whitespace-nowrap ${
-              feedTab === 'following'
-                ? 'text-indigo-600 dark:text-indigo-400 border-b-2 border-indigo-600 dark:border-indigo-400 font-bold'
-                : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
-            }`}
-          >
-            {t('feed.following')}
-          </button>
-        </div>
+    <section className="w-full flex-1 min-w-0 flex flex-col min-h-0 md:h-full pb-20 md:pb-0">
+      <div className="flex-1 min-h-0 flex justify-center gap-6">
+        {/* Cột nội dung chính — căn giữa, max-w-2xl */}
+        <div className="w-full max-w-2xl flex flex-col min-h-0 flex-1 md:flex-none md:h-full px-3 sm:px-0">
+          {/* Header dính — glass blur */}
+          <header className="sticky top-0 z-20 -mx-3 sm:mx-0 mb-4 px-4 sm:px-5 py-3 flex items-center justify-between rounded-none sm:rounded-2xl bg-white/60 dark:bg-white/5 backdrop-blur-xl border-y sm:border border-white/40 dark:border-white/10 shadow-sm">
+            <h1 className="text-lg md:text-xl font-bold text-slate-900 dark:text-white truncate mr-3">
+              {user?.displayName ? t('feed.welcome', { name: user.displayName }) : t('feed.home')}
+            </h1>
 
-        <button 
-          onClick={() => window.location.reload()}
-          className="p-2 text-indigo-600 dark:text-indigo-400 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-full transition-colors ml-2 flex-shrink-0"
-        >
-          🔄
-        </button>
-      </header>
+            <div className="flex items-center gap-3 sm:gap-5 ml-auto">
+              <button
+                onClick={() => handleTabChange('for-you')}
+                className={`pb-1 text-sm md:text-base transition-all whitespace-nowrap border-b-2 ${
+                  feedTab === 'for-you'
+                    ? 'text-indigo-600 dark:text-indigo-400 border-indigo-600 dark:border-indigo-400 font-bold'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white border-transparent'
+                }`}
+              >
+                {t('feed.forYou')}
+              </button>
+              <button
+                onClick={() => handleTabChange('following')}
+                className={`pb-1 text-sm md:text-base transition-all whitespace-nowrap border-b-2 ${
+                  feedTab === 'following'
+                    ? 'text-indigo-600 dark:text-indigo-400 border-indigo-600 dark:border-indigo-400 font-bold'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white border-transparent'
+                }`}
+              >
+                {t('feed.following')}
+              </button>
 
-      {/* Create Post Bar */}
-      <CreatePostBar onPostCreated={handlePostCreated} />
+              <button
+                onClick={() => window.location.reload()}
+                aria-label={t('common.more')}
+                className="p-2 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-500/10 rounded-full transition-colors shrink-0"
+              >
+                <RefreshCw size={20} strokeWidth={1.75} />
+              </button>
+            </div>
+          </header>
 
-      {/* Posts Feed - Scrollable */}
-      <div className="flex-1 overflow-y-auto divide-y divide-gray-200 dark:divide-gray-700">
-        {loading && posts.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-12">
-            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-indigo-600 mb-4"></div>
-            <p className="text-gray-500 dark:text-gray-400">Đang tải...</p>
-          </div>
-        ) : error ? (
-          <div className="flex flex-col items-center justify-center py-12 px-4">
-            <span className="text-6xl mb-4">⚠️</span>
-            <p className="text-red-600 dark:text-red-400 text-center mb-4">{error}</p>
-            <button 
-              onClick={() => fetchFeed()}
-              className="px-4 py-2 bg-indigo-600 text-white rounded-full hover:bg-indigo-700 transition-colors"
-            >
-              Thử lại
-            </button>
-          </div>
-        ) : posts.length > 0 ? (
-          <>
-            {posts.map(post => (
-              <PostCard
-                key={post.id}
-                post={post}
-                onLike={handleLike}
-                onBookmark={handleBookmark}
-                onUpdate={fetchFeed}
-                onDelete={handlePostDeleted}
-              />
-            ))}
-            {/* Infinite scroll trigger element */}
-            {hasMore && (
-              <div ref={observerTarget} className="py-8 text-center">
-                {loading ? (
-                  <div className="flex justify-center">
-                    <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-600"></div>
+          {/* Create Post Bar */}
+          <CreatePostBar onPostCreated={handlePostCreated} />
+
+          {/* Posts Feed — scrollable, card cách nhau gap-4, không đường kẻ */}
+          <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar space-y-4 pb-8">
+            {loading && posts.length === 0 ? (
+              <div className="flex flex-col items-center justify-center py-12">
+                <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-indigo-600 mb-4"></div>
+                <p className="text-slate-600 dark:text-slate-300">{t('post.loading')}</p>
+              </div>
+            ) : error ? (
+              <div className="flex flex-col items-center justify-center py-12 px-4">
+                <span className="text-6xl mb-4">⚠️</span>
+                <p className="text-red-600 dark:text-red-400 text-center mb-4">{error}</p>
+                <button
+                  onClick={() => fetchFeed()}
+                  className="px-4 py-2 bg-gradient-to-r from-indigo-500 to-purple-500 text-white rounded-full hover:opacity-90 transition-opacity"
+                >
+                  Thử lại
+                </button>
+              </div>
+            ) : posts.length > 0 ? (
+              <>
+                {posts.map(post => (
+                  <PostCard
+                    key={post.id}
+                    post={post}
+                    onLike={handleLike}
+                    onBookmark={handleBookmark}
+                    onUpdate={fetchFeed}
+                    onDelete={handlePostDeleted}
+                  />
+                ))}
+                {/* Infinite scroll trigger element */}
+                {hasMore && (
+                  <div ref={observerTarget} className="py-8 text-center">
+                    {loading ? (
+                      <div className="flex justify-center">
+                        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-600"></div>
+                      </div>
+                    ) : (
+                      <p className="text-slate-500 dark:text-slate-400">Scroll to load more...</p>
+                    )}
                   </div>
-                ) : (
-                  <p className="text-gray-500 dark:text-gray-400">Scroll to load more...</p>
                 )}
+              </>
+            ) : (
+              <div className="flex flex-col items-center justify-center py-12 px-4">
+                <span className="material-symbols-outlined text-6xl text-slate-400 dark:text-slate-600 mb-4">inbox</span>
+                <p className="text-slate-800 dark:text-slate-200 text-center mb-2">Chưa có bài viết nào</p>
+                <p className="text-sm text-slate-600 dark:text-slate-400 text-center">
+                  Hãy tạo bài viết đầu tiên của bạn!
+                </p>
               </div>
             )}
-          </>
-        ) : (
-          <div className="flex flex-col items-center justify-center py-12 px-4">
-            <span className="material-symbols-outlined text-6xl text-gray-300 dark:text-gray-700 mb-4">inbox</span>
-            <p className="text-gray-700 dark:text-gray-300 text-center mb-2">Chưa có bài viết nào</p>
-            <p className="text-sm text-gray-600 dark:text-gray-400 text-center">
-              Hãy tạo bài viết đầu tiên của bạn!
-            </p>
-          </div>
-        )}
-      </div>
-
-      {/* Right Sidebar - Hide on mobile */}
-      <div className="hidden lg:block w-80 border-l border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 p-4 flex-shrink-0">
-        <div className="rounded-2xl bg-white dark:bg-gray-800 p-4 shadow-sm dark:shadow-lg">
-          <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-4">
-            Có thể bạn quan tâm
-          </h3>
-          <div className="space-y-3">
-            {['#WebDevelopment', '#ReactJS', '#MongoDB', '#FullStack'].map(tag => (
-              <div key={tag} className="p-3 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-700 cursor-pointer transition-colors">
-                <p className="text-sm font-bold text-indigo-600 dark:text-indigo-400">{tag}</p>
-                <p className="text-xs text-gray-600 dark:text-gray-400">127.5K posts</p>
-              </div>
-            ))}
           </div>
         </div>
+
+        {/* Right Sidebar - chỉ hiện màn rộng, nằm cạnh cột giữa */}
+        <aside className="hidden xl:block w-80 shrink-0 py-1">
+          <div className="glass p-4">
+            <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-4">
+              Có thể bạn quan tâm
+            </h3>
+            <div className="space-y-3">
+              {['#WebDevelopment', '#ReactJS', '#MongoDB', '#FullStack'].map(tag => (
+                <div key={tag} className="p-3 rounded-xl hover:bg-white/50 dark:hover:bg-white/10 cursor-pointer transition-colors">
+                  <p className="text-sm font-bold text-indigo-600 dark:text-indigo-400">{tag}</p>
+                  <p className="text-xs text-slate-600 dark:text-slate-400">127.5K posts</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </aside>
       </div>
     </section>
   )

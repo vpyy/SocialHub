@@ -28,6 +28,11 @@ public class ConversationDto {
     private String groupAvatarUrl;
     private List<String> adminIds;
 
+    // Per-user settings
+    private boolean isPinned;
+    private boolean isMuted;
+    private boolean isArchived;
+
     @Data
     @NoArgsConstructor
     @AllArgsConstructor

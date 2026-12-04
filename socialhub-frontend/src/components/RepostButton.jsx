@@ -1,7 +1,6 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
-
-const API_BASE = "http://localhost:8080/api";
+import { Repeat2 } from "lucide-react";
+import postService from "../services/postService";
 
 export default function RepostButton({
   postId,
@@ -9,9 +8,6 @@ export default function RepostButton({
   isReposted = false,
   onRepostChange,
 }) {
-  const navigate = useNavigate();
-  const token = localStorage.getItem("token");
-
   const [count, setCount] = useState(shareCount);
   const [isRepostedState, setIsRepostedState] = useState(isReposted);
   const [loading, setLoading] = useState(false);
@@ -23,24 +19,12 @@ export default function RepostButton({
 
     setLoading(true);
     try {
-      const headers = {
-        "Content-Type": "application/json",
-      };
-      if (token) {
-        headers["Authorization"] = `Bearer ${token}`;
-      }
+      const response = await postService.toggleRepost(postId);
+      const data = response?.data || response;
 
-      const res = await fetch(`${API_BASE}/posts/${postId}/repost`, {
-        method: "POST",
-        headers: headers,
-      });
-      const data = await res.json();
-
-      console.log("Repost response:", data);
-
-      if (res.ok && data.success) {
-        const newReposted = data.data.reposted;
-        const newCount = data.data.shareCount;
+      if (data && data.reposted !== undefined) {
+        const newReposted = data.reposted;
+        const newCount = data.shareCount || count;
 
         setIsRepostedState(newReposted);
         setCount(newCount);
@@ -60,19 +44,17 @@ export default function RepostButton({
     <button
       onClick={handleRepost}
       disabled={loading}
-      className={`flex items-center gap-1.5 px-2 py-1.5 rounded-lg hover:bg-gray-100 transition-colors ${
-        isRepostedState ? "text-green-600" : "text-gray-600"
+      className={`flex items-center justify-center gap-1.5 px-1 py-1.5 rounded-xl hover:bg-emerald-500/10 transition-colors ${
+        isRepostedState ? "text-emerald-500" : "text-slate-600 dark:text-slate-400 hover:text-emerald-500"
       }`}
       title={isRepostedState ? "Bỏ đăng lại" : "Đăng lại"}
     >
       {loading ? (
         <span className="inline-block w-5 h-5 border-2 border-current border-t-transparent rounded-full animate-spin"></span>
       ) : (
-        <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-        </svg>
+        <Repeat2 size={20} strokeWidth={1.75} />
       )}
-      {count > 0 && <span className="text-sm font-medium">{count}</span>}
+      <span className="text-sm font-semibold text-slate-700 dark:text-slate-200">{count}</span>
     </button>
   );
 }

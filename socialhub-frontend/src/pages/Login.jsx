@@ -1,11 +1,16 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
 import { useAuth } from '../context/AuthContext'
 import authApi from '../services/authApi'
+import BackgroundLayer from '../components/common/BackgroundLayer'
+
+const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID
 
 export default function Login() {
   const navigate = useNavigate()
   const location = useLocation()
+  const { t } = useTranslation()
   const { login, isAuthenticated, isLoading } = useAuth()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -13,6 +18,7 @@ export default function Login() {
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   const [googleLoading, setGoogleLoading] = useState(false)
+  const googleBtnRef = useRef(null)
 
   // Redirect if already authenticated
   useEffect(() => {
@@ -70,24 +76,38 @@ export default function Login() {
     }
   }
 
-  // Initialize Google Sign-In
+  // Initialize Google Sign-In — chỉ khi có VITE_GOOGLE_CLIENT_ID
   useEffect(() => {
-    // Load Google Sign-In script
+    if (!GOOGLE_CLIENT_ID) return
+
     const script = document.createElement('script')
     script.src = 'https://accounts.google.com/gsi/client'
     script.async = true
+    script.onload = () => {
+      const google = window.google
+      if (!google) return
+      google.accounts.id.initialize({
+        client_id: GOOGLE_CLIENT_ID,
+        callback: (res) => handleGoogleLogin(res.credential),
+      })
+      google.accounts.id.renderButton(googleBtnRef.current, {
+        theme: 'outline',
+        size: 'large',
+        shape: 'pill',
+        text: 'continue_with',
+        locale: 'vi',
+      })
+    }
     document.head.appendChild(script)
 
     return () => {
       document.head.removeChild(script)
     }
-  }, [])
+  }, [GOOGLE_CLIENT_ID])
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-[#f8faff] via-white to-[#f1f5f9] flex">
-      {/* Animated Background Elements */}
-      <div className="fixed top-0 left-1/2 -translate-x-1/2 w-[600px] h-[400px] bg-gradient-to-tr from-indigo-200/30 via-purple-100/20 to-pink-100/20 rounded-full blur-3xl pointer-events-none -z-10"></div>
-      <div className="fixed bottom-0 right-0 w-[400px] h-[400px] bg-indigo-100/20 rounded-full blur-3xl pointer-events-none -z-10"></div>
+    <div className="min-h-screen flex relative">
+      <BackgroundLayer />
 
       {/* Left Side - Form */}
       <div className="flex-1 flex flex-col justify-center px-6 md:px-8 lg:px-12 py-12">
@@ -98,8 +118,8 @@ export default function Login() {
               <span className="material-symbols-outlined text-[22px]">hub</span>
             </div>
             <div>
-              <p className="text-xl font-extrabold text-slate-900">SocialHub</p>
-              <p className="text-xs text-slate-400 uppercase tracking-wider font-semibold">Mạng xã hội thu nhỏ</p>
+              <p className="text-xl font-extrabold text-slate-900 dark:text-slate-100">SocialHub</p>
+              <p className="text-xs text-slate-600 dark:text-slate-400 uppercase tracking-wider font-semibold">{t('common.tagline')}</p>
             </div>
           </div>
 
@@ -129,7 +149,7 @@ export default function Login() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="name@example.com hoặc @username"
-                  className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-indigo-600 focus:ring-2 focus:ring-indigo-600/15 outline-none transition text-sm text-slate-800 placeholder:text-slate-400"
+                  className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-white/50 dark:border-white/10 bg-white/60 dark:bg-white/5 focus:bg-white/90 dark:focus:bg-white/10 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-600/15 outline-none transition text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-500 dark:placeholder:text-slate-400"
                   disabled={loading}
                   required
                 />
@@ -155,7 +175,7 @@ export default function Login() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••••••"
-                  className="w-full pl-10 pr-11 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-indigo-600 focus:ring-2 focus:ring-indigo-600/15 outline-none transition text-sm text-slate-800 placeholder:text-slate-400"
+                  className="w-full pl-10 pr-11 py-2.5 rounded-xl border border-white/50 dark:border-white/10 bg-white/60 dark:bg-white/5 focus:bg-white/90 dark:focus:bg-white/10 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-600/15 outline-none transition text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-500 dark:placeholder:text-slate-400"
                   disabled={loading}
                   required
                 />
@@ -190,32 +210,29 @@ export default function Login() {
             </button>
           </form>
 
-          {/* Divider */}
-          <div className="relative mb-6">
-            <div className="absolute inset-0 flex items-center">
-              <div className="w-full border-t border-slate-200"></div>
-            </div>
-            <div className="relative flex justify-center">
-              <span className="px-3 bg-white text-slate-400 text-xs font-medium">Hoặc tiếp tục với</span>
-            </div>
-          </div>
+          {/* Divider + Google login — chỉ hiện khi cấu hình VITE_GOOGLE_CLIENT_ID */}
+          {GOOGLE_CLIENT_ID && (
+            <>
+              <div className="relative mb-6">
+                <div className="absolute inset-0 flex items-center">
+                  <div className="w-full border-t border-slate-300/70"></div>
+                </div>
+                <div className="relative flex justify-center">
+                  <span className="px-3 text-slate-500 dark:text-slate-400 text-xs font-medium">Hoặc tiếp tục với</span>
+                </div>
+              </div>
 
-          {/* Social Login */}
-          <div className="grid grid-cols-2 gap-3 mb-6">
-            <div id="google-signin-button"></div>
-            <button
-              type="button"
-              className="flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 transition text-xs font-semibold text-slate-700"
-            >
-              <svg className="w-4 h-4 fill-[#1877F2]" viewBox="0 0 24 24">
-                <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/>
-              </svg>
-              Facebook
-            </button>
-          </div>
+              <div className="mb-6">
+                <div ref={googleBtnRef} />
+                {googleLoading && (
+                  <p className="text-xs text-center text-slate-500 mt-2">Đang xác thực Google…</p>
+                )}
+              </div>
+            </>
+          )}
 
           {/* Switch to Register */}
-          <div className="text-center pt-3 border-t border-slate-200">
+          <div className="text-center pt-3 border-t border-slate-300/70 dark:border-white/10">
             <p className="text-xs text-slate-500">
               Chưa có tài khoản SocialHub?
               <button
@@ -233,7 +250,7 @@ export default function Login() {
       <div className="hidden lg:flex flex-1 flex-col justify-center items-center px-8 py-12">
         <div className="max-w-md w-full">
           {/* Illustration or Content */}
-          <div className="bg-gradient-to-br from-indigo-50 to-purple-50 rounded-3xl p-8 border border-slate-200/50 backdrop-blur-sm">
+          <div className="rounded-3xl p-8 border border-white/40 dark:border-white/10 bg-white/50 dark:bg-white/5 backdrop-blur-xl shadow-lg shadow-black/5">
             <div className="space-y-6">
               <div className="flex items-center justify-center w-16 h-16 rounded-2xl bg-gradient-to-br from-indigo-500 to-purple-500 text-white mx-auto">
                 <span className="material-symbols-outlined text-4xl">people</span>
@@ -262,17 +279,6 @@ export default function Login() {
                 ))}
               </div>
             </div>
-          </div>
-
-          {/* Testimonial */}
-          <div className="mt-8 text-center">
-            <p className="text-xs text-slate-500 mb-3">Được tin tưởng bởi hàng nghìn người dùng</p>
-            <div className="flex items-center justify-center gap-1">
-              {[...Array(5)].map((_, i) => (
-                <span key={i} className="material-symbols-outlined text-amber-400 text-[18px]">star</span>
-              ))}
-            </div>
-            <p className="text-xs text-slate-600 mt-2 font-medium">4.9 / 5 - Tuyệt vời!</p>
           </div>
         </div>
       </div>

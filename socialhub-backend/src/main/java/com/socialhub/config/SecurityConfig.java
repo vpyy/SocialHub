@@ -67,8 +67,15 @@ public class SecurityConfig {
                 // Public call endpoints
                 .requestMatchers(HttpMethod.GET, "/api/calls/ice-servers").permitAll()
 
+                // Authenticated feed endpoints (must be before /api/posts/{id} permitAll)
+                .requestMatchers(HttpMethod.GET, "/api/posts/feed").authenticated()
+                .requestMatchers(HttpMethod.GET, "/api/posts/following").authenticated()
+
                 // Public read-only endpoints
                 .requestMatchers(HttpMethod.GET, "/api/posts/public").permitAll()
+                // feed và following phải authenticated TRƯỚC quy tắc {id} wildcard
+                .requestMatchers(HttpMethod.GET, "/api/posts/feed").authenticated()
+                .requestMatchers(HttpMethod.GET, "/api/posts/following").authenticated()
                 .requestMatchers(HttpMethod.GET, "/api/posts/{id}").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/posts/search").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/users").permitAll()

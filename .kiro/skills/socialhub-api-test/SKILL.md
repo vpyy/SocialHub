@@ -6,6 +6,10 @@ description: Dùng khi viết hoặc chạy test cho REST API và WebSocket củ
 # SocialHub API Testing
 
 ## Quy tắc chung
+- Dùng lại cấu hình test hiện có (profile test, DB socialhub_test). Không đụng DB socialhub
+- Dùng chung lớp nền AbstractApiTest (helper: đăng ký + đăng nhập lấy token, tạo IP riêng qua X-Forwarded-For, dọn DB)
+- Nếu test fail vì lỗi thật của code production: KHÔNG sửa test cho dễ qua, KHÔNG tự sửa code production. Ghi vào báo cáo: endpoint, hiện tượng, đề xuất sửa
+- Báo cáo cuối mỗi module: số test pass/fail, endpoint chưa phủ, danh sách lỗi phát hiện
 - Dùng Spring Boot Test + MockMvc, kết hợp skill java-junit
 - Không dùng Docker/Testcontainers. Dùng MongoDB local localhost:27017, database riêng socialhub_test (profile "test"), tuyệt đối không dùng database socialhub
 - Xóa dữ liệu trước mỗi test class để các test không phụ thuộc nhau

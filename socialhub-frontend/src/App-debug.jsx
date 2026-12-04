@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import './App.css'
+import api from './services/api'
 
 function App() {
   const [message, setMessage] = useState('Loading...')
@@ -9,8 +10,7 @@ function App() {
     setMessage('✅ React is working!')
     
     // Test backend
-    fetch('http://localhost:8080/api/health')
-      .then(res => res.json())
+    api.get('/health')
       .then(data => {
         setBackendStatus('✅ Backend connected: ' + data.data.status)
       })

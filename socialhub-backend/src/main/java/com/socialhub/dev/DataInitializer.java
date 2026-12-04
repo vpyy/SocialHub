@@ -9,6 +9,7 @@ import com.socialhub.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.context.annotation.Profile;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
@@ -23,10 +24,13 @@ import java.util.*;
  *  2. Removes duplicate like documents (same userId+postId) left from before
  *     the unique index was enabled.
  *  3. Re-syncs likeCount on every post to match the actual likes collection.
+ *
+ * <p>Disabled in test profile to prevent interference with test fixtures.
  */
 @Slf4j
 @Component
 @RequiredArgsConstructor
+@Profile("!test")
 public class DataInitializer implements CommandLineRunner {
 
     private static final String SEED_EMAIL    = "test@socialhub.com";

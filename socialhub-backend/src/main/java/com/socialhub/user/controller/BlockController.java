@@ -23,30 +23,14 @@ public class BlockController {
     }
 
     /**
-     * Block a user
-     */
-    @PostMapping("/{userId}/block")
-    public ResponseEntity<?> blockUser(@PathVariable String userId) {
-        var block = blockService.blockUser(getCurrentUserId(), userId);
-        return ResponseEntity.ok(ApiResponse.success(block));
-    }
-
-    /**
-     * Unblock a user
-     */
-    @DeleteMapping("/{userId}/block")
-    public ResponseEntity<?> unblockUser(@PathVariable String userId) {
-        blockService.unblockUser(getCurrentUserId(), userId);
-        return ResponseEntity.ok(ApiResponse.success("User unblocked successfully"));
-    }
-
-    /**
-     * Check if blocked
+     * Check if blocked (either direction)
      */
     @GetMapping("/{userId}/block/status")
     public ResponseEntity<?> checkBlockStatus(@PathVariable String userId) {
-        var isBlocked = blockService.isBlocked(getCurrentUserId(), userId);
-        return ResponseEntity.ok(ApiResponse.success(new BlockStatusResponse(isBlocked)));
+        String currentUserId = getCurrentUserId();
+        var isBlocked = blockService.isBlocked(currentUserId, userId);
+        var isBlockedBy = blockService.isBlocked(userId, currentUserId);
+        return ResponseEntity.ok(ApiResponse.success(new BlockStatusResponse(isBlocked, isBlockedBy)));
     }
 
     /**
@@ -63,5 +47,11 @@ public class BlockController {
     @lombok.AllArgsConstructor
     public static class BlockStatusResponse {
         private boolean isBlocked;
+        private boolean isBlockedBy;
+
+        public BlockStatusResponse(boolean isBlocked) {
+            this.isBlocked = isBlocked;
+            this.isBlockedBy = false;
+        }
     }
 }

@@ -45,15 +45,16 @@ public class ChatController {
                 .body(ApiResponse.success(dto, "OK"));
     }
 
-    /** GET /api/conversations?page=0&size=20 */
+    /** GET /api/conversations?page=0&size=20&archived=false */
     @GetMapping
     public ResponseEntity<ApiResponse<Page<ConversationDto>>> list(
             @AuthenticationPrincipal String userId,
             @RequestParam(defaultValue = "0")  int page,
-            @RequestParam(defaultValue = "20") int size) {
+            @RequestParam(defaultValue = "20") int size,
+            @RequestParam(defaultValue = "false") boolean archived) {
 
         return ResponseEntity.ok(ApiResponse.success(
-                chatService.getConversations(userId, page, size), "OK"));
+                chatService.getConversations(userId, page, size, archived), "OK"));
     }
 
     /**

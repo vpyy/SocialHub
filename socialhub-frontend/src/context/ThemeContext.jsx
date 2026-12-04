@@ -4,32 +4,34 @@ export const ThemeContext = createContext()
 
 export function ThemeProvider({ children }) {
   const [isDarkMode, setIsDarkMode] = useState(() => {
-    // Check localStorage first
-    const saved = localStorage.getItem('theme')
-    if (saved) return saved === 'dark'
-
-    // Otherwise check system preference
-    return window.matchMedia('(prefers-color-scheme: dark)').matches
+    // Only restore dark mode if the user explicitly toggled it; default is light mode
+    if (localStorage.getItem('theme-explicit') === 'true') {
+      return localStorage.getItem('theme') === 'dark'
+    }
+    return false
   })
 
-  // Update HTML class and localStorage when theme changes
+  // Update HTML class when theme changes
   useEffect(() => {
     const html = document.documentElement
     if (isDarkMode) {
       html.classList.add('dark')
-      localStorage.setItem('theme', 'dark')
     } else {
       html.classList.remove('dark')
-      localStorage.setItem('theme', 'light')
     }
   }, [isDarkMode])
 
   const toggleTheme = useCallback(() => {
-    setIsDarkMode((prev) => !prev)
+    setIsDarkMode((prev) => {
+      const next = !prev
+      localStorage.setItem('theme', next ? 'dark' : 'light')
+      localStorage.setItem('theme-explicit', 'true')
+      return next
+    })
   }, [])
 
   return (
-    <ThemeContext.Provider value={{ isDarkMode, toggleTheme }}>
+    <ThemeContext.Provider value={{ isDarkMode, isDark: isDarkMode, toggleTheme }}>
       {children}
     </ThemeContext.Provider>
   )
