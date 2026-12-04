@@ -9,6 +9,8 @@
     "settings": "Cài đặt"
   },
   "feed": {
+    "home": "Trang chủ",
+    "welcome": "Xin chào, {{name}}",
     "forYou": "Dành cho bạn",
     "following": "Đang theo dõi",
     "createPost": "Tạo bài viết"
@@ -66,6 +68,7 @@
     "switchAccount": "Chuyển tài khoản"
   },
   "common": {
+    "tagline": "Mạng xã hội thu nhỏ",
     "save": "Lưu",
     "cancel": "Hủy",
     "delete": "Xóa",
@@ -81,7 +84,8 @@
     "success": "Thành công",
     "back": "Quay lại",
     "more": "Thêm",
-    "less": "Ít hơn"
+    "less": "Ít hơn",
+    "required": "Yêu cầu bắt buộc"
   },
   "settings": {
     "language": "Ngôn ngữ",
@@ -95,5 +99,65 @@
   "language": {
     "vietnamese": "Tiếng Việt",
     "english": "English"
+  },
+  "messages": {
+    "createGroup": "Tạo nhóm chat",
+    "groupName": "Tên nhóm",
+    "enterGroupName": "Nhập tên nhóm...",
+    "selectMembers": "Chọn thành viên",
+    "searchUsers": "Tìm kiếm người dùng",
+    "noUsersFound": "Không tìm thấy người dùng",
+    "noUsersToAdd": "Chưa có ai để thêm",
+    "members": "thành viên",
+    "you": "Bạn",
+    "admin": "Admin",
+    "addMember": "Thêm thành viên",
+    "confirmRemoveMember": "Xác nhận loại bỏ thành viên?",
+    "confirmDeleteGroup": "Xóa nhóm này vĩnh viễn? Hành động không thể hoàn tác!",
+    "confirmLeaveGroup": "Rời khỏi nhóm này?",
+    "leaveGroup": "Rời nhóm",
+    "deleteGroup": "Xóa nhóm",
+    "forward": "Chuyển tiếp",
+    "forwardSuccess": "Chuyển tiếp thành công",
+    "searchMessages": "Tìm tin nhắn",
+    "searchPlaceholder": "Tìm nội dung, tác giả...",
+    "noResultsFound": "Không tìm thấy kết quả",
+    "noConversations": "Không có hội thoại",
+    "users": "NGƯỜI DÙNG",
+    "startConversation": "Bắt đầu cuộc trò chuyện",
+    "noMessages": "Chưa có tin nhắn. Bắt đầu chat ngay!",
+    "selectChat": "Chọn cuộc trò chuyện",
+    "startChatDesc": "Chọn từ danh sách hoặc bắt đầu cuộc trò chuyện mới",
+    "voiceCall": "Gọi thoại",
+    "videoCall": "Gọi video",
+    "callError": "Không thể thực hiện cuộc gọi",
+    "confirmBlock": "Chặn",
+    "blockUser": "Chặn người dùng",
+    "deleteChat": "Xóa đoạn chat",
+    "maxAttachments": "Tối đa 10 file đính kèm",
+    "attach": "Đính kèm file",
+    "files": "file",
+    "replyingTo": "Đang trả lời",
+    "reply": "Trả lời",
+    "unsend": "Thu hồi",
+    "confirmDelete": "Xác nhận xóa tin nhắn?",
+    "confirmUnsend": "Xác nhận thu hồi tin nhắn?",
+    "messageRecalled": "Tin nhắn đã được thu hồi",
+    "edited": "đã chỉnh sửa",
+    "addReaction": "Thêm reaction",
+    "pin": "Ghim",
+    "unpin": "Bỏ ghim",
+    "pinnedMsg": "📌 Tin đã ghim",
+    "mute": "Tắt thông báo",
+    "unmute": "Bật thông báo",
+    "markUnread": "Đánh dấu chưa đọc",
+    "online": "Đang hoạt động",
+    "justActive": "Hoạt động vừa xong",
+    "activeAgo": "Hoạt động",
+    "offline": "Không hoạt động",
+    "confirmClear": "Xóa toàn bộ tin nhắn ở phía bạn?",
+    "searchOrStart": "Tìm kiếm hoặc bắt đầu chat...",
+    "seen": "Đã xem",
+    "create": "Tạo"
   }
 }

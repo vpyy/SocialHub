@@ -1,5 +1,10 @@
 import { useState, useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
+import {
+  Search, Send, Plus, Trash2, Edit, Undo2, Pin, Share2, Reply, Settings,
+  Users, Phone, Video, Loader2, X, ChevronDown, MoreVertical, Heart
+} from 'lucide-react'
 import chatService from '../services/chatService'
 import userService from '../services/userService'
 import groupChatService from '../services/groupChatService'
@@ -10,15 +15,222 @@ import AdvancedCallModal from '../components/AdvancedCallModal'
 
 const EMOJI_LIST = ['👍', '❤️', '😂', '😮', '😢', '😡', '🎉', '🔥', '💯', '✨']
 
+// ════════════════════════════════════════════════════════════════════════════
+// MODALS & SUB-COMPONENTS
+// ════════════════════════════════════════════════════════════════════════════
+
+// Forward Message Modal
+function ForwardModal({ show, onClose, conversations, currentUserId, onForward, activeConvId }) {
+  const { t } = useTranslation()
+  const [selected, setSelected] = useState(new Set())
+  const [search, setSearch] = useState('')
+  const [loading, setLoading] = useState(false)
+
+  const filtered = conversations.filter(c => {
+    if (c.id === activeConvId) return false
+    const name = c.isGroup ? c.groupName : c.participants?.find(p => p.userId !== currentUserId)?.displayName || 'User'
+    return name.toLowerCase().includes(search.toLowerCase())
+  })
+
+  const handleForward = async () => {
+    if (selected.size === 0) return
+    setLoading(true)
+    try {
+      await onForward(Array.from(selected))
+      setSelected(new Set())
+      setSearch('')
+      onClose()
+    } catch (e) {
+      console.error(e)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  if (!show) return null
+
+  return (
+    <div className="fixed inset-0 bg-black/30 backdrop-blur-md flex items-center justify-center z-50 p-4">
+      <div className="bg-white/60 dark:bg-white/5 backdrop-blur-xl rounded-3xl shadow-2xl shadow-black/20 border border-white/30 dark:border-white/10 max-w-md w-full max-h-96 overflow-hidden flex flex-col">
+        <div className="p-4 border-b border-white/20 dark:border-white/10 flex justify-between items-center">
+          <h2 className="font-bold text-gray-900 dark:text-white">{t('messages.forward')}</h2>
+          <button onClick={onClose} className="p-1 rounded-full hover:bg-gray-100 dark:hover:bg-white/10 transition-colors">
+            <X size={20} className="text-gray-600 dark:text-gray-400" />
+          </button>
+        </div>
+
+        <div className="relative p-3 border-b border-white/20 dark:border-white/10">
+          <Search size={16} className="absolute left-5 top-1/2 -translate-y-1/2 text-gray-400" />
+          <input
+            value={search}
+            onChange={e => setSearch(e.target.value)}
+            placeholder={t('common.search')}
+            className="w-full pl-8 pr-3 py-2 bg-white/50 dark:bg-white/5 rounded-xl text-sm dark:text-white outline-none focus:ring-2 focus:ring-indigo-400/60 border border-white/20 dark:border-white/10 transition-all"
+          />
+        </div>
+
+        <div className="flex-1 overflow-y-auto p-3 space-y-1">
+          {filtered.length === 0 ? (
+            <p className="text-sm text-gray-500 text-center py-6">{t('messages.noConversations')}</p>
+          ) : (
+            filtered.map(conv => {
+              const other = conv.participants?.find(p => p.userId !== currentUserId)
+              const name = conv.isGroup ? conv.groupName : (other?.displayName || 'User')
+              const isSelected = selected.has(conv.id)
+              return (
+                <button
+                  key={conv.id}
+                  onClick={() => {
+                    const next = new Set(selected)
+                    if (isSelected) next.delete(conv.id)
+                    else next.add(conv.id)
+                    setSelected(next)
+                  }}
+                  className={`w-full flex items-center gap-3 p-2 rounded-lg transition-colors ${
+                    isSelected
+                      ? 'bg-indigo-100/50 dark:bg-indigo-900/30'
+                      : 'hover:bg-white/30 dark:hover:bg-white/10'
+                  }`}
+                >
+                  <input
+                    type="checkbox"
+                    checked={isSelected}
+                    onChange={() => {}}
+                    className="w-4 h-4 cursor-pointer"
+                  />
+                  <div className="flex-1 text-left min-w-0">
+                    <p className="text-sm font-medium text-gray-900 dark:text-white truncate">{name}</p>
+                    {conv.isGroup && (
+                      <p className="text-xs text-gray-500">{conv.participants?.length} {t('messages.members')}</p>
+                    )}
+                  </div>
+                </button>
+              )
+            })
+          )}
+        </div>
+
+        <div className="bg-white/40 dark:bg-white/5 px-4 py-3 flex gap-2 border-t border-white/20 dark:border-white/10">
+          <button
+            onClick={onClose}
+            disabled={loading}
+            className="flex-1 px-4 py-2 bg-gray-200 dark:bg-gray-600 text-gray-900 dark:text-white rounded-xl hover:bg-gray-300 dark:hover:bg-gray-500 disabled:opacity-50 font-medium transition-colors"
+          >
+            {t('common.cancel')}
+          </button>
+          <button
+            onClick={handleForward}
+            disabled={loading || selected.size === 0}
+            className="flex-1 px-4 py-2 bg-gradient-to-r from-indigo-600 to-purple-600 text-white rounded-xl hover:shadow-lg hover:shadow-indigo-400/30 disabled:opacity-50 font-medium transition-all flex items-center justify-center gap-2"
+          >
+            <Share2 size={16} />
+            {loading ? '...' : t('messages.forward')}
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// Search Messages Modal
+function SearchMessagesModal({ show, onClose, conversationId, activeConv, currentUser, onSelectMessage }) {
+  const { t } = useTranslation()
+  const [query, setQuery] = useState('')
+  const [results, setResults] = useState([])
+  const [loading, setLoading] = useState(false)
+  const [searching, setSearching] = useState(false)
+  const searchTimeout = useRef(null)
+
+  const handleSearch = (val) => {
+    setQuery(val)
+    clearTimeout(searchTimeout.current)
+    if (!val.trim()) {
+      setResults([])
+      return
+    }
+    setSearching(true)
+    searchTimeout.current = setTimeout(async () => {
+      setLoading(true)
+      try {
+        const res = await chatService.searchMessages(conversationId, val)
+        setResults(res?.content ?? res?.data?.content ?? [])
+      } catch (e) {
+        console.error(e)
+      } finally {
+        setLoading(false)
+        setSearching(false)
+      }
+    }, 300)
+  }
+
+  if (!show) return null
+
+  return (
+    <div className="fixed inset-0 bg-black/30 backdrop-blur-md flex items-center justify-center z-50 p-4">
+      <div className="bg-white/60 dark:bg-white/5 backdrop-blur-xl rounded-3xl shadow-2xl shadow-black/20 border border-white/30 dark:border-white/10 max-w-md w-full max-h-96 overflow-hidden flex flex-col">
+        <div className="p-4 border-b border-white/20 dark:border-white/10 flex justify-between items-center">
+          <h2 className="font-bold text-gray-900 dark:text-white">{t('messages.searchMessages')}</h2>
+          <button onClick={onClose} className="p-1 rounded-full hover:bg-gray-100 dark:hover:bg-white/10 transition-colors">
+            <X size={20} className="text-gray-600 dark:text-gray-400" />
+          </button>
+        </div>
+
+        <div className="relative p-3 border-b border-white/20 dark:border-white/10">
+          <Search size={16} className="absolute left-5 top-1/2 -translate-y-1/2 text-gray-400" />
+          <input
+            value={query}
+            onChange={e => handleSearch(e.target.value)}
+            placeholder={t('messages.searchPlaceholder')}
+            className="w-full pl-8 pr-3 py-2 bg-white/50 dark:bg-white/5 rounded-xl text-sm dark:text-white outline-none focus:ring-2 focus:ring-indigo-400/60 border border-white/20 dark:border-white/10 transition-all"
+            autoFocus
+          />
+        </div>
+
+        <div className="flex-1 overflow-y-auto p-3 space-y-2">
+          {searching && (
+            <div className="flex justify-center py-4">
+              <Loader2 size={18} className="animate-spin text-indigo-600" />
+            </div>
+          )}
+          {!searching && query.trim() && results.length === 0 && (
+            <p className="text-sm text-gray-500 text-center py-6">{t('messages.noResultsFound')}</p>
+          )}
+          {results.map((msg, idx) => {
+            const sender = activeConv?.participants?.find(p => p.userId === msg.senderId)
+            return (
+              <button
+                key={msg.id}
+                onClick={() => {
+                  onSelectMessage(msg)
+                  onClose()
+                }}
+                className="w-full text-left p-3 bg-white/30 dark:bg-white/10 hover:bg-white/50 dark:hover:bg-white/15 rounded-lg transition-colors border border-white/20 dark:border-white/10"
+              >
+                <div className="flex items-start gap-2">
+                  <div className="flex-1 min-w-0">
+                    <p className="text-xs font-medium text-indigo-600 dark:text-indigo-400">{sender?.displayName || 'User'}</p>
+                    <p className="text-sm text-gray-900 dark:text-white truncate">{msg.content}</p>
+                    <p className="text-xs text-gray-500 mt-1">{new Date(msg.createdAt).toLocaleString('vi-VN')}</p>
+                  </div>
+                </div>
+              </button>
+            )
+          })}
+        </div>
+      </div>
+    </div>
+  )
+}
+
 // Create Group Modal
 function CreateGroupModal({ onClose, onCreated, allUsers, currentUserId, conversations }) {
+  const { t } = useTranslation()
   const [groupName, setGroupName] = useState('')
   const [selectedMembers, setSelectedMembers] = useState([])
   const [searchTerm, setSearchTerm] = useState('')
   const [loading, setLoading] = useState(false)
   const [followingUsers, setFollowingUsers] = useState([])
 
-  // Fetch following list on mount
   useEffect(() => {
     const fetchFollowing = async () => {
       try {
@@ -33,48 +245,38 @@ function CreateGroupModal({ onClose, onCreated, allUsers, currentUserId, convers
     fetchFollowing()
   }, [currentUserId])
 
-  // Get suggested user IDs: chat partners + following
   const getSuggestedUserIds = () => {
     const suggestedIds = new Set()
-
-    // Add chat partners (people you've had 1-1 conversations with)
     conversations.forEach(conv => {
       if (!conv.isGroup) {
         const partner = conv.participants?.find(p => p.userId !== currentUserId)
         if (partner) suggestedIds.add(partner.userId)
       }
     })
-
-    // Add following users
     followingUsers.forEach(u => {
       if (u.id) suggestedIds.add(u.id)
       if (u.userId) suggestedIds.add(u.userId)
       if (u.followingId) suggestedIds.add(u.followingId)
     })
-
     return suggestedIds
   }
 
   const suggestedIds = getSuggestedUserIds()
 
-  // Suggested users from allUsers, filtered by chat partners + following
   const suggestedUsers = allUsers.filter(u =>
     u.id !== currentUserId &&
     suggestedIds.has(u.id) &&
     !selectedMembers.includes(u.id)
   )
 
-  // Filtered users based on search
   const filteredUsers = (() => {
     let users = suggestedUsers
-
     if (searchTerm.trim()) {
       users = users.filter(u =>
         u.displayName?.toLowerCase().includes(searchTerm.toLowerCase()) ||
         u.username?.toLowerCase().includes(searchTerm.toLowerCase())
       )
     }
-
     return users
   })()
 
@@ -86,11 +288,11 @@ function CreateGroupModal({ onClose, onCreated, allUsers, currentUserId, convers
 
   const handleCreate = async () => {
     if (!groupName.trim()) {
-      alert('Tên nhóm không được để trống')
+      alert(t('common.required'))
       return
     }
     if (selectedMembers.length < 1) {
-      alert('Cần ít nhất 1 thành viên khác (bạn + 1)')
+      alert(t('common.required'))
       return
     }
 
@@ -105,55 +307,52 @@ function CreateGroupModal({ onClose, onCreated, allUsers, currentUserId, convers
       onClose?.()
     } catch (e) {
       console.error(e)
-      alert('Không thể tạo nhóm: ' + (e?.response?.data?.message || e.message))
+      alert(t('common.error') + ': ' + (e?.response?.data?.message || e.message))
     } finally {
       setLoading(false)
     }
   }
 
   return (
-    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-      <div className="bg-white dark:bg-gray-800 rounded-lg shadow-xl max-w-md w-full max-h-screen overflow-hidden flex flex-col">
-        <div className="p-4 border-b border-gray-200 dark:border-gray-700 flex justify-between items-center">
-          <h2 className="font-bold text-gray-900 dark:text-white">Tạo nhóm chat</h2>
-          <button onClick={onClose} className="p-1 rounded-full hover:bg-gray-100 dark:hover:bg-gray-700">
-            <span className="material-symbols-outlined text-gray-600 dark:text-gray-400">close</span>
+    <div className="fixed inset-0 bg-black/30 backdrop-blur-md flex items-center justify-center z-50 p-4">
+      <div className="bg-white/60 dark:bg-white/5 backdrop-blur-xl rounded-3xl shadow-2xl shadow-black/20 border border-white/30 dark:border-white/10 max-w-md w-full max-h-screen overflow-hidden flex flex-col">
+        <div className="p-4 border-b border-white/20 dark:border-white/10 flex justify-between items-center">
+          <h2 className="font-bold text-gray-900 dark:text-white">{t('messages.createGroup')}</h2>
+          <button onClick={onClose} className="p-1 rounded-full hover:bg-gray-100 dark:hover:bg-white/10 transition-colors">
+            <X size={20} className="text-gray-600 dark:text-gray-400" />
           </button>
         </div>
 
         <div className="flex-1 overflow-y-auto p-4 space-y-4">
           <div>
-            <label className="text-xs font-semibold text-gray-700 dark:text-gray-300 mb-2 block">Tên nhóm</label>
+            <label className="text-xs font-semibold text-gray-700 dark:text-gray-300 mb-2 block">{t('messages.groupName')}</label>
             <input
               value={groupName}
               onChange={e => setGroupName(e.target.value)}
-              placeholder="Nhập tên nhóm..."
-              className="w-full px-3 py-2 bg-gray-100 dark:bg-gray-700 rounded-lg text-sm dark:text-white outline-none focus:ring-2 focus:ring-indigo-500"
+              placeholder={t('messages.enterGroupName')}
+              className="w-full px-3 py-2 bg-white/50 dark:bg-white/5 rounded-xl text-sm dark:text-white outline-none focus:ring-2 focus:ring-indigo-400/60 border border-white/20 dark:border-white/10 transition-all"
             />
           </div>
 
           <div>
             <label className="text-xs font-semibold text-gray-700 dark:text-gray-300 mb-2 block">
-              Chọn thành viên ({selectedMembers.length})
-              <span className="ml-1 text-gray-400 font-normal">· {suggestedUsers.length} người có thể thêm</span>
+              {t('messages.selectMembers')} ({selectedMembers.length})
             </label>
             
             <div className="relative mb-3">
-              <span className="absolute left-2 top-1/2 -translate-y-1/2 material-symbols-outlined text-gray-400 text-sm">search</span>
+              <Search size={16} className="absolute left-2 top-1/2 -translate-y-1/2 text-gray-400" />
               <input
                 value={searchTerm}
                 onChange={e => setSearchTerm(e.target.value)}
-                placeholder="Tìm trong những người đã chat / đang follow..."
-                className="w-full pl-8 pr-3 py-2 bg-gray-100 dark:bg-gray-700 rounded-lg text-sm dark:text-white outline-none focus:ring-2 focus:ring-indigo-500"
+                placeholder={t('messages.searchUsers')}
+                className="w-full pl-8 pr-3 py-2 bg-white/50 dark:bg-white/5 rounded-xl text-sm dark:text-white outline-none focus:ring-2 focus:ring-indigo-400/60 border border-white/20 dark:border-white/10 transition-all"
               />
             </div>
 
             <div className="space-y-2 max-h-48 overflow-y-auto">
               {filteredUsers.length === 0 ? (
                 <p className="text-sm text-gray-500 text-center py-4">
-                  {searchTerm.trim()
-                    ? 'Không tìm thấy người dùng phù hợp'
-                    : 'Chưa có ai để thêm. Hãy chat hoặc follow thêm người dùng.'}
+                  {searchTerm.trim() ? t('messages.noUsersFound') : t('messages.noUsersToAdd')}
                 </p>
               ) : (
                 filteredUsers.map(user => (
@@ -162,8 +361,8 @@ function CreateGroupModal({ onClose, onCreated, allUsers, currentUserId, convers
                     onClick={() => toggleMember(user.id)}
                     className={`w-full flex items-center gap-3 p-2 rounded-lg transition-colors ${
                       selectedMembers.includes(user.id)
-                        ? 'bg-indigo-100 dark:bg-indigo-900/30'
-                        : 'hover:bg-gray-100 dark:hover:bg-gray-700'
+                        ? 'bg-indigo-100/50 dark:bg-indigo-900/30'
+                        : 'hover:bg-white/30 dark:hover:bg-white/10'
                     }`}
                   >
                     <input
@@ -184,20 +383,20 @@ function CreateGroupModal({ onClose, onCreated, allUsers, currentUserId, convers
           </div>
         </div>
 
-        <div className="bg-gray-50 dark:bg-gray-700/50 px-4 py-3 flex gap-2 border-t border-gray-200 dark:border-gray-700">
+        <div className="bg-white/40 dark:bg-white/5 px-4 py-3 flex gap-2 border-t border-white/20 dark:border-white/10">
           <button
             onClick={onClose}
             disabled={loading}
-            className="flex-1 px-4 py-2 bg-gray-200 dark:bg-gray-600 text-gray-900 dark:text-white rounded-lg hover:bg-gray-300 dark:hover:bg-gray-500 disabled:opacity-50 font-medium"
+            className="flex-1 px-4 py-2 bg-gray-200 dark:bg-gray-600 text-gray-900 dark:text-white rounded-xl hover:bg-gray-300 dark:hover:bg-gray-500 disabled:opacity-50 font-medium transition-colors"
           >
-            Hủy
+            {t('common.cancel')}
           </button>
           <button
             onClick={handleCreate}
             disabled={loading || !groupName.trim() || selectedMembers.length < 1}
-            className="flex-1 px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 disabled:opacity-50 font-medium"
+            className="flex-1 px-4 py-2 bg-gradient-to-r from-indigo-600 to-purple-600 text-white rounded-xl hover:shadow-lg hover:shadow-indigo-400/30 disabled:opacity-50 font-medium transition-all"
           >
-            {loading ? '...' : 'Tạo nhóm'}
+            {loading ? '...' : t('messages.create')}
           </button>
         </div>
       </div>
@@ -207,6 +406,7 @@ function CreateGroupModal({ onClose, onCreated, allUsers, currentUserId, convers
 
 // Group Management Modal
 function GroupManagementModal({ conversation, currentUserId, onClose, onUpdate, onDelete, onLeave }) {
+  const { t } = useTranslation()
   const [tab, setTab] = useState('members')
   const [loading, setLoading] = useState(false)
   const [groupName, setGroupName] = useState(conversation?.groupName || '')
@@ -250,12 +450,12 @@ function GroupManagementModal({ conversation, currentUserId, onClose, onUpdate, 
       onUpdate?.(updatedConv)
     } catch (e) {
       console.error(e)
-      alert('Không thể thêm thành viên')
+      alert(t('common.error'))
     } finally { setLoading(false) }
   }
 
   const handleRemoveMember = async (userId) => {
-    if (!window.confirm('Loại bỏ thành viên khỏi nhóm?')) return
+    if (!window.confirm(t('messages.confirmRemoveMember'))) return
     setLoading(true)
     try {
       const updatedMembers = members.filter(m => m.userId !== userId)
@@ -267,13 +467,13 @@ function GroupManagementModal({ conversation, currentUserId, onClose, onUpdate, 
       onUpdate?.(updatedConv)
     } catch (e) {
       console.error(e)
-      alert('Không thể loại bỏ thành viên')
+      alert(t('common.error'))
     } finally { setLoading(false) }
   }
 
   const handleUpdateGroupName = async () => {
     if (!groupName.trim()) {
-      alert('Tên nhóm không được để trống')
+      alert(t('common.required'))
       return
     }
     setLoading(true)
@@ -283,15 +483,17 @@ function GroupManagementModal({ conversation, currentUserId, onClose, onUpdate, 
         groupName: groupName.trim()
       })
       onUpdate?.(updatedConv)
-      alert('Cập nhật tên nhóm thành công')
+      alert(t('common.success'))
     } catch (e) {
       console.error(e)
-      alert('Không thể cập nhật tên nhóm')
-    } finally { setLoading(false) }
+      alert(t('common.error'))
+    } finally {
+      setLoading(false)
+    }
   }
 
   const handleDeleteGroup = async () => {
-    if (!window.confirm('Xóa nhóm này vĩnh viễn? Hành động này không thể hoàn tác!')) return
+    if (!window.confirm(t('messages.confirmDeleteGroup'))) return
     setLoading(true)
     try {
       await chatService.deleteConversation(conversation.id)
@@ -299,12 +501,14 @@ function GroupManagementModal({ conversation, currentUserId, onClose, onUpdate, 
       onClose?.()
     } catch (e) {
       console.error(e)
-      alert('Không thể xóa nhóm')
-    } finally { setLoading(false) }
+      alert(t('common.error'))
+    } finally {
+      setLoading(false)
+    }
   }
 
   const handleLeaveGroup = async () => {
-    if (!window.confirm('Rời nhóm này?')) return
+    if (!window.confirm(t('messages.confirmLeaveGroup'))) return
     setLoading(true)
     try {
       await chatService.leaveConversation(conversation.id)
@@ -312,26 +516,28 @@ function GroupManagementModal({ conversation, currentUserId, onClose, onUpdate, 
       onClose?.()
     } catch (e) {
       console.error(e)
-      alert('Không thể rời nhóm')
-    } finally { setLoading(false) }
+      alert(t('common.error'))
+    } finally {
+      setLoading(false)
+    }
   }
 
   return (
-    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-      <div className="bg-white dark:bg-gray-800 rounded-lg shadow-xl max-w-md w-full max-h-96 overflow-hidden flex flex-col">
-        <div className="p-4 border-b border-gray-200 dark:border-gray-700 flex justify-between items-center">
-          <h2 className="font-bold text-gray-900 dark:text-white">{conversation?.groupName}</h2>
-          <button onClick={onClose} className="p-1 rounded-full hover:bg-gray-100 dark:hover:bg-gray-700">
-            <span className="material-symbols-outlined text-gray-600 dark:text-gray-400">close</span>
+    <div className="fixed inset-0 bg-black/30 backdrop-blur-md flex items-center justify-center z-50 p-4">
+      <div className="bg-white/60 dark:bg-white/5 backdrop-blur-xl rounded-3xl shadow-2xl shadow-black/20 border border-white/30 dark:border-white/10 max-w-md w-full max-h-96 overflow-hidden flex flex-col">
+        <div className="p-4 border-b border-white/20 dark:border-white/10 flex justify-between items-center">
+          <h2 className="font-bold text-gray-900 dark:text-white truncate">{conversation?.groupName}</h2>
+          <button onClick={onClose} className="p-1 rounded-full hover:bg-gray-100 dark:hover:bg-white/10 transition-colors shrink-0">
+            <X size={20} className="text-gray-600 dark:text-gray-400" />
           </button>
         </div>
 
-        <div className="flex border-b border-gray-200 dark:border-gray-700">
-          <button onClick={() => setTab('members')} className={`flex-1 py-3 text-center font-medium ${tab === 'members' ? 'text-indigo-600 border-b-2 border-indigo-600' : 'text-gray-600 dark:text-gray-400'}`}>
-            Thành viên ({members.length})
+        <div className="flex border-b border-white/20 dark:border-white/10">
+          <button onClick={() => setTab('members')} className={`flex-1 py-3 text-center font-medium text-sm transition-colors ${tab === 'members' ? 'text-indigo-600 dark:text-indigo-400 border-b-2 border-indigo-600' : 'text-gray-600 dark:text-gray-400'}`}>
+            {t('messages.members')} ({members.length})
           </button>
-          <button onClick={() => setTab('settings')} className={`flex-1 py-3 text-center font-medium ${tab === 'settings' ? 'text-indigo-600 border-b-2 border-indigo-600' : 'text-gray-600 dark:text-gray-400'}`}>
-            Cài đặt
+          <button onClick={() => setTab('settings')} className={`flex-1 py-3 text-center font-medium text-sm transition-colors ${tab === 'settings' ? 'text-indigo-600 dark:text-indigo-400 border-b-2 border-indigo-600' : 'text-gray-600 dark:text-gray-400'}`}>
+            {t('common.settings')}
           </button>
         </div>
 
@@ -340,50 +546,50 @@ function GroupManagementModal({ conversation, currentUserId, onClose, onUpdate, 
             <div className="space-y-3">
               {isAdmin && (
                 <div className="relative mb-4">
-                  <span className="absolute left-2 top-1/2 -translate-y-1/2 material-symbols-outlined text-gray-400 text-sm">search</span>
+                  <Search size={16} className="absolute left-2 top-1/2 -translate-y-1/2 text-gray-400" />
                   <input
                     value={searchUser}
                     onChange={e => handleSearchUsers(e.target.value)}
-                    placeholder="Thêm thành viên..."
-                    className="w-full pl-8 pr-3 py-2 bg-gray-100 dark:bg-gray-700 rounded-lg text-sm outline-none focus:ring-2 focus:ring-indigo-500 dark:text-white"
+                    placeholder={t('messages.addMember')}
+                    className="w-full pl-8 pr-3 py-2 bg-white/50 dark:bg-white/5 rounded-xl text-sm outline-none focus:ring-2 focus:ring-indigo-400/60 dark:text-white border border-white/20 dark:border-white/10 transition-all"
                   />
                 </div>
               )}
 
               {searchUser && searchResults.length > 0 && (
-                <div className="mb-3 pb-3 border-b border-gray-200 dark:border-gray-700">
+                <div className="mb-3 pb-3 border-b border-white/20 dark:border-white/10">
                   {searchResults.map(user => (
                     <button
                       key={user.id}
                       onClick={() => handleAddMember(user.id)}
                       disabled={loading}
-                      className="w-full flex items-center gap-2 p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded transition-colors mb-1"
+                      className="w-full flex items-center gap-2 p-2 hover:bg-white/30 dark:hover:bg-white/10 rounded transition-colors mb-1"
                     >
                       <Avatar src={user.avatarUrl} name={user.displayName} size="xs" />
-                      <span className="text-sm text-gray-900 dark:text-white flex-1 text-left">{user.displayName}</span>
-                      <span className="material-symbols-outlined text-green-600 text-sm">add_circle</span>
+                      <span className="text-sm text-gray-900 dark:text-white flex-1 text-left truncate">{user.displayName}</span>
+                      <Plus size={16} className="text-green-600 shrink-0" />
                     </button>
                   ))}
                 </div>
               )}
 
               {members.map(member => (
-                <div key={member.userId} className="flex items-center justify-between p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded">
-                  <div className="flex items-center gap-2 flex-1">
+                <div key={member.userId} className="flex items-center justify-between p-2 hover:bg-white/30 dark:hover:bg-white/10 rounded transition-colors">
+                  <div className="flex items-center gap-2 flex-1 min-w-0">
                     <Avatar src={member.avatarUrl} name={member.displayName} size="xs" />
-                    <div>
-                      <p className="text-sm font-medium text-gray-900 dark:text-white">{member.displayName}</p>
-                      {member.userId === currentUserId && <p className="text-xs text-gray-500">(Bạn)</p>}
-                      {member.role === 'ADMIN' && <p className="text-xs text-indigo-600">Admin</p>}
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium text-gray-900 dark:text-white truncate">{member.displayName}</p>
+                      {member.userId === currentUserId && <p className="text-xs text-gray-500">({t('messages.you')})</p>}
+                      {member.role === 'ADMIN' && <p className="text-xs text-indigo-600 dark:text-indigo-400">{t('messages.admin')}</p>}
                     </div>
                   </div>
                   {isAdmin && member.userId !== currentUserId && (
                     <button
                       onClick={() => handleRemoveMember(member.userId)}
                       disabled={loading}
-                      className="p-1 hover:bg-red-100 dark:hover:bg-red-900/30 rounded transition-colors"
+                      className="p-1 hover:bg-red-100 dark:hover:bg-red-900/30 rounded transition-colors shrink-0"
                     >
-                      <span className="material-symbols-outlined text-red-600 text-sm">remove_circle</span>
+                      <Trash2 size={16} className="text-red-600" />
                     </button>
                   )}
                 </div>
@@ -395,19 +601,19 @@ function GroupManagementModal({ conversation, currentUserId, onClose, onUpdate, 
             <div className="space-y-4">
               {isAdmin && (
                 <div>
-                  <label className="text-xs font-semibold text-gray-700 dark:text-gray-300 mb-2 block">Tên nhóm</label>
+                  <label className="text-xs font-semibold text-gray-700 dark:text-gray-300 mb-2 block">{t('messages.groupName')}</label>
                   <div className="flex gap-2">
                     <input
                       value={groupName}
                       onChange={e => setGroupName(e.target.value)}
-                      className="flex-1 px-3 py-2 bg-gray-100 dark:bg-gray-700 rounded-lg text-sm dark:text-white outline-none focus:ring-2 focus:ring-indigo-500"
+                      className="flex-1 px-3 py-2 bg-white/50 dark:bg-white/5 rounded-xl text-sm dark:text-white outline-none focus:ring-2 focus:ring-indigo-400/60 border border-white/20 dark:border-white/10 transition-all"
                     />
                     <button
                       onClick={handleUpdateGroupName}
                       disabled={loading}
-                      className="px-3 py-2 bg-indigo-600 text-white rounded-lg text-sm hover:bg-indigo-700 disabled:opacity-50 font-medium"
+                      className="px-3 py-2 bg-gradient-to-r from-indigo-600 to-purple-600 text-white rounded-xl text-sm hover:shadow-lg hover:shadow-indigo-400/30 disabled:opacity-50 font-medium transition-all shrink-0"
                     >
-                      Lưu
+                      {t('common.save')}
                     </button>
                   </div>
                 </div>
@@ -416,18 +622,18 @@ function GroupManagementModal({ conversation, currentUserId, onClose, onUpdate, 
               <button
                 onClick={handleLeaveGroup}
                 disabled={loading}
-                className="w-full px-4 py-2 bg-yellow-100 dark:bg-yellow-900/30 text-yellow-700 dark:text-yellow-300 rounded-lg text-sm font-medium hover:bg-yellow-200 dark:hover:bg-yellow-900/50 disabled:opacity-50 transition-colors"
+                className="w-full px-4 py-2 bg-yellow-100 dark:bg-yellow-900/20 text-yellow-700 dark:text-yellow-300 rounded-xl text-sm font-medium hover:bg-yellow-200 dark:hover:bg-yellow-900/30 disabled:opacity-50 transition-colors border border-yellow-200 dark:border-yellow-900/30"
               >
-                Rời nhóm
+                {t('messages.leaveGroup')}
               </button>
 
               {isAdmin && (
                 <button
                   onClick={handleDeleteGroup}
                   disabled={loading}
-                  className="w-full px-4 py-2 bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-300 rounded-lg text-sm font-medium hover:bg-red-200 dark:hover:bg-red-900/50 disabled:opacity-50 transition-colors"
+                  className="w-full px-4 py-2 bg-red-100 dark:bg-red-900/20 text-red-700 dark:text-red-300 rounded-xl text-sm font-medium hover:bg-red-200 dark:hover:bg-red-900/30 disabled:opacity-50 transition-colors border border-red-200 dark:border-red-900/30"
                 >
-                  Xóa nhóm
+                  {t('messages.deleteGroup')}
                 </button>
               )}
             </div>
@@ -438,6 +644,7 @@ function GroupManagementModal({ conversation, currentUserId, onClose, onUpdate, 
   )
 }
 
+// Time formatter
 function formatTime(ts) {
   if (!ts) return ''
   const d = new Date(ts)
@@ -450,6 +657,7 @@ function formatTime(ts) {
   return d.toLocaleDateString('vi-VN')
 }
 
+// Avatar component
 function Avatar({ src, name, size = 'md', online = false }) {
   const initials = (name || 'U').split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase()
   const sizeMap = { xs: 'w-6 h-6', sm: 'w-8 h-8', md: 'w-10 h-10', lg: 'w-12 h-12', xl: 'w-14 h-14', '2xl': 'w-20 h-20' }
@@ -473,6 +681,7 @@ function Avatar({ src, name, size = 'md', online = false }) {
 
 // Conversation Item - WITH MENU
 function ConversationItem({ conv, currentUserId, isActive, onClick, online, onAction }) {
+  const { t } = useTranslation()
   const other = conv.participants?.find(p => p.userId !== currentUserId)
   const displayName = conv.isGroup ? conv.groupName : (other?.displayName || 'User')
   const avatar = conv.isGroup ? conv.groupAvatarUrl : other?.avatarUrl
@@ -492,7 +701,7 @@ function ConversationItem({ conv, currentUserId, isActive, onClick, online, onAc
   }, [showMenu])
 
   return (
-    <div className={`relative flex items-center gap-3 px-4 py-3 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors border-b border-gray-100 dark:border-gray-800 group ${isActive ? 'bg-indigo-50 dark:bg-indigo-900/20' : ''}`}>
+    <div className={`relative flex items-center gap-3 px-4 py-3 hover:bg-white/40 dark:hover:bg-white/10 transition-all border-b border-white/20 dark:border-white/10 group cursor-pointer ${isActive ? 'bg-indigo-100/40 dark:bg-indigo-900/20 border-l-2 border-indigo-400' : ''}`}>
       <button onClick={onClick} className="flex-1 flex items-center gap-3 min-w-0">
         <div className="relative shrink-0">
           <Avatar src={avatar} name={displayName} size="md" online={online && !conv.isGroup} />
@@ -511,7 +720,7 @@ function ConversationItem({ conv, currentUserId, isActive, onClick, online, onAc
             <span className="text-xs text-gray-500 shrink-0 whitespace-nowrap">{formatTime(conv.lastMessageAt)}</span>
           </div>
           <p className={`text-sm truncate text-left w-full ${conv.unreadCount > 0 ? 'text-gray-900 dark:text-gray-200 font-medium' : 'text-gray-600 dark:text-gray-400'}`}>
-            {(conv.lastMessage || 'Bắt đầu cuộc trò chuyện').replace(/\n/g, ' ')}
+            {(conv.lastMessage || t('messages.startConversation')).replace(/\n/g, ' ')}
           </p>
         </div>
       </button>
@@ -520,58 +729,53 @@ function ConversationItem({ conv, currentUserId, isActive, onClick, online, onAc
       <div className="relative" ref={menuRef}>
         <button 
           onClick={(e) => { e.stopPropagation(); setShowMenu(!showMenu) }}
-          className="p-2 rounded-full hover:bg-gray-200 dark:hover:bg-gray-700 opacity-0 group-hover:opacity-100 transition-opacity"
+          className="p-2 rounded-full hover:bg-white/50 dark:hover:bg-white/20 opacity-0 group-hover:opacity-100 transition-opacity shrink-0"
         >
-          <span className="material-symbols-outlined text-gray-600 dark:text-gray-400">more_vert</span>
+          <MoreVertical size={18} className="text-gray-600 dark:text-gray-400" />
         </button>
         
         {showMenu && (
-          <div className="absolute right-0 top-10 bg-white dark:bg-gray-800 rounded-lg shadow-xl border border-gray-200 dark:border-gray-700 py-1 min-w-[200px] z-50">
-            {/* Pin/Unpin */}
+          <div className="absolute right-0 top-10 bg-white/80 dark:bg-gray-800/80 backdrop-blur-md rounded-2xl shadow-2xl shadow-black/20 border border-white/30 dark:border-white/10 py-1 min-w-[200px] z-50">
             <button 
               onClick={() => { onAction?.('pin', conv.id); setShowMenu(false) }}
-              className="w-full px-4 py-2 text-sm text-left hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2 text-gray-900 dark:text-white"
+              className="w-full px-4 py-2 text-sm text-left hover:bg-white/50 dark:hover:bg-white/10 flex items-center gap-2 text-gray-900 dark:text-white transition-colors"
             >
-              <span className="material-symbols-outlined text-sm">push_pin</span>
-              {conv.isPinned ? 'Bỏ ghim' : 'Ghim cuộc trò chuyện'}
+              <Pin size={16} />
+              {conv.isPinned ? t('messages.unpin') : t('messages.pin')}
             </button>
 
-            {/* Mute/Unmute */}
             <button 
               onClick={() => { onAction?.('mute', conv.id); setShowMenu(false) }}
-              className="w-full px-4 py-2 text-sm text-left hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2 text-gray-900 dark:text-white"
+              className="w-full px-4 py-2 text-sm text-left hover:bg-white/50 dark:hover:bg-white/10 flex items-center gap-2 text-gray-900 dark:text-white transition-colors"
             >
-              <span className="material-symbols-outlined text-sm">{conv.isMuted ? 'notifications_active' : 'notifications_off'}</span>
-              {conv.isMuted ? 'Bật thông báo' : 'Tắt thông báo'}
+              <Settings size={16} />
+              {conv.isMuted ? t('messages.unmute') : t('messages.mute')}
             </button>
 
-            {/* Mark as unread */}
             <button 
               onClick={() => { onAction?.('unread', conv.id); setShowMenu(false) }}
-              className="w-full px-4 py-2 text-sm text-left hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2 text-gray-900 dark:text-white"
+              className="w-full px-4 py-2 text-sm text-left hover:bg-white/50 dark:hover:bg-white/10 flex items-center gap-2 text-gray-900 dark:text-white transition-colors"
             >
-              <span className="material-symbols-outlined text-sm">mail</span>
-              Đánh dấu chưa đọc
+              <Heart size={16} />
+              {t('messages.markUnread')}
             </button>
 
-            {/* Block user (if 1-1 chat) */}
             {!conv.isGroup && (
               <button 
                 onClick={() => { onAction?.('block', conv.id); setShowMenu(false) }}
-                className="w-full px-4 py-2 text-sm text-left hover:bg-red-100 dark:hover:bg-red-900/30 flex items-center gap-2 text-red-600 dark:text-red-400"
+                className="w-full px-4 py-2 text-sm text-left hover:bg-red-100 dark:hover:bg-red-900/20 flex items-center gap-2 text-red-600 dark:text-red-400 transition-colors"
               >
-                <span className="material-symbols-outlined text-sm">block</span>
-                Chặn người dùng
+                <X size={16} />
+                {t('messages.blockUser')}
               </button>
             )}
 
-            {/* Delete/Archive */}
             <button 
               onClick={() => { onAction?.('delete', conv.id); setShowMenu(false) }}
-              className="w-full px-4 py-2 text-sm text-left hover:bg-red-100 dark:hover:bg-red-900/30 flex items-center gap-2 text-red-600 dark:text-red-400 border-t border-gray-200 dark:border-gray-700"
+              className="w-full px-4 py-2 text-sm text-left hover:bg-red-100 dark:hover:bg-red-900/20 flex items-center gap-2 text-red-600 dark:text-red-400 border-t border-white/20 dark:border-white/10 transition-colors"
             >
-              <span className="material-symbols-outlined text-sm">delete</span>
-              Xóa đoạn chat
+              <Trash2 size={16} />
+              {t('messages.deleteChat')}
             </button>
           </div>
         )}
@@ -580,8 +784,12 @@ function ConversationItem({ conv, currentUserId, isActive, onClick, online, onAc
   )
 }
 
-// Main Messages Component
+// ════════════════════════════════════════════════════════════════════════════
+// MAIN MESSAGES COMPONENT
+// ════════════════════════════════════════════════════════════════════════════
+
 export default function Messages() {
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const currentUser = (() => {
     try { return JSON.parse(localStorage.getItem('user') || '{}') } catch { return {} }
@@ -622,6 +830,12 @@ export default function Messages() {
   const [groupManageModal, setGroupManageModal] = useState(false)
   const [createGroupModal, setCreateGroupModal] = useState(false)
   const [allUsers, setAllUsers] = useState([])
+
+  // NEW: Reply, Pin, Forward, Search
+  const [replyingTo, setReplyingTo] = useState(null)
+  const [pinnedMessage, setPinnedMessage] = useState(null)
+  const [forwardModal, setForwardModal] = useState({ show: false, messageId: null })
+  const [searchMessagesOpen, setSearchMessagesOpen] = useState(false)
 
   // Call
   const [callState, setCallState] = useState({ active: false, type: null, otherUser: null, status: 'idle', callId: null })
@@ -687,7 +901,7 @@ export default function Messages() {
       case 'unsent': {
         const id = messageId || message?.id
         if (id) setMessages(prev => prev.map(m => m.id === id
-          ? { ...m, isDeletedForEveryone: true, content: 'Tin nhắn đã được thu hồi', attachments: [] }
+          ? { ...m, isDeletedForEveryone: true, content: t('messages.messageRecalled'), attachments: [] }
           : m))
         break
       }
@@ -696,7 +910,16 @@ export default function Messages() {
         break
       }
       case 'pinned': {
-        if (message) setMessages(prev => prev.map(m => m.id === message.id ? message : m))
+        if (message) {
+          setMessages(prev => prev.map(m => m.id === message.id ? message : m))
+          setPinnedMessage(message)
+        }
+        break
+      }
+      case 'unpinned': {
+        if (messageId === pinnedMessage?.id) {
+          setPinnedMessage(null)
+        }
         break
       }
       case 'read': {
@@ -759,7 +982,6 @@ export default function Messages() {
   const handleCallEvent = async (notification) => {
     if (!notification) return
 
-    // ── Realtime new message via personal notification topic ──────────
     if (notification.type === 'message:new') {
       const { conversationId, message } = notification
       const isActive = conversationId === activeConvIdRef.current
@@ -872,14 +1094,14 @@ export default function Messages() {
       removeReconnect()
       try { callManagerRef.current?.removeAllListeners(); callControlsRef.current?.close() } catch {}
     }
-  }, [currentUser?.id]) // eslint-disable-line
+  }, [currentUser?.id])
 
   // Typing subscription per conversation
   useEffect(() => {
     if (!activeConvId) return
     websocketService.subscribeTyping(activeConvId, handleTypingEvent)
     return () => websocketService.unsubscribeTyping(activeConvId)
-  }, [activeConvId]) // eslint-disable-line
+  }, [activeConvId])
 
   // ── Init ──────────────────────────────────────────────────────────────
 
@@ -906,7 +1128,6 @@ export default function Messages() {
       const res = await chatService.getConversations(0, 50)
       const convList = res?.data?.content ?? res?.content ?? []
       setConversations(convList)
-      // Fetch initial presence
       const userIds = [...new Set(convList.flatMap(c => c.participants?.map(p => p.userId) ?? []).filter(id => id !== currentUser.id))]
       if (userIds.length > 0) {
         try {
@@ -923,7 +1144,7 @@ export default function Messages() {
   }
 
   const openConversation = async (convId) => {
-    setActiveConvId(convId); setMessages([]); setTypingUsers([]); setAttachments([])
+    setActiveConvId(convId); setMessages([]); setTypingUsers([]); setAttachments([]); setPinnedMessage(null); setReplyingTo(null)
     setLoadingMsgs(true); isUserAtBottom.current = true
     try {
       const res = await chatService.getMessages(convId, 0, 100)
@@ -943,7 +1164,7 @@ export default function Messages() {
     const files = Array.from(e.target.files || [])
     if (!files.length) return
     const remaining = 10 - attachments.filter(a => !a.uploading).length
-    if (remaining <= 0) { alert('Tối đa 10 file đính kèm'); return }
+    if (remaining <= 0) { alert(t('messages.maxAttachments')); return }
     const toUpload = files.slice(0, remaining)
     const placeholders = toUpload.map(f => ({ id: null, fileName: f.name, fileSize: f.size, type: f.type, url: null, uploading: true, _tempId: Math.random().toString(36).slice(2) }))
     setAttachments(prev => [...prev, ...placeholders])
@@ -983,15 +1204,19 @@ export default function Messages() {
         messageType: 'TEXT', content: text || null,
         attachments: readyAtts.map(a => ({ id: a.id, type: a.type, url: a.url, fileName: a.fileName, fileSize: a.fileSize, thumbnailUrl: a.thumbnailUrl || null }))
       }
+      if (replyingTo) {
+        payload.parentCommentId = replyingTo.id
+      }
       const res = await chatService.sendMessage(activeConvId, payload)
       const msg = res?.data ?? res
       setMessages(prev => { if (prev.find(m => m.id === msg.id)) return prev; lastMessageIdRef.current = msg.id; return [...prev, msg] })
       setConversations(prev => {
-        const updated = prev.map(c => c.id === activeConvId ? { ...c, lastMessage: text || '📎 File đính kèm', lastMessageAt: new Date().toISOString() } : c)
+        const updated = prev.map(c => c.id === activeConvId ? { ...c, lastMessage: text || '📎', lastMessageAt: new Date().toISOString() } : c)
         const i = updated.findIndex(c => c.id === activeConvId)
         if (i > 0) { const [moved] = updated.splice(i, 1); updated.unshift(moved) }
         return updated
       })
+      setReplyingTo(null)
     } catch (e) { console.error(e); setInput(text); setAttachments(readyAtts) }
     finally { setSending(false) }
   }
@@ -1037,25 +1262,89 @@ export default function Messages() {
       const res = await chatService.editMessage(activeConvId, editingMessageId, editContent)
       setMessages(prev => prev.map(m => m.id === editingMessageId ? (res?.data ?? res) : m))
       setEditingMessageId(null); setEditContent('')
-    } catch { alert('Không thể sửa') }
+    } catch { alert(t('common.error')) }
     finally { setEditLoading(false) }
   }
 
   const handleDeleteMessage = async (messageId) => {
-    if (!window.confirm('Xóa tin nhắn?')) return
+    if (!window.confirm(t('messages.confirmDelete'))) return
     try { await chatService.deleteMessage(activeConvId, messageId); setMessages(prev => prev.filter(m => m.id !== messageId)) }
-    catch { alert('Không thể xóa') }
+    catch { alert(t('common.error')) }
   }
 
-  // ── Clear conversation (soft delete per-user) ─────────────────────────
+  const handleUnsendMessage = async (messageId) => {
+    if (!window.confirm(t('messages.confirmUnsend'))) return
+    try { 
+      await chatService.unsendMessage(activeConvId, messageId)
+      setMessages(prev => prev.map(m => m.id === messageId
+        ? { ...m, isDeletedForEveryone: true, content: t('messages.messageRecalled'), attachments: [] }
+        : m))
+    }
+    catch { alert(t('common.error')) }
+  }
+
+  // ── Pin message ──────────────────────────────────────────────────────
+
+  const handlePinMessage = async (messageId) => {
+    try {
+      await chatService.pinMessage(activeConvId, messageId)
+      const msg = messages.find(m => m.id === messageId)
+      if (msg) setPinnedMessage(msg)
+    } catch (e) { console.error(e) }
+  }
+
+  const handleUnpinMessage = async () => {
+    if (!pinnedMessage) return
+    try {
+      await chatService.unpinMessage(activeConvId, pinnedMessage.id)
+      setPinnedMessage(null)
+    } catch (e) { console.error(e) }
+  }
+
+  const handleScrollToPin = () => {
+    if (!pinnedMessage) return
+    const element = document.getElementById(`msg-${pinnedMessage.id}`)
+    if (element) {
+      element.scrollIntoView({ behavior: 'smooth' })
+      element.classList.add('animate-pulse')
+      setTimeout(() => element.classList.remove('animate-pulse'), 2000)
+    }
+  }
+
+  // ── Forward message ──────────────────────────────────────────────────
+
+  const handleForwardMessage = async (targetConvIds) => {
+    if (!forwardModal.messageId || targetConvIds.length === 0) return
+    try {
+      await chatService.forwardMessage(activeConvId, forwardModal.messageId, targetConvIds)
+      alert(t('messages.forwardSuccess'))
+      setForwardModal({ show: false, messageId: null })
+    } catch (e) {
+      console.error(e)
+      alert(t('common.error'))
+    }
+  }
+
+  // ── Search messages ──────────────────────────────────────────────────
+
+  const handleSelectSearchResult = (msg) => {
+    const element = document.getElementById(`msg-${msg.id}`)
+    if (element) {
+      element.scrollIntoView({ behavior: 'smooth' })
+      element.classList.add('animate-pulse')
+      setTimeout(() => element.classList.remove('animate-pulse'), 2000)
+    }
+  }
+
+  // ── Clear conversation ──────────────────────────────────────────────
 
   const handleClearConversation = async (convId) => {
-    if (!window.confirm('Xóa toàn bộ tin nhắn ở phía bạn? Người kia vẫn thấy lịch sử.')) return
+    if (!window.confirm(t('messages.confirmClear'))) return
     try {
       await chatService.deleteConversation(convId)
       setConversations(prev => prev.filter(c => c.id !== convId))
       if (activeConvId === convId) { setActiveConvId(null); setMessages([]) }
-    } catch (e) { console.error(e); alert('Có lỗi xảy ra') }
+    } catch (e) { console.error(e); alert(t('common.error')) }
   }
 
   // ── Search ────────────────────────────────────────────────────────────
@@ -1090,11 +1379,11 @@ export default function Messages() {
         case 'pin': { const c = conversations.find(x => x.id === convId); if (c?.isPinned) await chatService.unpinConversation(convId); else await chatService.pinConversation(convId); loadConversations(); break }
         case 'mute': { const c = conversations.find(x => x.id === convId); if (c?.isMuted) await chatService.unmuteConversation(convId); else await chatService.muteConversation(convId); loadConversations(); break }
         case 'unread': await chatService.markAsUnread(convId); setConversations(prev => prev.map(c => c.id === convId ? { ...c, unreadCount: 1 } : c)); break
-        case 'block': { const c = conversations.find(x => x.id === convId); const other = c?.participants?.find(p => p.userId !== currentUser.id); if (other && window.confirm('Chặn ' + other.displayName + '?')) { await chatService.blockUser(other.userId); setConversations(prev => prev.filter(c => c.id !== convId)); if (activeConvId === convId) setActiveConvId(null) } break }
+        case 'block': { const c = conversations.find(x => x.id === convId); const other = c?.participants?.find(p => p.userId !== currentUser.id); if (other && window.confirm(t('messages.confirmBlock') + ' ' + other.displayName + '?')) { await chatService.blockUser(other.userId); setConversations(prev => prev.filter(c => c.id !== convId)); if (activeConvId === convId) setActiveConvId(null) } break }
         case 'delete': await handleClearConversation(convId); break
         default: break
       }
-    } catch (e) { console.error(e); alert('Có lỗi xảy ra') }
+    } catch (e) { console.error(e); alert(t('common.error')) }
   }
 
   // ── Call ──────────────────────────────────────────────────────────────
@@ -1115,7 +1404,7 @@ export default function Messages() {
       try { const stream = await callControlsRef.current?.initializeStream({ audio: true, video: callType === 'VIDEO' }); setLocalStream(stream) } catch {}
       callManagerRef.current?.initiateCall(callData.id || 'call_' + Date.now(), callType, currentUser.id, otherUser.userId)
       setCallState({ active: true, type: callType, otherUser: { userId: otherUser.userId, displayName: otherUser.displayName, avatarUrl: otherUser.avatarUrl }, status: 'calling', callId: callData.id })
-    } catch (error) { alert('Không thể thực hiện cuộc gọi: ' + (error?.response?.data?.message || error.message)) }
+    } catch (error) { alert(t('messages.callError') + ': ' + (error?.response?.data?.message || error.message)) }
   }
 
   const handleAcceptCall = async () => {
@@ -1157,22 +1446,21 @@ export default function Messages() {
     ? conversations.filter(c => { const o = c.participants?.find(p => p.userId !== currentUser.id); const name = c.isGroup ? c.groupName : (o?.displayName || 'User'); return name.toLowerCase().includes(searchQ.toLowerCase()) })
     : conversations
 
-  // "Đã xem" under last sent message
   const myMessages = messages.filter(m => m.senderId === currentUser.id)
   const lastMyMsg  = myMessages[myMessages.length - 1]
   const isLastMsgRead = lastMyMsg?.readBy ? Object.keys(lastMyMsg.readBy).some(uid => uid !== currentUser.id) : false
 
   const getPresenceLabel = () => {
-    if (activeConv?.isGroup) return (activeConv.participants?.length || 0) + ' thành viên'
-    if (isOnline) return '🟢 Đang hoạt động'
+    if (activeConv?.isGroup) return (activeConv.participants?.length || 0) + ' ' + t('messages.members')
+    if (isOnline) return '🟢 ' + t('messages.online')
     if (otherLastSeen) {
       const diff = Date.now() - new Date(otherLastSeen)
-      if (diff < 60000) return 'Hoạt động vừa xong'
-      if (diff < 3600000) return 'Hoạt động ' + Math.floor(diff / 60000) + ' phút trước'
-      if (diff < 86400000) return 'Hoạt động ' + Math.floor(diff / 3600000) + ' giờ trước'
-      return 'Hoạt động ' + Math.floor(diff / 86400000) + ' ngày trước'
+      if (diff < 60000) return t('messages.justActive')
+      if (diff < 3600000) return t('messages.activeAgo') + ' ' + Math.floor(diff / 60000) + 'm'
+      if (diff < 86400000) return t('messages.activeAgo') + ' ' + Math.floor(diff / 3600000) + 'h'
+      return t('messages.activeAgo') + ' ' + Math.floor(diff / 86400000) + 'd'
     }
-    return '⚫ Không hoạt động'
+    return '⚫ ' + t('messages.offline')
   }
 
   // ── Attachment renderers ──────────────────────────────────────────────
@@ -1180,11 +1468,11 @@ export default function Messages() {
   const renderAttachmentPreview = (att) => {
     const type = (att.type || '').toLowerCase()
     if (type.startsWith('image/') || type === 'image') {
-      return <img src={att.url} alt={att.fileName} className="max-h-24 max-w-[96px] rounded object-cover" />
+      return <img src={att.url} alt={att.fileName} className="max-h-24 max-w-[96px] rounded-lg object-cover" />
     }
     const icon = type.includes('pdf') ? '📄' : type.includes('video') ? '🎬' : type.includes('zip') || type.includes('rar') ? '🗜️' : type.includes('doc') ? '📝' : '📎'
     return (
-      <div className="flex flex-col items-center justify-center w-20 h-20 bg-gray-100 dark:bg-gray-700 rounded-lg p-1">
+      <div className="flex flex-col items-center justify-center w-20 h-20 bg-white/40 dark:bg-white/10 rounded-lg p-1">
         <span className="text-2xl">{icon}</span>
         <span className="text-[10px] text-gray-600 dark:text-gray-300 truncate max-w-full mt-0.5">{att.fileName}</span>
       </div>
@@ -1202,7 +1490,7 @@ export default function Messages() {
           }
           const icon = type.includes('pdf') ? '📄' : type.includes('video') ? '🎬' : type.includes('zip') ? '🗜️' : type.includes('doc') ? '📝' : '📎'
           return (
-            <a key={i} href={a.url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 px-3 py-2 bg-white/20 hover:bg-white/30 rounded-lg transition-colors">
+            <a key={i} href={a.url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 px-3 py-2 bg-white/30 hover:bg-white/50 dark:hover:bg-white/20 rounded-lg transition-colors">
               <span className="text-lg">{icon}</span>
               <span className="text-xs truncate max-w-[120px]">{a.fileName}</span>
             </a>
@@ -1215,33 +1503,33 @@ export default function Messages() {
   // ── Render ────────────────────────────────────────────────────────────
 
   return (
-    <div className="flex h-screen bg-white dark:bg-gray-950 overflow-hidden">
+    <div className="flex h-screen bg-gradient-to-br from-indigo-50 via-pink-50 to-sky-50 dark:from-slate-950 dark:via-indigo-950 dark:to-purple-950 overflow-hidden">
 
       {/* Sidebar */}
-      <div className="w-72 lg:w-80 border-r border-gray-200 dark:border-gray-800 flex-col bg-white dark:bg-gray-900 hidden md:flex shrink-0">
-        <div className="p-4 border-b border-gray-200 dark:border-gray-800">
+      <div className="w-72 lg:w-80 border-r border-white/30 dark:border-white/10 flex-col bg-white/60 dark:bg-white/5 backdrop-blur-xl hidden md:flex shrink-0">
+        <div className="p-4 border-b border-white/30 dark:border-white/10">
           <div className="flex items-center justify-between mb-4">
-            <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Tin nhắn</h1>
-            <button onClick={() => setCreateGroupModal(true)} className="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors" title="Tạo nhóm">
-              <span className="material-symbols-outlined text-gray-700 dark:text-gray-300">add_circle</span>
+            <h1 className="text-2xl font-bold text-gray-900 dark:text-white">{t('nav.messages')}</h1>
+            <button onClick={() => setCreateGroupModal(true)} className="p-2 rounded-full hover:bg-white/50 dark:hover:bg-white/10 transition-colors" title={t('messages.createGroup')}>
+              <Plus size={20} className="text-gray-700 dark:text-gray-300" />
             </button>
           </div>
           <div className="relative">
-            <span className="absolute left-3 top-1/2 -translate-y-1/2 material-symbols-outlined text-gray-400 text-sm">search</span>
-            <input value={searchQ} onChange={e => handleSearchChange(e.target.value)} placeholder="Tìm kiếm hoặc bắt đầu chat..."
-              className="w-full pl-9 pr-4 py-2.5 bg-gray-100 dark:bg-gray-800 rounded-full text-sm outline-none focus:ring-2 focus:ring-indigo-500 dark:text-white" />
+            <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+            <input value={searchQ} onChange={e => handleSearchChange(e.target.value)} placeholder={t('messages.searchOrStart')}
+              className="w-full pl-9 pr-4 py-2.5 bg-white/50 dark:bg-white/5 rounded-full text-sm outline-none focus:ring-2 focus:ring-indigo-400/60 dark:text-white border border-white/20 dark:border-white/10 transition-all" />
           </div>
         </div>
 
         {searchQ.trim() && searchResults.length > 0 && (
-          <div className="border-b border-gray-200 dark:border-gray-800">
-            <p className="text-xs font-bold text-gray-600 dark:text-gray-400 px-4 py-2">NGƯỜI DÙNG</p>
+          <div className="border-b border-white/30 dark:border-white/10">
+            <p className="text-xs font-bold text-gray-600 dark:text-gray-400 px-4 py-2">{t('messages.users')}</p>
             {searchResults.map(u => (
-              <button key={u.id} onClick={() => startChat(u.id)} className="w-full flex items-center gap-3 px-4 py-2.5 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors">
+              <button key={u.id} onClick={() => startChat(u.id)} className="w-full flex items-center gap-3 px-4 py-2.5 hover:bg-white/40 dark:hover:bg-white/10 transition-colors">
                 <Avatar src={u.avatarUrl} name={u.displayName} size="sm" />
-                <div className="flex-1 text-left">
-                  <p className="font-medium text-gray-900 dark:text-white text-sm">{u.displayName}</p>
-                  <p className="text-xs text-gray-500">@{u.username}</p>
+                <div className="flex-1 text-left min-w-0">
+                  <p className="font-medium text-gray-900 dark:text-white text-sm truncate">{u.displayName}</p>
+                  <p className="text-xs text-gray-500 truncate">@{u.username}</p>
                 </div>
               </button>
             ))}
@@ -1249,11 +1537,11 @@ export default function Messages() {
         )}
 
         <div className="flex-1 overflow-y-auto">
-          {loadingConvs && <div className="flex justify-center py-8"><div className="animate-spin rounded-full h-6 w-6 border-b-2 border-indigo-600" /></div>}
+          {loadingConvs && <div className="flex justify-center py-8"><Loader2 size={24} className="animate-spin text-indigo-600" /></div>}
           {!loadingConvs && conversations.length === 0 && (
             <div className="flex flex-col items-center justify-center py-12 text-center px-4">
-              <span className="material-symbols-outlined text-5xl text-gray-300 dark:text-gray-700 mb-3">forum</span>
-              <p className="text-sm text-gray-600 dark:text-gray-400">Chưa có tin nhắn. Bắt đầu chat ngay!</p>
+              <Heart size={48} className="text-gray-300 dark:text-gray-700 mb-3" />
+              <p className="text-sm text-gray-600 dark:text-gray-400">{t('messages.noMessages')}</p>
             </div>
           )}
           {filteredConversations.map(c => (
@@ -1267,17 +1555,36 @@ export default function Messages() {
       </div>
 
       {/* Chat area */}
-      <div className="flex-1 flex flex-col bg-gray-50 dark:bg-gray-900/50 overflow-hidden">
+      <div className="flex-1 flex flex-col bg-white/40 dark:bg-white/5 backdrop-blur-md overflow-hidden">
         {!activeConvId ? (
           <div className="flex-1 flex flex-col items-center justify-center text-center px-6">
-            <span className="material-symbols-outlined text-9xl text-gray-200 dark:text-gray-700 mb-6">forum</span>
-            <h2 className="text-4xl font-bold text-gray-700 dark:text-gray-300 mb-4">Chọn cuộc trò chuyện</h2>
-            <p className="text-lg text-gray-500 dark:text-gray-400">Chọn từ danh sách hoặc bắt đầu cuộc trò chuyện mới</p>
+            <Heart size={96} className="text-gray-200 dark:text-gray-700 mb-6" />
+            <h2 className="text-4xl font-bold text-gray-700 dark:text-gray-300 mb-4">{t('messages.selectChat')}</h2>
+            <p className="text-lg text-gray-500 dark:text-gray-400">{t('messages.startChatDesc')}</p>
           </div>
         ) : (
           <>
+            {/* Pinned Message Bar */}
+            {pinnedMessage && (
+              <div className="bg-white/60 dark:bg-white/5 backdrop-blur-xl px-4 lg:px-8 py-2 flex items-center justify-between gap-3 border-b border-white/20 dark:border-white/10 sticky top-0 z-20 shrink-0">
+                <div className="flex items-center gap-2 flex-1 min-w-0">
+                  <Pin size={16} className="text-indigo-600 shrink-0" />
+                  <span className="text-sm font-medium text-gray-900 dark:text-white truncate">{t('messages.pinnedMsg')}:</span>
+                  <span className="text-sm text-gray-700 dark:text-gray-300 truncate flex-1">{pinnedMessage.content?.substring(0, 50)}...</span>
+                </div>
+                <div className="flex items-center gap-1 shrink-0">
+                  <button onClick={handleScrollToPin} className="px-2 py-1 text-xs font-medium text-indigo-600 hover:bg-indigo-100 dark:hover:bg-indigo-900/30 rounded-lg transition-colors">
+                    {t('common.view')}
+                  </button>
+                  <button onClick={handleUnpinMessage} className="p-1 hover:bg-red-100 dark:hover:bg-red-900/30 rounded transition-colors">
+                    <X size={16} className="text-red-600" />
+                  </button>
+                </div>
+              </div>
+            )}
+
             {/* Header */}
-            <div className="bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800 px-4 lg:px-8 py-3 flex items-center justify-between sticky top-0 z-10 shrink-0">
+            <div className="bg-white/60 dark:bg-white/5 backdrop-blur-xl border-b border-white/20 dark:border-white/10 px-4 lg:px-8 py-3 flex items-center justify-between sticky top-0 z-10 shrink-0">
               <div className="flex items-center gap-3 flex-1 min-w-0">
                 <Avatar src={activeConv?.isGroup ? activeConv?.groupAvatarUrl : otherUser?.avatarUrl} name={activeConv?.isGroup ? activeConv?.groupName : otherUser?.displayName} size="md" online={isOnline && !activeConv?.isGroup} />
                 <div className="min-w-0">
@@ -1286,19 +1593,41 @@ export default function Messages() {
                 </div>
               </div>
               <div className="flex gap-1 shrink-0">
-                <button onClick={() => handleInitiateCall('VOICE')} className="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors" title="Gọi thoại"><span className="material-symbols-outlined text-gray-700 dark:text-gray-300">call</span></button>
-                <button onClick={() => handleInitiateCall('VIDEO')} className="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors" title="Gọi video"><span className="material-symbols-outlined text-gray-700 dark:text-gray-300">videocam</span></button>
-                {activeConv?.isGroup && <button onClick={() => setGroupManageModal(true)} className="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"><span className="material-symbols-outlined text-gray-700 dark:text-gray-300">info</span></button>}
+                <button onClick={() => setSearchMessagesOpen(true)} className="p-2 rounded-full hover:bg-white/50 dark:hover:bg-white/20 transition-colors" title={t('messages.searchMessages')}>
+                  <Search size={20} className="text-gray-700 dark:text-gray-300" />
+                </button>
+                <button onClick={() => handleInitiateCall('VOICE')} className="p-2 rounded-full hover:bg-white/50 dark:hover:bg-white/20 transition-colors" title={t('messages.voiceCall')}>
+                  <Phone size={20} className="text-gray-700 dark:text-gray-300" />
+                </button>
+                <button onClick={() => handleInitiateCall('VIDEO')} className="p-2 rounded-full hover:bg-white/50 dark:hover:bg-white/20 transition-colors" title={t('messages.videoCall')}>
+                  <Video size={20} className="text-gray-700 dark:text-gray-300" />
+                </button>
+                {activeConv?.isGroup && <button onClick={() => setGroupManageModal(true)} className="p-2 rounded-full hover:bg-white/50 dark:hover:bg-white/20 transition-colors">
+                  <Users size={20} className="text-gray-700 dark:text-gray-300" />
+                </button>}
               </div>
             </div>
 
+            {/* Reply preview */}
+            {replyingTo && (
+              <div className="bg-white/50 dark:bg-white/10 px-4 lg:px-8 py-2 border-l-2 border-indigo-400 flex items-center justify-between">
+                <div className="flex-1 min-w-0">
+                  <p className="text-xs font-medium text-indigo-600 dark:text-indigo-400">{t('messages.replyingTo')}: {replyingTo.senderName || 'User'}</p>
+                  <p className="text-sm text-gray-700 dark:text-gray-300 italic truncate">{replyingTo.content}</p>
+                </div>
+                <button onClick={() => setReplyingTo(null)} className="ml-2 p-1 hover:bg-red-100 dark:hover:bg-red-900/30 rounded transition-colors shrink-0">
+                  <X size={16} className="text-red-600" />
+                </button>
+              </div>
+            )}
+
             {/* Messages scroll area */}
             <div className="flex-1 overflow-y-auto px-4 lg:px-8 py-4 space-y-1" onScroll={e => { const el = e.target; isUserAtBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 120 }}>
-              {loadingMsgs && <div className="flex justify-center py-8"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-600" /></div>}
+              {loadingMsgs && <div className="flex justify-center py-8"><Loader2 size={32} className="animate-spin text-indigo-600" /></div>}
               {!loadingMsgs && messages.length === 0 && (
                 <div className="flex flex-col items-center justify-center h-full py-16">
-                  <span className="material-symbols-outlined text-6xl text-gray-300 dark:text-gray-600 mb-3">waving_hand</span>
-                  <p className="text-gray-500 dark:text-gray-400">Bắt đầu cuộc trò chuyện</p>
+                  <Heart size={48} className="text-gray-300 dark:text-gray-600 mb-3" />
+                  <p className="text-gray-500 dark:text-gray-400">{t('messages.startConversation')}</p>
                 </div>
               )}
 
@@ -1311,7 +1640,7 @@ export default function Messages() {
                 const senderInfo = activeConv?.participants?.find(p => p.userId === msg.senderId)
 
                 return (
-                  <div key={msg.id} className={'flex gap-2 ' + (isMe ? 'flex-row-reverse' : 'flex-row') + ' items-end'}>
+                  <div key={msg.id} id={`msg-${msg.id}`} className={'flex gap-2 ' + (isMe ? 'flex-row-reverse' : 'flex-row') + ' items-end'}>
                     <div className="flex-shrink-0 w-8">
                       {!isMe && (showAvatar
                         ? <Avatar src={senderInfo?.avatarUrl || otherUser?.avatarUrl} name={senderInfo?.displayName || otherUser?.displayName} size="sm" />
@@ -1329,21 +1658,21 @@ export default function Messages() {
                           <input value={editContent} onChange={e => setEditContent(e.target.value)}
                             className="px-3 py-2 rounded-xl border border-indigo-400 text-sm outline-none dark:bg-gray-800 dark:text-white min-w-[200px]"
                             onKeyDown={e => { if (e.key === 'Enter') handleSaveEdit(); if (e.key === 'Escape') setEditingMessageId(null) }} autoFocus />
-                          <button onClick={handleSaveEdit} disabled={editLoading} className="text-indigo-600 text-sm font-medium hover:text-indigo-700">Lưu</button>
-                          <button onClick={() => setEditingMessageId(null)} className="text-gray-500 text-sm hover:text-gray-700">Hủy</button>
+                          <button onClick={handleSaveEdit} disabled={editLoading} className="text-indigo-600 text-sm font-medium hover:text-indigo-700">{t('common.save')}</button>
+                          <button onClick={() => setEditingMessageId(null)} className="text-gray-500 text-sm hover:text-gray-700">{t('common.cancel')}</button>
                         </div>
                       ) : (
-                        <div className={'group relative px-3.5 py-2.5 rounded-2xl ' + (isMe ? 'bg-indigo-600 text-white' : 'bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm') + (isDeleted ? ' opacity-60' : '')}>
+                        <div className={'group relative px-3.5 py-2.5 rounded-2xl ' + (isMe ? 'bg-gradient-to-r from-indigo-600 to-purple-600 text-white' : 'bg-white/80 dark:bg-white/10 text-gray-900 dark:text-white') + (isDeleted ? ' opacity-60' : '')}>
                           {msg.content && <p className={'text-sm break-words whitespace-pre-wrap' + (isDeleted ? ' italic text-opacity-70' : '')}>{msg.content}</p>}
                           {renderMessageAttachments(msg)}
-                          {msg.editedAt && !isDeleted && <span className={'text-[10px] mt-0.5 block ' + (isMe ? 'text-indigo-200' : 'text-gray-400')}>đã chỉnh sửa</span>}
+                          {msg.editedAt && !isDeleted && <span className={'text-[10px] mt-0.5 block ' + (isMe ? 'text-indigo-200' : 'text-gray-400')}>{t('messages.edited')}</span>}
 
                           {/* Reactions display */}
                           {msg.reactions && Object.keys(msg.reactions).length > 0 && (
                             <div className="flex flex-wrap gap-1 mt-1.5">
                               {Object.entries(Object.values(msg.reactions).reduce((acc, e) => { acc[e] = (acc[e] || 0) + 1; return acc }, {})).map(([emoji, count]) => (
                                 <button key={emoji} onClick={() => { const myR = msg.reactions?.[currentUser.id]; if (myR === emoji) handleRemoveReaction(msg.id); else setReactionsModal({ show: true, messageId: msg.id }) }}
-                                  className={'text-xs px-1.5 py-0.5 rounded-full border transition-colors ' + (msg.reactions?.[currentUser.id] === emoji ? 'bg-indigo-100 dark:bg-indigo-900/40 border-indigo-400 text-indigo-700 dark:text-indigo-300 font-medium' : 'bg-gray-100 dark:bg-gray-600 border-gray-200 dark:border-gray-500')}>
+                                  className={'text-xs px-1.5 py-0.5 rounded-full border transition-colors ' + (msg.reactions?.[currentUser.id] === emoji ? 'bg-indigo-100 dark:bg-indigo-900/40 border-indigo-400 text-indigo-700 dark:text-indigo-300 font-medium' : 'bg-white/50 dark:bg-white/20 border-white/30 dark:border-white/10')}>
                                   {emoji}{count > 1 ? ' ' + count : ''}
                                 </button>
                               ))}
@@ -1352,10 +1681,26 @@ export default function Messages() {
 
                           {/* Hover actions */}
                           {!isDeleted && (
-                            <div className={'absolute ' + (isMe ? 'right-full mr-1.5' : 'left-full ml-1.5') + ' top-0 hidden group-hover:flex gap-0.5 items-center'}>
-                              <button onClick={() => setReactionsModal({ show: true, messageId: msg.id })} className="p-1 rounded-full bg-white dark:bg-gray-800 shadow-sm border border-gray-200 dark:border-gray-600 text-xs hover:scale-110 transition-transform" title="Thêm reaction">😊</button>
-                              {isMe && <button onClick={() => handleEditMessage(msg)} className="p-1 rounded-full bg-white dark:bg-gray-800 shadow-sm border border-gray-200 dark:border-gray-600 hover:scale-110 transition-transform" title="Chỉnh sửa"><span className="material-symbols-outlined text-gray-600 dark:text-gray-300" style={{fontSize:'14px'}}>edit</span></button>}
-                              {isMe && <button onClick={() => handleDeleteMessage(msg.id)} className="p-1 rounded-full bg-white dark:bg-gray-800 shadow-sm border border-gray-200 dark:border-gray-600 hover:scale-110 transition-transform" title="Xóa"><span className="material-symbols-outlined text-red-500" style={{fontSize:'14px'}}>delete</span></button>}
+                            <div className={'absolute ' + (isMe ? 'right-full mr-1.5' : 'left-full ml-1.5') + ' top-0 hidden group-hover:flex gap-0.5 items-center bg-white/80 dark:bg-gray-800/80 backdrop-blur-md px-1.5 py-1 rounded-xl border border-white/30 dark:border-white/10 shadow-lg shadow-black/10'}>
+                              <button onClick={() => setReactionsModal({ show: true, messageId: msg.id })} className="p-1 rounded hover:bg-white/50 dark:hover:bg-white/10 transition-colors" title={t('messages.addReaction')}>😊</button>
+                              <button onClick={() => setReplyingTo({ id: msg.id, senderName: senderInfo?.displayName || otherUser?.displayName, content: msg.content })} className="p-1 rounded hover:bg-white/50 dark:hover:bg-white/10 transition-colors" title={t('messages.reply')}>
+                                <Reply size={14} className="text-gray-600 dark:text-gray-300" />
+                              </button>
+                              {!activeConv?.isGroup && <button onClick={() => setForwardModal({ show: true, messageId: msg.id })} className="p-1 rounded hover:bg-white/50 dark:hover:bg-white/10 transition-colors" title={t('messages.forward')}>
+                                <Share2 size={14} className="text-gray-600 dark:text-gray-300" />
+                              </button>}
+                              {isMe && <button onClick={() => handlePinMessage(msg.id)} className="p-1 rounded hover:bg-white/50 dark:hover:bg-white/10 transition-colors" title={t('messages.pin')}>
+                                <Pin size={14} className="text-gray-600 dark:text-gray-300" />
+                              </button>}
+                              {isMe && <button onClick={() => handleEditMessage(msg)} className="p-1 rounded hover:bg-white/50 dark:hover:bg-white/10 transition-colors" title={t('common.edit')}>
+                                <Edit size={14} className="text-gray-600 dark:text-gray-300" />
+                              </button>}
+                              {isMe && <button onClick={() => handleUnsendMessage(msg.id)} className="p-1 rounded hover:bg-blue-100 dark:hover:bg-blue-900/20 transition-colors" title={t('messages.unsend')}>
+                                <Undo2 size={14} className="text-blue-600" />
+                              </button>}
+                              {isMe && <button onClick={() => handleDeleteMessage(msg.id)} className="p-1 rounded hover:bg-red-100 dark:hover:bg-red-900/20 transition-colors" title={t('messages.delete')}>
+                                <Trash2 size={14} className="text-red-600" />
+                              </button>}
                             </div>
                           )}
                         </div>
@@ -1367,7 +1712,7 @@ export default function Messages() {
                           {new Date(msg.createdAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}
                         </span>
                         {isLastOwn && isLastMsgRead && (
-                          <span className="text-[11px] text-indigo-500 dark:text-indigo-400 font-medium">Đã xem</span>
+                          <span className="text-[11px] text-indigo-500 dark:text-indigo-400 font-medium">{t('messages.seen')}</span>
                         )}
                       </div>
                     </div>
@@ -1383,7 +1728,7 @@ export default function Messages() {
               <div className="px-4 lg:px-8 pb-1 shrink-0">
                 <div className="flex items-center gap-2">
                   <Avatar src={activeConv?.participants?.find(p => p.userId === typingUsers[0])?.avatarUrl} name={activeConv?.participants?.find(p => p.userId === typingUsers[0])?.displayName} size="xs" />
-                  <div className="flex items-center gap-1 bg-white dark:bg-gray-700 rounded-full px-3 py-2 shadow-sm">
+                  <div className="flex items-center gap-1 bg-white/60 dark:bg-white/10 backdrop-blur-md rounded-full px-3 py-2 shadow-sm border border-white/20 dark:border-white/10">
                     <span className="w-1.5 h-1.5 bg-gray-400 rounded-full animate-bounce" style={{animationDelay:'0ms'}} />
                     <span className="w-1.5 h-1.5 bg-gray-400 rounded-full animate-bounce" style={{animationDelay:'150ms'}} />
                     <span className="w-1.5 h-1.5 bg-gray-400 rounded-full animate-bounce" style={{animationDelay:'300ms'}} />
@@ -1394,13 +1739,13 @@ export default function Messages() {
 
             {/* Attachment previews */}
             {attachments.length > 0 && (
-              <div className="px-4 lg:px-8 py-2 border-t border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 shrink-0">
+              <div className="px-4 lg:px-8 py-2 border-t border-white/20 dark:border-white/10 bg-white/40 dark:bg-white/5 backdrop-blur-md shrink-0">
                 <div className="flex flex-wrap gap-2 items-center">
-                  <span className="text-xs text-gray-500">{attachments.filter(a => !a.uploading).length}/10 file</span>
+                  <span className="text-xs text-gray-500">{attachments.filter(a => !a.uploading).length}/10 {t('messages.files')}</span>
                   {attachments.map((att, i) => (
                     <div key={att._tempId || i} className="relative">
                       {att.uploading
-                        ? <div className="w-16 h-16 bg-gray-100 dark:bg-gray-700 rounded-lg flex items-center justify-center"><div className="animate-spin w-5 h-5 border-2 border-indigo-500 border-t-transparent rounded-full" /></div>
+                        ? <div className="w-16 h-16 bg-white/50 dark:bg-white/10 rounded-lg flex items-center justify-center"><Loader2 size={20} className="animate-spin text-indigo-500" /></div>
                         : renderAttachmentPreview(att)
                       }
                       {!att.uploading && (
@@ -1413,21 +1758,21 @@ export default function Messages() {
             )}
 
             {/* Input bar */}
-            <div className="bg-white dark:bg-gray-900 border-t border-gray-200 dark:border-gray-800 px-4 lg:px-8 py-3 shrink-0">
+            <div className="bg-white/60 dark:bg-white/5 backdrop-blur-xl border-t border-white/20 dark:border-white/10 px-4 lg:px-8 py-3 shrink-0">
               <form onSubmit={handleSend} className="flex gap-2 items-center">
                 <button type="button" onClick={() => fileInputRef.current?.click()} disabled={uploadingFile || attachments.length >= 10}
-                  className="p-2.5 rounded-full hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-500 dark:text-gray-400 disabled:opacity-40 shrink-0 transition-colors" title="Đính kèm file (max 10)">
-                  <span className="material-symbols-outlined">attach_file</span>
+                  className="p-2.5 rounded-full hover:bg-white/50 dark:hover:bg-white/20 text-gray-500 dark:text-gray-400 disabled:opacity-40 shrink-0 transition-colors" title={t('messages.attach')}>
+                  <Plus size={20} />
                 </button>
                 <input ref={fileInputRef} type="file" multiple accept="image/*,video/*,.pdf,.docx,.doc,.zip,.rar" className="hidden" onChange={handleFileSelect} />
 
                 <input value={input} onChange={handleInputChange} placeholder="Aa" disabled={sending}
-                  className="flex-1 px-4 py-2.5 bg-gray-100 dark:bg-gray-800 rounded-full text-sm outline-none focus:ring-2 focus:ring-indigo-500/40 dark:text-white transition-all"
+                  className="flex-1 px-4 py-2.5 bg-white/50 dark:bg-white/5 rounded-full text-sm outline-none focus:ring-2 focus:ring-indigo-400/60 dark:text-white border border-white/20 dark:border-white/10 transition-all"
                   onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSend(e) } }} />
 
                 <button type="submit" disabled={(!input.trim() && attachments.filter(a => !a.uploading).length === 0) || sending || uploadingFile}
-                  className="p-2.5 rounded-full bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-40 shrink-0 transition-colors">
-                  {sending ? <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" /> : <span className="material-symbols-outlined">send</span>}
+                  className="p-2.5 rounded-full bg-gradient-to-r from-indigo-600 to-purple-600 text-white hover:shadow-lg hover:shadow-indigo-400/30 disabled:opacity-40 shrink-0 transition-all">
+                  {sending ? <Loader2 size={20} className="animate-spin" /> : <Send size={20} />}
                 </button>
               </form>
             </div>
@@ -1438,9 +1783,9 @@ export default function Messages() {
       {/* Reaction picker modal */}
       {reactionsModal.show && (
         <div className="fixed inset-0 z-50 flex items-end justify-center pb-28" onClick={() => setReactionsModal({ show: false, messageId: null })}>
-          <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-xl p-3 flex gap-2 border border-gray-200 dark:border-gray-700" onClick={e => e.stopPropagation()}>
+          <div className="bg-white/80 dark:bg-gray-800/80 backdrop-blur-md rounded-2xl shadow-2xl shadow-black/20 p-3 flex gap-2 border border-white/30 dark:border-white/10" onClick={e => e.stopPropagation()}>
             {EMOJI_LIST.map(emoji => (
-              <button key={emoji} onClick={() => handleAddReaction(emoji)} className="text-2xl hover:scale-125 transition-transform p-1">{emoji}</button>
+              <button key={emoji} onClick={() => handleAddReaction(emoji)} className="text-2xl hover:scale-125 transition-transform p-1 hover:bg-white/50 dark:hover:bg-white/10 rounded-lg">{emoji}</button>
             ))}
           </div>
         </div>
@@ -1462,6 +1807,17 @@ export default function Messages() {
           allUsers={allUsers.filter(u => u.id !== currentUser.id)}
           currentUserId={currentUser.id} conversations={conversations} />
       )}
+
+      {/* Forward Modal */}
+      <ForwardModal show={forwardModal.show} onClose={() => setForwardModal({ show: false, messageId: null })}
+        conversations={conversations} currentUserId={currentUser.id}
+        activeConvId={activeConvId}
+        onForward={handleForwardMessage} />
+
+      {/* Search Messages Modal */}
+      <SearchMessagesModal show={searchMessagesOpen} onClose={() => setSearchMessagesOpen(false)}
+        conversationId={activeConvId} activeConv={activeConv} currentUser={currentUser}
+        onSelectMessage={handleSelectSearchResult} />
 
       {/* Call Modal */}
       {callState.active && (

@@ -9,6 +9,8 @@
     "settings": "Settings"
   },
   "feed": {
+    "home": "Home",
+    "welcome": "Welcome, {{name}}",
     "forYou": "For You",
     "following": "Following",
     "createPost": "Create Post"
@@ -66,6 +68,7 @@
     "switchAccount": "Switch Account"
   },
   "common": {
+    "tagline": "The cozy social network",
     "save": "Save",
     "cancel": "Cancel",
     "delete": "Delete",
@@ -81,7 +84,8 @@
     "success": "Success",
     "back": "Back",
     "more": "More",
-    "less": "Less"
+    "less": "Less",
+    "required": "Field is required"
   },
   "settings": {
     "language": "Language",
@@ -95,5 +99,66 @@
   "language": {
     "vietnamese": "Tiếng Việt",
     "english": "English"
+  },
+  "messages": {
+    "createGroup": "Create Group Chat",
+    "groupName": "Group Name",
+    "enterGroupName": "Enter group name...",
+    "selectMembers": "Select Members",
+    "searchUsers": "Search users",
+    "noUsersFound": "No users found",
+    "noUsersToAdd": "No users to add yet",
+    "members": "members",
+    "you": "You",
+    "admin": "Admin",
+    "addMember": "Add member",
+    "confirmRemoveMember": "Remove this member?",
+    "confirmDeleteGroup": "Delete this group permanently? This cannot be undone!",
+    "confirmLeaveGroup": "Leave this group?",
+    "leaveGroup": "Leave Group",
+    "deleteGroup": "Delete Group",
+    "forward": "Forward",
+    "forwardSuccess": "Message forwarded successfully",
+    "searchMessages": "Search Messages",
+    "searchPlaceholder": "Search content, author...",
+    "noResultsFound": "No results found",
+    "noConversations": "No conversations",
+    "users": "USERS",
+    "startConversation": "Start a conversation",
+    "noMessages": "No messages yet. Start chatting!",
+    "selectChat": "Select a conversation",
+    "startChatDesc": "Select from the list or start a new conversation",
+    "voiceCall": "Voice Call",
+    "videoCall": "Video Call",
+    "callError": "Cannot make a call",
+    "confirmBlock": "Block",
+    "blockUser": "Block User",
+    "deleteChat": "Delete Chat",
+    "maxAttachments": "Maximum 10 file attachments",
+    "attach": "Attach file",
+    "files": "files",
+    "replyingTo": "Replying to",
+    "reply": "Reply",
+    "unsend": "Recall",
+    "confirmDelete": "Confirm delete message?",
+    "confirmUnsend": "Confirm recall message?",
+    "messageRecalled": "Message has been recalled",
+    "edited": "edited",
+    "addReaction": "Add reaction",
+    "pin": "Pin",
+    "unpin": "Unpin",
+    "pinnedMsg": "📌 Pinned Message",
+    "mute": "Mute notifications",
+    "unmute": "Unmute notifications",
+    "markUnread": "Mark as unread",
+    "online": "Active now",
+    "justActive": "Active just now",
+    "activeAgo": "Active",
+    "offline": "Offline",
+    "confirmClear": "Delete all messages on your end?",
+    "searchOrStart": "Search or start chat...",
+    "seen": "Seen",
+    "create": "Create",
+    "view": "View"
   }
 }
