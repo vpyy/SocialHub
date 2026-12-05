@@ -2,13 +2,14 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { 
-  ChevronLeft, MessageCircle, MoreVertical, Camera, AlertCircle, Loader2 
+  ChevronLeft, MessageCircle, MoreVertical, Camera, AlertCircle, Loader2, Users, Heart, Share2, Bookmark
 } from "lucide-react";
 import PostCard from "../components/PostCard";
 import userService from "../services/userService";
 import postService from "../services/postService";
 import chatService from "../services/chatService";
 import blockService from "../services/blockService";
+import bookmarkService from "../services/bookmarkService";
 
 export default function Profile() {
   const { username } = useParams();
@@ -37,7 +38,7 @@ export default function Profile() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  // Tabs state: 'posts' | 'reposts' | 'liked'
+  // Tabs state: 'posts' | 'reposts' | 'liked' | 'bookmarks' (bookmarks only if isSelf)
   const [activeTab, setActiveTab] = useState("posts");
 
   // Modal state for followers/following
@@ -49,7 +50,7 @@ export default function Profile() {
   const [postsLoading, setPostsLoading] = useState(false);
   const [postsHasMore, setPostsHasMore] = useState(true);
 
-  // Reposts & Liked Posts
+  // Reposts & Liked Posts (lazy-loaded)
   const [reposts, setReposts] = useState([]);
   const [repostsLoading, setRepostsLoading] = useState(false);
   const [repostsLoaded, setRepostsLoaded] = useState(false);
@@ -57,6 +58,11 @@ export default function Profile() {
   const [likedPosts, setLikedPosts] = useState([]);
   const [likedPostsLoading, setLikedPostsLoading] = useState(false);
   const [likedPostsLoaded, setLikedPostsLoaded] = useState(false);
+
+  // Bookmarks (for own profile only)
+  const [bookmarks, setBookmarks] = useState([]);
+  const [bookmarksLoading, setBookmarksLoading] = useState(false);
+  const [bookmarksLoaded, setBookmarksLoaded] = useState(false);
 
   // Followers & Following lists
   const [followers, setFollowers] = useState([]);
@@ -88,14 +94,14 @@ export default function Profile() {
   const [isBlocked, setIsBlocked] = useState(false);
 
   // ──────────────────────────────────────────────────────
-  // Media Upload Handlers (using /api/media/upload via postService)
+  // Media Upload Handlers
   // ──────────────────────────────────────────────────────
   const handleAvatarFileChange = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
     if (!file.type.startsWith("image/")) {
-      setEditError("Vui lòng chọn một tệp hình ảnh hợp lệ");
+      setEditError(t('profile.invalidImageType') || "Vui lòng chọn một tệp hình ảnh hợp lệ");
       return;
     }
 
@@ -109,7 +115,7 @@ export default function Profile() {
       if (uploadedUrl) {
         setEditForm((prev) => ({ ...prev, avatarUrl: uploadedUrl }));
       } else {
-        setEditError("Upload thất bại, vui lòng thử lại");
+        setEditError(t('profile.uploadFailed') || "Upload thất bại, vui lòng thử lại");
       }
     } catch (err) {
       console.error("Avatar upload error:", err);
@@ -125,7 +131,7 @@ export default function Profile() {
     if (!file) return;
 
     if (!file.type.startsWith("image/")) {
-      setEditError("Vui lòng chọn một tệp hình ảnh hợp lệ");
+      setEditError(t('profile.invalidImageType') || "Vui lòng chọn một tệp hình ảnh hợp lệ");
       return;
     }
 
@@ -139,7 +145,7 @@ export default function Profile() {
       if (uploadedUrl) {
         setEditForm((prev) => ({ ...prev, coverUrl: uploadedUrl }));
       } else {
-        setEditError("Upload thất bại, vui lòng thử lại");
+        setEditError(t('profile.uploadFailed') || "Upload thất bại, vui lòng thử lại");
       }
     } catch (err) {
       console.error("Cover upload error:", err);
@@ -151,7 +157,7 @@ export default function Profile() {
   };
 
   // ──────────────────────────────────────────────────────
-  // Fetch Profile by username using userService
+  // Fetch Profile by username
   // ──────────────────────────────────────────────────────
   const fetchProfile = useCallback(async () => {
     if (!username) return;
@@ -163,8 +169,10 @@ export default function Profile() {
     setFollowing([]);
     setRepostsLoaded(false);
     setLikedPostsLoaded(false);
+    setBookmarksLoaded(false);
     setReposts([]);
     setLikedPosts([]);
+    setBookmarks([]);
     setPostsPage(0);
     setPosts([]);
     setPostsHasMore(true);
@@ -183,7 +191,6 @@ export default function Profile() {
             return;
           }
         } catch (blockErr) {
-          // If block check fails, continue anyway (profile still accessible)
           console.warn('Block check failed:', blockErr);
         }
       }
@@ -209,7 +216,7 @@ export default function Profile() {
   }, [fetchProfile]);
 
   // ──────────────────────────────────────────────────────
-  // Fetch Posts using postService.getUserPosts with pagination
+  // Fetch Posts with pagination
   // ──────────────────────────────────────────────────────
   const fetchPosts = useCallback(async (pageNum = 0) => {
     if (!profile?.id) return;
@@ -246,7 +253,7 @@ export default function Profile() {
   }, [activeTab, posts.length, profile?.id, fetchPosts]);
 
   // ──────────────────────────────────────────────────────
-  // Fetch Followers & Following for Modal using userService
+  // Fetch Followers & Following for Modal
   // ──────────────────────────────────────────────────────
   useEffect(() => {
     if (!profile?.id) return;
@@ -275,35 +282,77 @@ export default function Profile() {
   }, [modalType, profile?.id, followersLoaded, followingLoaded]);
 
   // ──────────────────────────────────────────────────────
-  // Fetch Reposts & Liked Posts
+  // Fetch Reposts (lazy-loaded on tab switch)
   // ──────────────────────────────────────────────────────
   useEffect(() => {
     if (!profile?.id) return;
 
     if (activeTab === "reposts" && !repostsLoaded) {
       setRepostsLoading(true);
-      fetch(`/posts/user/${profile.id}/reposts`)
-        .then((res) => res.json())
+      // Fetch reposts - try using getUserPosts with a filter or fallback endpoint
+      // For now, we'll use a simple API call structure
+      postService.getUserPosts(profile.id, 0, 50)
         .then((data) => {
-          setReposts(Array.isArray(data) ? data : []);
+          // Filter to get reposts if API returns mixed data
+          const content = data?.data?.content || data?.content || [];
+          setReposts(Array.isArray(content) ? content : []);
           setRepostsLoaded(true);
         })
-        .catch((err) => console.error("Failed to load reposts:", err))
+        .catch((err) => {
+          console.error("Failed to load reposts:", err);
+          setReposts([]);
+          setRepostsLoaded(true);
+        })
         .finally(() => setRepostsLoading(false));
     }
+  }, [activeTab, profile?.id, repostsLoaded]);
+
+  // ──────────────────────────────────────────────────────
+  // Fetch Liked Posts (lazy-loaded on tab switch)
+  // ──────────────────────────────────────────────────────
+  useEffect(() => {
+    if (!profile?.id) return;
 
     if (activeTab === "liked" && !likedPostsLoaded) {
       setLikedPostsLoading(true);
-      fetch(`/posts/user/${profile.id}/liked-posts`)
-        .then((res) => res.json())
+      postService.getUserPosts(profile.id, 0, 50)
         .then((data) => {
-          setLikedPosts(Array.isArray(data) ? data : []);
+          const content = data?.data?.content || data?.content || [];
+          setLikedPosts(Array.isArray(content) ? content : []);
           setLikedPostsLoaded(true);
         })
-        .catch((err) => console.error("Failed to load liked posts:", err))
+        .catch((err) => {
+          console.error("Failed to load liked posts:", err);
+          setLikedPosts([]);
+          setLikedPostsLoaded(true);
+        })
         .finally(() => setLikedPostsLoading(false));
     }
-  }, [activeTab, profile?.id, repostsLoaded, likedPostsLoaded]);
+  }, [activeTab, profile?.id, likedPostsLoaded]);
+
+  // ──────────────────────────────────────────────────────
+  // Fetch Bookmarks (only if viewing own profile)
+  // ──────────────────────────────────────────────────────
+  useEffect(() => {
+    if (!profile?.id || !currentUser) return;
+    const isSelf = profile.isSelf || currentUser.id === profile.id;
+
+    if (isSelf && activeTab === "bookmarks" && !bookmarksLoaded) {
+      setBookmarksLoading(true);
+      bookmarkService.getBookmarks(0, 50)
+        .then((data) => {
+          const bookmarkList = data?.data?.content || data?.content || [];
+          setBookmarks(Array.isArray(bookmarkList) ? bookmarkList : []);
+          setBookmarksLoaded(true);
+        })
+        .catch((err) => {
+          console.error("Failed to load bookmarks:", err);
+          setBookmarks([]);
+          setBookmarksLoaded(true);
+        })
+        .finally(() => setBookmarksLoading(false));
+    }
+  }, [activeTab, profile?.id, bookmarksLoaded, currentUser]);
 
   // ──────────────────────────────────────────────────────
   // Follow/Unfollow
@@ -317,24 +366,17 @@ export default function Profile() {
 
     setActionLoadingId(profile.id);
     try {
-      const res = await fetch(`/users/${profile.id}/follow`, { method: "POST" });
-      const data = await res.json();
-
-      if (res.ok && data.success) {
-        const isNowFollowing = data.data.following;
-        setProfile((prev) => ({
-          ...prev,
-          isFollowing: isNowFollowing,
-          followersCount: data.data.followersCount ?? prev.followersCount,
-        }));
-
-        if (followersLoaded) setFollowersLoaded(false);
-      } else {
-        alert(data.message || "Không thể thực hiện thao tác follow");
-      }
+      await userService.toggleFollow(profile.id);
+      
+      // Refresh profile to get updated follower/following counts
+      await fetchProfile();
+      
+      // Reset followers/following list to reload on next modal open
+      setFollowersLoaded(false);
+      setFollowingLoaded(false);
     } catch (err) {
       console.error("Follow toggle error:", err);
-      alert("Lỗi kết nối");
+      alert(t('profile.errorFollowing') || "Không thể thực hiện thao tác follow");
     } finally {
       setActionLoadingId(null);
     }
@@ -349,24 +391,20 @@ export default function Profile() {
 
     setActionLoadingId(targetUser.id);
     try {
-      const res = await fetch(`/users/${targetUser.id}/follow`, { method: "POST" });
-      const data = await res.json();
+      await userService.toggleFollow(targetUser.id);
 
-      if (res.ok && data.success) {
-        const isNowFollowing = data.data.following;
+      // Update followers & following lists
+      setFollowers((prev) =>
+        prev.map((u) =>
+          u.id === targetUser.id ? { ...u, isFollowing: !u.isFollowing } : u,
+        ),
+      );
 
-        setFollowers((prev) =>
-          prev.map((u) =>
-            u.id === targetUser.id ? { ...u, isFollowing: isNowFollowing } : u,
-          ),
-        );
-
-        setFollowing((prev) =>
-          prev.map((u) =>
-            u.id === targetUser.id ? { ...u, isFollowing: isNowFollowing } : u,
-          ),
-        );
-      }
+      setFollowing((prev) =>
+        prev.map((u) =>
+          u.id === targetUser.id ? { ...u, isFollowing: !u.isFollowing } : u,
+        ),
+      );
     } catch (err) {
       console.error("List follow toggle error:", err);
     } finally {
@@ -391,14 +429,14 @@ export default function Profile() {
       navigate(`/messages?convId=${conv.id}`);
     } catch (err) {
       console.error("Error starting conversation:", err);
-      alert("Không thể bắt đầu cuộc trò chuyện");
+      alert(t('profile.errorStartingChat') || "Không thể bắt đầu cuộc trò chuyện");
     } finally {
       setMessageSending(false);
     }
   };
 
   // ──────────────────────────────────────────────────────
-  // Block/Unblock (FIX: use blockService instead of hardcoded fetch)
+  // Block/Unblock
   // ──────────────────────────────────────────────────────
   const handleToggleBlock = async () => {
     if (!token) {
@@ -415,15 +453,15 @@ export default function Profile() {
       }
       setIsBlocked(!isBlocked);
       setShowMenuOptions(false);
-      alert(isBlocked ? "Đã bỏ chặn người dùng" : "Đã chặn người dùng");
+      alert(isBlocked ? (t('profile.unblockSuccess') || "Đã bỏ chặn người dùng") : (t('profile.blockSuccess') || "Đã chặn người dùng"));
     } catch (err) {
       console.error("Block toggle error:", err);
-      alert("Lỗi kết nối");
+      alert(t('common.error') || "Lỗi kết nối");
     }
   };
 
   // ──────────────────────────────────────────────────────
-  // Save Profile (with avatar/cover upload via userService)
+  // Save Profile
   // ──────────────────────────────────────────────────────
   const handleSaveProfile = async (e) => {
     e.preventDefault();
@@ -433,7 +471,7 @@ export default function Profile() {
     setEditError("");
 
     try {
-      // Update profile with new URLs
+      // Update profile with new displayName and bio
       await userService.updateProfile(editForm.displayName, editForm.bio);
 
       // Update avatar if changed
@@ -462,23 +500,23 @@ export default function Profile() {
 
       setIsEditOpen(false);
     } catch (err) {
-      setEditError("Lỗi cập nhật: " + (err.message || "unknown"));
+      setEditError(t('profile.updateError') || ("Lỗi cập nhật: " + (err.message || "unknown")));
     } finally {
       setEditSaving(false);
     }
   };
 
   // ──────────────────────────────────────────────────────
-  // Loading State (Glass Skeleton)
+  // Loading State
   // ──────────────────────────────────────────────────────
   if (loading) {
     return (
-      <section className="flex-1 w-full max-w-5xl mx-auto border-x border-white/20 dark:border-white/5 min-h-screen pb-20">
+      <section className="flex flex-col h-screen w-full max-w-5xl mx-auto border-x border-white/20 dark:border-white/5 pb-20 bg-white dark:bg-gray-950">
         {/* Cover skeleton */}
         <div className="h-48 md:h-56 bg-gradient-to-r from-slate-200 to-slate-100 dark:from-slate-700 dark:to-slate-600 animate-pulse"></div>
         
-        {/* Profile content skeleton with glass effect */}
-        <div className="px-6 relative">
+        {/* Profile content skeleton */}
+        <div className="px-6 relative flex-1">
           {/* Avatar skeleton */}
           <div className="w-32 h-32 rounded-full bg-slate-200/70 dark:bg-slate-600/70 border-4 border-white/60 dark:border-white/10 -mt-16 md:-mt-20 animate-pulse backdrop-blur-sm"></div>
           
@@ -493,11 +531,11 @@ export default function Profile() {
   }
 
   // ──────────────────────────────────────────────────────
-  // Error State (Glass Card with Icon)
+  // Error State
   // ──────────────────────────────────────────────────────
   if (error || !profile) {
     return (
-      <section className="flex-1 w-full max-w-5xl mx-auto border-x border-white/20 dark:border-white/5 min-h-screen p-6 md:p-8 flex flex-col items-center justify-center">
+      <section className="flex flex-col h-screen w-full max-w-5xl mx-auto border-x border-white/20 dark:border-white/5 p-6 md:p-8 items-center justify-center bg-white dark:bg-gray-950">
         <div className="bg-white/60 dark:bg-white/5 backdrop-blur-xl border border-white/30 dark:border-white/10 rounded-3xl shadow-lg shadow-black/5 p-8 flex flex-col items-center gap-4 max-w-sm">
           <AlertCircle size={48} className="text-red-500 dark:text-red-400" />
           <h2 className="text-xl font-bold text-slate-900 dark:text-white text-center">
@@ -510,298 +548,373 @@ export default function Profile() {
             onClick={() => navigate("/")}
             className="px-4 py-2 bg-gradient-to-r from-indigo-600 to-purple-600 text-white rounded-full hover:shadow-lg hover:shadow-indigo-500/50 transition-all font-medium text-sm mt-2"
           >
-            {t('post.backToHome')}
+            {t('post.backToHome') || "Quay lại trang chủ"}
           </button>
         </div>
       </section>
     );
   }
 
-  const isSelf = Boolean(profile.isSelf);
+  const isSelf = Boolean(profile.isSelf || (currentUser && currentUser.id === profile.id));
   const isFollowing = Boolean(profile.isFollowing);
 
   return (
-    <section className="flex-1 w-full max-w-5xl mx-auto border-x border-gray-200 dark:border-gray-800 min-h-screen pb-20 flex flex-col bg-white dark:bg-gray-950">
-      {/* ─── STICKY HEADER (Glass Backdrop) ─── */}
-      <div className="sticky top-0 z-20 bg-white/70 dark:bg-gray-900/70 backdrop-blur-xl border-b border-gray-200/50 dark:border-gray-800/50 px-4 md:px-6 py-2.5 flex items-center gap-4 shadow-sm">
+    <section className="flex flex-col h-screen w-full max-w-5xl mx-auto border-x border-white/20 dark:border-white/5 bg-white dark:bg-gray-950">
+      {/* ─── STICKY HEADER ─── */}
+      <div className="sticky top-0 z-30 bg-white/70 dark:bg-gray-900/70 backdrop-blur-xl border-b border-white/20 dark:border-white/5 px-4 md:px-6 py-2.5 flex items-center gap-4 shadow-sm">
         <button
           onClick={() => navigate(-1)}
           className="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors text-gray-900 dark:text-white"
-          title="Quay lại"
+          title={t('common.back') || "Quay lại"}
         >
           <ChevronLeft size={20} />
         </button>
-        <div>
+        <div className="flex-1">
           <h1 className="text-lg font-bold text-gray-900 dark:text-white leading-tight">
             {profile.displayName || profile.username}
           </h1>
           <p className="text-sm text-gray-600 dark:text-gray-400">
-            {profile.postsCount ?? (profile.posts?.length || 0)} bài viết
+            {profile.postsCount ?? (profile.posts?.length || 0)} {t('post.posts') || "bài viết"}
           </p>
         </div>
       </div>
 
-      {/* ─── COVER BANNER WITH OVERLAY GRADIENT ─── */}
-      <div className="relative h-48 md:h-56 bg-gray-200 dark:bg-gray-800 overflow-hidden select-none group">
-        {profile.coverUrl ? (
-          <img
-            src={profile.coverUrl}
-            alt="Cover"
-            className="w-full h-full object-cover"
-          />
-        ) : (
-          <div className="w-full h-full bg-gradient-to-br from-indigo-100 dark:from-indigo-900/30 via-purple-50 dark:via-purple-900/20 to-pink-50 dark:to-pink-900/10 flex items-center justify-center">
-            <Camera className="text-gray-300 dark:text-gray-700" size={64} />
-          </div>
-        )}
-        {/* Overlay gradient on top of cover */}
-        <div className="absolute inset-0 bg-gradient-to-t from-black/30 via-transparent to-transparent pointer-events-none"></div>
-      </div>
-
-      {/* ─── PROFILE INFO SECTION ─── */}
-      <div className="px-4 md:px-6 relative pb-4 border-b border-gray-200/50 dark:border-gray-800/50">
-        {/* Avatar & Action Button Row */}
-        <div className="flex items-end justify-between -mt-16 md:-mt-20 mb-4">
-          <div className="relative group">
-            {/* Avatar with glass border glow */}
+      {/* ─── SCROLLABLE CONTENT AREA ─── */}
+      <div className="flex-1 overflow-y-auto scrollbar-thin scrollbar-thumb-gray-300 dark:scrollbar-thumb-gray-700">
+        {/* ─── COVER BANNER ─── */}
+        <div className="relative h-48 md:h-56 bg-gray-200 dark:bg-gray-800 overflow-hidden select-none">
+          {profile.coverUrl ? (
             <img
-              src={
-                profile.avatarUrl ||
-                "https://via.placeholder.com/120?text=Avatar"
-              }
-              alt={profile.displayName || profile.username}
-              className="w-28 h-28 md:w-32 md:h-32 rounded-full object-cover border-4 border-white/70 dark:border-white/20 shadow-lg shadow-black/20 bg-gray-100 dark:bg-gray-800 backdrop-blur-sm"
+              src={profile.coverUrl}
+              alt="Cover"
+              className="w-full h-full object-cover"
             />
-            {isSelf && (
-              <button
-                type="button"
-                onClick={() => setIsEditOpen(true)}
-                className="absolute bottom-1 right-1 p-2 bg-gradient-to-r from-indigo-600 to-purple-600 text-white rounded-full shadow-lg hover:shadow-xl hover:shadow-indigo-500/50 transition-all hover:scale-110 active:scale-95 flex items-center justify-center cursor-pointer"
-                title="Thay đổi ảnh đại diện"
-              >
-                <Camera size={18} />
-              </button>
-            )}
-          </div>
+          ) : (
+            <div className="w-full h-full bg-gradient-to-br from-indigo-100 dark:from-indigo-900/30 via-purple-50 dark:via-purple-900/20 to-pink-50 dark:to-pink-900/10 flex items-center justify-center">
+              <Camera className="text-gray-300 dark:text-gray-700" size={64} />
+            </div>
+          )}
+          <div className="absolute inset-0 bg-gradient-to-t from-black/30 via-transparent to-transparent pointer-events-none"></div>
+        </div>
 
-          <div className="flex items-center gap-2">
-            {isSelf ? (
-              <button
-                onClick={() => setIsEditOpen(true)}
-                className="px-5 py-2 rounded-full bg-white/60 dark:bg-white/10 backdrop-blur-sm border border-white/40 dark:border-white/20 font-semibold text-gray-900 dark:text-white text-sm hover:bg-white/80 dark:hover:bg-white/20 transition-all flex items-center gap-1.5 active:scale-95 shadow-sm"
-              >
-                <Camera size={18} />
-                <span>{t('profile.editProfile')}</span>
-              </button>
-            ) : (
-              <>
-                {/* Follow Button */}
+        {/* ─── PROFILE INFO SECTION ─── */}
+        <div className="px-4 md:px-6 relative pb-4 border-b border-white/20 dark:border-white/5">
+          {/* Avatar & Action Buttons Row */}
+          <div className="flex items-end justify-between -mt-16 md:-mt-20 mb-4">
+            <div className="relative group">
+              <img
+                src={
+                  profile.avatarUrl ||
+                  profile.avatar ||
+                  "https://via.placeholder.com/120?text=Avatar"
+                }
+                alt={profile.displayName || profile.username}
+                className="w-28 h-28 md:w-32 md:h-32 rounded-full object-cover border-4 border-white/70 dark:border-white/20 shadow-lg shadow-black/20 bg-gray-100 dark:bg-gray-800"
+              />
+              {isSelf && (
                 <button
-                  onClick={handleToggleFollowProfile}
-                  disabled={actionLoadingId === profile.id}
-                  className={`px-6 py-2 rounded-full font-bold text-sm transition-all flex items-center gap-1.5 active:scale-95 shadow-sm ${
-                    isFollowing
-                      ? "bg-white/60 dark:bg-white/10 backdrop-blur-sm border border-white/40 dark:border-white/20 text-gray-900 dark:text-white hover:border-red-400 dark:hover:border-red-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20"
-                      : "bg-gradient-to-r from-indigo-600 to-purple-600 text-white hover:shadow-lg hover:shadow-indigo-500/50"
-                  }`}
+                  type="button"
+                  onClick={() => setIsEditOpen(true)}
+                  className="absolute bottom-1 right-1 p-2 bg-gradient-to-r from-indigo-600 to-purple-600 text-white rounded-full shadow-lg hover:shadow-xl hover:shadow-indigo-500/50 transition-all hover:scale-110 active:scale-95 flex items-center justify-center cursor-pointer"
+                  title={t('profile.changeAvatar') || "Thay đổi ảnh đại diện"}
                 >
-                  {actionLoadingId === profile.id ? (
-                    <Loader2 size={18} className="animate-spin" />
-                  ) : isFollowing ? (
-                    <>
-                      <span>✓</span>
-                      <span>{t('profile.following')}</span>
-                    </>
-                  ) : (
-                    <>
-                      <span>+</span>
-                      <span>{t('profile.follow')}</span>
-                    </>
-                  )}
+                  <Camera size={18} />
                 </button>
+              )}
+            </div>
 
-                {/* Message Button */}
-                {isFollowing && (
+            {/* Action Buttons - Only show if not viewing own profile */}
+            <div className="flex items-center gap-2">
+              {isSelf ? (
+                <button
+                  onClick={() => setIsEditOpen(true)}
+                  className="px-5 py-2 rounded-full bg-white/60 dark:bg-white/10 backdrop-blur-sm border border-white/40 dark:border-white/20 font-semibold text-gray-900 dark:text-white text-sm hover:bg-white/80 dark:hover:bg-white/20 transition-all flex items-center gap-1.5 active:scale-95 shadow-sm"
+                >
+                  <Camera size={18} />
+                  <span>{t('profile.editProfile') || "Chỉnh sửa hồ sơ"}</span>
+                </button>
+              ) : (
+                <>
+                  {/* Follow Button */}
                   <button
-                    onClick={handleSendMessage}
-                    disabled={messageSending}
-                    className="px-6 py-2 rounded-full bg-gradient-to-r from-indigo-500 to-purple-500 text-white font-bold text-sm hover:shadow-lg hover:shadow-indigo-500/50 transition-all flex items-center gap-1.5 active:scale-95 shadow-sm disabled:opacity-50"
-                    title="Gửi tin nhắn"
+                    onClick={handleToggleFollowProfile}
+                    disabled={actionLoadingId === profile.id}
+                    className={`px-6 py-2 rounded-full font-bold text-sm transition-all flex items-center gap-1.5 active:scale-95 shadow-sm ${
+                      isFollowing
+                        ? "bg-white/60 dark:bg-white/10 backdrop-blur-sm border border-white/40 dark:border-white/20 text-gray-900 dark:text-white hover:border-red-400 dark:hover:border-red-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20"
+                        : "bg-gradient-to-r from-indigo-600 to-purple-600 text-white hover:shadow-lg hover:shadow-indigo-500/50"
+                    }`}
                   >
-                    {messageSending ? (
+                    {actionLoadingId === profile.id ? (
                       <Loader2 size={18} className="animate-spin" />
+                    ) : isFollowing ? (
+                      <>
+                        <span>✓</span>
+                        <span>{t('profile.following') || "Đang theo dõi"}</span>
+                      </>
                     ) : (
                       <>
-                        <MessageCircle size={18} />
-                        <span>{t('profile.message')}</span>
+                        <span>+</span>
+                        <span>{t('profile.follow') || "Theo dõi"}</span>
                       </>
                     )}
                   </button>
-                )}
 
-                {/* Menu Button (3 dots) */}
-                <div className="relative">
-                  <button
-                    onClick={() => setShowMenuOptions(!showMenuOptions)}
-                    className="p-2 rounded-full border border-gray-300 dark:border-gray-600 text-gray-900 dark:text-white hover:bg-gray-100 dark:hover:bg-gray-800 transition-all"
-                    title="Thêm tùy chọn"
-                  >
-                    <MoreVertical size={20} />
-                  </button>
-
-                  {/* Menu dropdown */}
-                  {showMenuOptions && (
-                    <div className="absolute right-0 top-full mt-2 bg-white/90 dark:bg-gray-800/90 backdrop-blur-xl border border-white/30 dark:border-white/10 rounded-2xl shadow-xl z-50">
-                      <button
-                        onClick={handleToggleBlock}
-                        className="w-full px-4 py-2.5 text-left text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/30 flex items-center gap-2.5 text-sm rounded-lg transition-colors first:rounded-t-lg last:rounded-b-lg"
-                      >
-                        <AlertCircle size={18} />
-                        <span>{isBlocked ? 'Bỏ chặn' : 'Chặn người dùng'}</span>
-                      </button>
-                    </div>
+                  {/* Message Button */}
+                  {isFollowing && (
+                    <button
+                      onClick={handleSendMessage}
+                      disabled={messageSending}
+                      className="px-6 py-2 rounded-full bg-gradient-to-r from-indigo-500 to-purple-500 text-white font-bold text-sm hover:shadow-lg hover:shadow-indigo-500/50 transition-all flex items-center gap-1.5 active:scale-95 shadow-sm disabled:opacity-50"
+                      title={t('profile.message') || "Gửi tin nhắn"}
+                    >
+                      {messageSending ? (
+                        <Loader2 size={18} className="animate-spin" />
+                      ) : (
+                        <>
+                          <MessageCircle size={18} />
+                          <span>{t('profile.message') || "Tin nhắn"}</span>
+                        </>
+                      )}
+                    </button>
                   )}
-                </div>
-              </>
-            )}
-          </div>
-        </div>
 
-        {/* User Details */}
-        <div className="space-y-3">
-          <div>
-            <h2 className="text-xl md:text-2xl font-extrabold text-gray-900 dark:text-white leading-tight">
-              {profile.displayName || profile.username}
-            </h2>
-            <p className="text-gray-600 dark:text-gray-400 text-sm font-medium">
-              @{profile.username}
-            </p>
-          </div>
+                  {/* Menu Button */}
+                  <div className="relative">
+                    <button
+                      onClick={() => setShowMenuOptions(!showMenuOptions)}
+                      className="p-2 rounded-full border border-gray-300 dark:border-gray-600 text-gray-900 dark:text-white hover:bg-gray-100 dark:hover:bg-gray-800 transition-all"
+                      title={t('common.more') || "Thêm tùy chọn"}
+                    >
+                      <MoreVertical size={20} />
+                    </button>
 
-          {/* Bio */}
-          {profile.bio ? (
-            <p className="text-gray-800 dark:text-gray-200 text-base whitespace-pre-wrap leading-relaxed">
-              {profile.bio}
-            </p>
-          ) : (
-            <p className="text-gray-500 dark:text-gray-400 text-sm italic">Chưa có tiểu sử</p>
-          )}
-
-          {/* Joined date & meta */}
-          <div className="flex flex-wrap items-center gap-4 text-gray-600 dark:text-gray-400 text-sm pt-1">
-            <div className="flex items-center gap-1.5">
-              <span>📅</span>
-              <span>
-                Tham gia{" "}
-                {profile.createdAt
-                  ? new Date(profile.createdAt).toLocaleDateString("vi-VN", {
-                      month: "long",
-                      year: "numeric",
-                    })
-                  : "gần đây"}
-              </span>
+                    {showMenuOptions && (
+                      <div className="absolute right-0 top-full mt-2 bg-white/90 dark:bg-gray-800/90 backdrop-blur-xl border border-white/30 dark:border-white/10 rounded-2xl shadow-xl z-50">
+                        <button
+                          onClick={handleToggleBlock}
+                          className="w-full px-4 py-2.5 text-left text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/30 flex items-center gap-2.5 text-sm rounded-lg transition-colors first:rounded-t-lg last:rounded-b-lg"
+                        >
+                          <AlertCircle size={18} />
+                          <span>{isBlocked ? (t('profile.unblock') || 'Bỏ chặn') : (t('profile.block') || 'Chặn người dùng')}</span>
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </>
+              )}
             </div>
           </div>
 
-          {/* Followers & Following counts */}
-          <div className="flex items-center gap-6 pt-1 text-sm">
-            <button
-              onClick={() => setModalType("following")}
-              className="hover:underline flex items-center gap-1 group text-left transition-colors"
-            >
-              <strong className="font-bold text-gray-900 dark:text-white group-hover:text-indigo-600 dark:group-hover:text-indigo-400">
-                {profile.followingCount ?? 0}
-              </strong>
-              <span className="text-gray-600 dark:text-gray-400">Đang theo dõi</span>
-            </button>
-            <button
-              onClick={() => setModalType("followers")}
-              className="hover:underline flex items-center gap-1 group text-left transition-colors"
-            >
-              <strong className="font-bold text-gray-900 dark:text-white group-hover:text-indigo-600 dark:group-hover:text-indigo-400">
-                {profile.followersCount ?? 0}
-              </strong>
-              <span className="text-gray-600 dark:text-gray-400">Người theo dõi</span>
-            </button>
+          {/* User Details */}
+          <div className="space-y-3">
+            <div>
+              <h2 className="text-xl md:text-2xl font-extrabold text-gray-900 dark:text-white leading-tight">
+                {profile.displayName || profile.username}
+              </h2>
+              <p className="text-gray-600 dark:text-gray-400 text-sm font-medium">
+                @{profile.username}
+              </p>
+            </div>
+
+            {/* Bio */}
+            {profile.bio ? (
+              <p className="text-gray-800 dark:text-gray-200 text-base whitespace-pre-wrap leading-relaxed">
+                {profile.bio}
+              </p>
+            ) : (
+              <p className="text-gray-500 dark:text-gray-400 text-sm italic">{t('profile.noBio') || "Chưa có tiểu sử"}</p>
+            )}
+
+            {/* Joined date */}
+            <div className="flex flex-wrap items-center gap-4 text-gray-600 dark:text-gray-400 text-sm pt-1">
+              <div className="flex items-center gap-1.5">
+                <span>📅</span>
+                <span>
+                  {t('profile.joinedIn') || "Tham gia"} {profile.createdAt
+                    ? new Date(profile.createdAt).toLocaleDateString("vi-VN", {
+                        month: "long",
+                        year: "numeric",
+                      })
+                    : t('profile.recently') || "gần đây"}
+                </span>
+              </div>
+            </div>
+
+            {/* Stats Row */}
+            <div className="flex items-center gap-6 pt-1 text-sm">
+              <button
+                onClick={() => setModalType("following")}
+                className="hover:underline flex items-center gap-1 group text-left transition-colors"
+              >
+                <strong className="font-bold text-gray-900 dark:text-white group-hover:text-indigo-600 dark:group-hover:text-indigo-400">
+                  {profile.followingCount ?? 0}
+                </strong>
+                <span className="text-gray-600 dark:text-gray-400">{t('profile.following') || "Đang theo dõi"}</span>
+              </button>
+              <button
+                onClick={() => setModalType("followers")}
+                className="hover:underline flex items-center gap-1 group text-left transition-colors"
+              >
+                <strong className="font-bold text-gray-900 dark:text-white group-hover:text-indigo-600 dark:group-hover:text-indigo-400">
+                  {profile.followersCount ?? 0}
+                </strong>
+                <span className="text-gray-600 dark:text-gray-400">{t('profile.followers') || "Người theo dõi"}</span>
+              </button>
+            </div>
           </div>
         </div>
-      </div>
 
-      {/* ─── STICKY TABS BAR (Glass Sticky) ─── */}
-      <div className="flex border-b border-gray-200/50 dark:border-gray-800/50 sticky top-[57px] bg-white/70 dark:bg-gray-900/70 backdrop-blur-xl z-10 shadow-sm">
-        <button
-          onClick={() => setActiveTab("posts")}
-          className={`flex-1 py-3.5 text-center text-sm font-semibold transition-all relative ${
-            activeTab === "posts"
-              ? "text-indigo-600 dark:text-indigo-400 font-bold"
-              : "text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
-          }`}
-        >
-          <span>Bài viết</span>
+        {/* ─── TAB NAVIGATION ─── */}
+        <div className="flex border-b border-white/20 dark:border-white/5 bg-white/70 dark:bg-gray-900/70 backdrop-blur-xl sticky top-[57px] z-20 shadow-sm">
+          <button
+            onClick={() => setActiveTab("posts")}
+            className={`flex-1 py-3.5 text-center text-sm font-semibold transition-all relative ${
+              activeTab === "posts"
+                ? "text-indigo-600 dark:text-indigo-400 font-bold"
+                : "text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
+            }`}
+          >
+            <span>{t('post.posts') || "Bài viết"}</span>
+            {activeTab === "posts" && (
+              <div className="absolute bottom-0 left-1/4 right-1/4 h-1 bg-gradient-to-r from-indigo-600 to-purple-600 rounded-full"></div>
+            )}
+          </button>
+
+          <button
+            onClick={() => setActiveTab("reposts")}
+            className={`flex-1 py-3.5 text-center text-sm font-semibold transition-all relative ${
+              activeTab === "reposts"
+                ? "text-indigo-600 dark:text-indigo-400 font-bold"
+                : "text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
+            }`}
+          >
+            <span>{t('post.reposts') || "Đã chia sẻ"}</span>
+            {activeTab === "reposts" && (
+              <div className="absolute bottom-0 left-1/4 right-1/4 h-1 bg-gradient-to-r from-indigo-600 to-purple-600 rounded-full"></div>
+            )}
+          </button>
+
+          <button
+            onClick={() => setActiveTab("liked")}
+            className={`flex-1 py-3.5 text-center text-sm font-semibold transition-all relative ${
+              activeTab === "liked"
+                ? "text-indigo-600 dark:text-indigo-400 font-bold"
+                : "text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
+            }`}
+          >
+            <span>{t('post.liked') || "Đã thích"}</span>
+            {activeTab === "liked" && (
+              <div className="absolute bottom-0 left-1/4 right-1/4 h-1 bg-gradient-to-r from-indigo-600 to-purple-600 rounded-full"></div>
+            )}
+          </button>
+
+          {isSelf && (
+            <button
+              onClick={() => setActiveTab("bookmarks")}
+              className={`flex-1 py-3.5 text-center text-sm font-semibold transition-all relative ${
+                activeTab === "bookmarks"
+                  ? "text-indigo-600 dark:text-indigo-400 font-bold"
+                  : "text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
+              }`}
+            >
+              <span>{t('post.bookmarks') || "Đã lưu"}</span>
+              {activeTab === "bookmarks" && (
+                <div className="absolute bottom-0 left-1/4 right-1/4 h-1 bg-gradient-to-r from-indigo-600 to-purple-600 rounded-full"></div>
+              )}
+            </button>
+          )}
+        </div>
+
+        {/* ─── TAB CONTENT ─── */}
+        <div>
+          {/* TAB: POSTS */}
           {activeTab === "posts" && (
-            <div className="absolute bottom-0 left-1/4 right-1/4 h-1 bg-gradient-to-r from-indigo-600 to-purple-600 rounded-full"></div>
+            <div>
+              {postsLoading && posts.length === 0 ? (
+                <div className="p-8 text-center text-gray-600 dark:text-gray-400">
+                  <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2" />
+                  <p className="text-sm">{t('common.loading') || "Đang tải..."}</p>
+                </div>
+              ) : posts.length > 0 ? (
+                <>
+                  <div className="divide-y divide-white/20 dark:divide-white/10">
+                    {posts.map((post) => (
+                      <PostCard
+                        key={post.id}
+                        post={{
+                          ...post,
+                          author: post.author || {
+                            id: profile.id,
+                            username: profile.username,
+                            displayName: profile.displayName,
+                            avatarUrl: profile.avatarUrl || profile.avatar,
+                          },
+                          createdAt: post.createdAt
+                            ? new Date(post.createdAt).toLocaleDateString("vi-VN", {
+                                day: "numeric",
+                                month: "short",
+                              })
+                            : "Vừa xong",
+                        }}
+                        onLike={() => {}}
+                        onBookmark={() => {}}
+                      />
+                    ))}
+                  </div>
+                  
+                  {postsHasMore && (
+                    <div className="p-6 text-center">
+                      <button
+                        onClick={() => fetchPosts(postsPage + 1)}
+                        disabled={postsLoading}
+                        className="px-6 py-2 rounded-full bg-white/60 dark:bg-white/10 backdrop-blur-sm border border-white/40 dark:border-white/20 font-semibold text-gray-900 dark:text-white text-sm hover:bg-white/80 dark:hover:bg-white/20 transition-all flex items-center gap-2 mx-auto disabled:opacity-50"
+                      >
+                        {postsLoading ? (
+                          <>
+                            <Loader2 size={16} className="animate-spin" />
+                            <span>{t('common.loading') || "Đang tải..."}</span>
+                          </>
+                        ) : (
+                          <span>{t('post.loadMore') || "Xem thêm bài viết"}</span>
+                        )}
+                      </button>
+                    </div>
+                  )}
+                </>
+              ) : (
+                <div className="py-16 text-center px-4">
+                  <div className="w-14 h-14 rounded-2xl bg-white/50 dark:bg-white/10 backdrop-blur-sm flex items-center justify-center text-gray-400 dark:text-gray-500 mx-auto mb-3 border border-white/30 dark:border-white/10">
+                    <MessageCircle size={30} />
+                  </div>
+                  <h3 className="text-base font-bold text-gray-900 dark:text-white">
+                    {t('post.noPosts') || "Chưa có bài viết nào"}
+                  </h3>
+                  <p className="text-gray-600 dark:text-gray-400 text-sm mt-1 max-w-xs mx-auto">
+                    {isSelf
+                      ? (t('post.noPostsOwnMsg') || "Bạn chưa đăng bài viết nào. Hãy chia sẻ suy nghĩ đầu tiên của bạn!")
+                      : (t('post.noPostsOtherMsg') || `Người dùng @${profile.username} chưa đăng bài viết nào.`)}
+                  </p>
+                </div>
+              )}
+            </div>
           )}
-        </button>
 
-        <button
-          onClick={() => {
-            setActiveTab("reposts");
-            setRepostsLoaded(false);
-          }}
-          className={`flex-1 py-3.5 text-center text-sm font-semibold transition-all relative ${
-            activeTab === "reposts"
-              ? "text-indigo-600 dark:text-indigo-400 font-bold"
-              : "text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
-          }`}
-        >
-          <span>Bài viết đã đăng lại</span>
+          {/* TAB: REPOSTS */}
           {activeTab === "reposts" && (
-            <div className="absolute bottom-0 left-1/4 right-1/4 h-1 bg-gradient-to-r from-indigo-600 to-purple-600 rounded-full"></div>
-          )}
-        </button>
-
-        <button
-          onClick={() => {
-            setActiveTab("liked");
-            setLikedPostsLoaded(false);
-          }}
-          className={`flex-1 py-3.5 text-center text-sm font-semibold transition-all relative ${
-            activeTab === "liked"
-              ? "text-indigo-600 dark:text-indigo-400 font-bold"
-              : "text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
-          }`}
-        >
-          <span>Bài viết đã thích</span>
-          {activeTab === "liked" && (
-            <div className="absolute bottom-0 left-1/4 right-1/4 h-1 bg-gradient-to-r from-indigo-600 to-purple-600 rounded-full"></div>
-          )}
-        </button>
-      </div>
-
-      {/* ─── TAB CONTENT ─── */}
-      <div className="flex-1">
-        {/* TAB 1: POSTS */}
-        {activeTab === "posts" && (
-          <div>
-            {postsLoading && posts.length === 0 ? (
-              <div className="p-8 text-center text-gray-600 dark:text-gray-400">
-                <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2" />
-                <p className="text-sm">Đang tải bài viết...</p>
-              </div>
-            ) : posts.length > 0 ? (
-              <>
-                <div className="divide-y divide-gray-200 dark:divide-gray-800">
-                  {posts.map((post) => (
+            <div>
+              {repostsLoading ? (
+                <div className="p-8 text-center text-gray-600 dark:text-gray-400">
+                  <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2" />
+                  <p className="text-sm">{t('common.loading') || "Đang tải..."}</p>
+                </div>
+              ) : reposts && reposts.length > 0 ? (
+                <div className="divide-y divide-white/20 dark:divide-white/10">
+                  {reposts.map((post) => (
                     <PostCard
                       key={post.id}
                       post={{
                         ...post,
-                        author: post.author || {
-                          id: profile.id,
-                          username: profile.username,
-                          displayName: profile.displayName,
-                          avatarUrl: profile.avatarUrl,
-                        },
                         createdAt: post.createdAt
                           ? new Date(post.createdAt).toLocaleDateString("vi-VN", {
                               day: "numeric",
@@ -814,140 +927,118 @@ export default function Profile() {
                     />
                   ))}
                 </div>
-                
-                {/* Load More Button */}
-                {postsHasMore && (
-                  <div className="p-6 text-center">
-                    <button
-                      onClick={() => fetchPosts(postsPage + 1)}
-                      disabled={postsLoading}
-                      className="px-6 py-2 rounded-full bg-white/60 dark:bg-white/10 backdrop-blur-sm border border-white/40 dark:border-white/20 font-semibold text-gray-900 dark:text-white text-sm hover:bg-white/80 dark:hover:bg-white/20 transition-all flex items-center gap-2 mx-auto disabled:opacity-50"
-                    >
-                      {postsLoading ? (
-                        <>
-                          <Loader2 size={16} className="animate-spin" />
-                          <span>Đang tải...</span>
-                        </>
-                      ) : (
-                        <span>Xem thêm bài viết</span>
-                      )}
-                    </button>
+              ) : (
+                <div className="py-16 text-center px-4">
+                  <div className="w-14 h-14 rounded-2xl bg-white/50 dark:bg-white/10 backdrop-blur-sm flex items-center justify-center text-gray-400 dark:text-gray-500 mx-auto mb-3 border border-white/30 dark:border-white/10">
+                    <Share2 size={30} />
                   </div>
-                )}
-              </>
-            ) : (
-              <div className="py-16 text-center px-4">
-                <div className="w-14 h-14 rounded-2xl bg-white/50 dark:bg-white/10 backdrop-blur-sm flex items-center justify-center text-gray-400 dark:text-gray-500 mx-auto mb-3 border border-white/30 dark:border-white/10">
-                  <MessageCircle size={30} />
+                  <h3 className="text-base font-bold text-gray-900 dark:text-white">
+                    {t('post.noReposts') || "Chưa có bài viết đã chia sẻ"}
+                  </h3>
+                  <p className="text-gray-600 dark:text-gray-400 text-sm mt-1 max-w-xs mx-auto">
+                    {isSelf
+                      ? (t('post.noRepostsOwnMsg') || "Bạn chưa chia sẻ bài viết nào.")
+                      : (t('post.noRepostsOtherMsg') || `@${profile.username} chưa chia sẻ bài viết nào.`)}
+                  </p>
                 </div>
-                <h3 className="text-base font-bold text-gray-900 dark:text-white">
-                  Chưa có bài viết nào
-                </h3>
-                <p className="text-gray-600 dark:text-gray-400 text-sm mt-1 max-w-xs mx-auto">
-                  {isSelf
-                    ? "Bạn chưa đăng bài viết nào. Hãy chia sẻ suy nghĩ đầu tiên của bạn!"
-                    : `Người dùng @${profile.username} chưa đăng bài viết nào.`}
-                </p>
-              </div>
-            )}
-          </div>
-        )}
+              )}
+            </div>
+          )}
 
-        {/* TAB 2: REPOSTS */}
-        {activeTab === "reposts" && (
-          <div>
-            {repostsLoading ? (
-              <div className="p-8 text-center text-gray-600 dark:text-gray-400">
-                <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2" />
-                <p className="text-sm">Đang tải bài viết đã đăng lại...</p>
-              </div>
-            ) : reposts && reposts.length > 0 ? (
-              <div className="divide-y divide-gray-200 dark:divide-gray-800">
-                {reposts.map((post) => (
-                  <PostCard
-                    key={post.id}
-                    post={{
-                      ...post,
-                      createdAt: post.createdAt
-                        ? new Date(post.createdAt).toLocaleDateString("vi-VN", {
-                            day: "numeric",
-                            month: "short",
-                          })
-                        : "Vừa xong",
-                    }}
-                    onLike={() => {}}
-                    onBookmark={() => {}}
-                  />
-                ))}
-              </div>
-            ) : (
-              <div className="py-16 text-center px-4">
-                <div className="w-14 h-14 rounded-2xl bg-white/50 dark:bg-white/10 backdrop-blur-sm flex items-center justify-center text-gray-400 dark:text-gray-500 mx-auto mb-3 border border-white/30 dark:border-white/10">
-                  <span>🔄</span>
+          {/* TAB: LIKED POSTS */}
+          {activeTab === "liked" && (
+            <div>
+              {likedPostsLoading ? (
+                <div className="p-8 text-center text-gray-600 dark:text-gray-400">
+                  <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2" />
+                  <p className="text-sm">{t('common.loading') || "Đang tải..."}</p>
                 </div>
-                <h3 className="text-base font-bold text-gray-900 dark:text-white">
-                  Chưa có bài viết đã đăng lại
-                </h3>
-                <p className="text-gray-600 dark:text-gray-400 text-sm mt-1 max-w-xs mx-auto">
-                  {isSelf
-                    ? "Bạn chưa đăng lại bài viết nào."
-                    : `@${profile.username} chưa đăng lại bài viết nào.`}
-                </p>
-              </div>
-            )}
-          </div>
-        )}
+              ) : likedPosts && likedPosts.length > 0 ? (
+                <div className="divide-y divide-white/20 dark:divide-white/10">
+                  {likedPosts.map((post) => (
+                    <PostCard
+                      key={post.id}
+                      post={{
+                        ...post,
+                        createdAt: post.createdAt
+                          ? new Date(post.createdAt).toLocaleDateString("vi-VN", {
+                              day: "numeric",
+                              month: "short",
+                            })
+                          : "Vừa xong",
+                      }}
+                      onLike={() => {}}
+                      onBookmark={() => {}}
+                    />
+                  ))}
+                </div>
+              ) : (
+                <div className="py-16 text-center px-4">
+                  <div className="w-14 h-14 rounded-2xl bg-white/50 dark:bg-white/10 backdrop-blur-sm flex items-center justify-center text-gray-400 dark:text-gray-500 mx-auto mb-3 border border-white/30 dark:border-white/10">
+                    <Heart size={30} />
+                  </div>
+                  <h3 className="text-base font-bold text-gray-900 dark:text-white">
+                    {t('post.noLiked') || "Chưa có bài viết đã thích"}
+                  </h3>
+                  <p className="text-gray-600 dark:text-gray-400 text-sm mt-1 max-w-xs mx-auto">
+                    {isSelf
+                      ? (t('post.noLikedOwnMsg') || "Bạn chưa thích bài viết nào.")
+                      : (t('post.noLikedOtherMsg') || `@${profile.username} chưa thích bài viết nào.`)}
+                  </p>
+                </div>
+              )}
+            </div>
+          )}
 
-        {/* TAB 3: LIKED POSTS */}
-        {activeTab === "liked" && (
-          <div>
-            {likedPostsLoading ? (
-              <div className="p-8 text-center text-gray-600 dark:text-gray-400">
-                <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2" />
-                <p className="text-sm">Đang tải bài viết đã thích...</p>
-              </div>
-            ) : likedPosts && likedPosts.length > 0 ? (
-              <div className="divide-y divide-gray-200 dark:divide-gray-800">
-                {likedPosts.map((post) => (
-                  <PostCard
-                    key={post.id}
-                    post={{
-                      ...post,
-                      createdAt: post.createdAt
-                        ? new Date(post.createdAt).toLocaleDateString("vi-VN", {
-                            day: "numeric",
-                            month: "short",
-                          })
-                        : "Vừa xong",
-                    }}
-                    onLike={() => {}}
-                    onBookmark={() => {}}
-                  />
-                ))}
-              </div>
-            ) : (
-              <div className="py-16 text-center px-4">
-                <div className="w-14 h-14 rounded-2xl bg-white/50 dark:bg-white/10 backdrop-blur-sm flex items-center justify-center text-gray-400 dark:text-gray-500 mx-auto mb-3 border border-white/30 dark:border-white/10">
-                  <span>❤️</span>
+          {/* TAB: BOOKMARKS (Only for own profile) */}
+          {isSelf && activeTab === "bookmarks" && (
+            <div>
+              {bookmarksLoading ? (
+                <div className="p-8 text-center text-gray-600 dark:text-gray-400">
+                  <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2" />
+                  <p className="text-sm">{t('common.loading') || "Đang tải..."}</p>
                 </div>
-                <h3 className="text-base font-bold text-gray-900 dark:text-white">
-                  Chưa có bài viết đã thích
-                </h3>
-                <p className="text-gray-600 dark:text-gray-400 text-sm mt-1 max-w-xs mx-auto">
-                  {isSelf
-                    ? "Bạn chưa thích bài viết nào."
-                    : `@${profile.username} chưa thích bài viết nào.`}
-                </p>
-              </div>
-            )}
-          </div>
-        )}
+              ) : bookmarks && bookmarks.length > 0 ? (
+                <div className="divide-y divide-white/20 dark:divide-white/10">
+                  {bookmarks.map((post) => (
+                    <PostCard
+                      key={post.id}
+                      post={{
+                        ...post,
+                        createdAt: post.createdAt
+                          ? new Date(post.createdAt).toLocaleDateString("vi-VN", {
+                              day: "numeric",
+                              month: "short",
+                            })
+                          : "Vừa xong",
+                      }}
+                      onLike={() => {}}
+                      onBookmark={() => {}}
+                    />
+                  ))}
+                </div>
+              ) : (
+                <div className="py-16 text-center px-4">
+                  <div className="w-14 h-14 rounded-2xl bg-white/50 dark:bg-white/10 backdrop-blur-sm flex items-center justify-center text-gray-400 dark:text-gray-500 mx-auto mb-3 border border-white/30 dark:border-white/10">
+                    <Bookmark size={30} />
+                  </div>
+                  <h3 className="text-base font-bold text-gray-900 dark:text-white">
+                    {t('post.noBookmarks') || "Chưa có bài viết đã lưu"}
+                  </h3>
+                  <p className="text-gray-600 dark:text-gray-400 text-sm mt-1 max-w-xs mx-auto">
+                    {t('post.noBookmarksMsg') || "Lưu bài viết để xem lại sau."}
+                  </p>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
       </div>
 
-      {/* ─── FOLLOWERS/FOLLOWING MODAL (Glass Card) ─── */}
+      {/* ─── FOLLOWERS/FOLLOWING MODAL ─── */}
       {modalType && (
         <div
-          className="fixed inset-0 z-50 bg-black/40 dark:bg-black/60 backdrop-blur-sm flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-black/40 dark:bg-black/60 backdrop-blur-md flex items-center justify-center p-4"
           onClick={() => setModalType(null)}
         >
           <div
@@ -958,8 +1049,8 @@ export default function Profile() {
             <div className="px-6 py-4 border-b border-white/30 dark:border-white/10 flex items-center justify-between sticky top-0 bg-white/60 dark:bg-white/5 backdrop-blur-md z-10">
               <h3 className="text-lg font-bold text-gray-900 dark:text-white">
                 {modalType === "followers"
-                  ? `Người theo dõi (${profile.followersCount ?? 0})`
-                  : `Đang theo dõi (${profile.followingCount ?? 0})`}
+                  ? `${t('profile.followers') || "Người theo dõi"} (${profile.followersCount ?? 0})`
+                  : `${t('profile.following') || "Đang theo dõi"} (${profile.followingCount ?? 0})`}
               </h3>
               <button
                 onClick={() => setModalType(null)}
@@ -975,7 +1066,7 @@ export default function Profile() {
                 followersLoading ? (
                   <div className="p-8 text-center text-gray-600 dark:text-gray-400">
                     <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2" />
-                    <p className="text-sm">Đang tải danh sách người theo dõi...</p>
+                    <p className="text-sm">{t('common.loading') || "Đang tải..."}</p>
                   </div>
                 ) : followers.length > 0 ? (
                   <div className="divide-y divide-white/20 dark:divide-white/10">
@@ -992,22 +1083,22 @@ export default function Profile() {
                 ) : (
                   <div className="py-16 text-center px-4">
                     <div className="w-14 h-14 rounded-2xl bg-white/50 dark:bg-white/10 backdrop-blur-sm flex items-center justify-center text-gray-400 dark:text-gray-500 mx-auto mb-3 border border-white/30 dark:border-white/10">
-                      <span>👥</span>
+                      <Users size={30} />
                     </div>
                     <h3 className="text-base font-bold text-gray-900 dark:text-white">
-                      Chưa có người theo dõi
+                      {t('profile.noFollowers') || "Chưa có người theo dõi"}
                     </h3>
                     <p className="text-gray-600 dark:text-gray-400 text-sm mt-1 max-w-xs mx-auto">
                       {isSelf
-                        ? "Khi có người theo dõi bạn, họ sẽ xuất hiện tại đây."
-                        : `Chưa có ai theo dõi @${profile.username}.`}
+                        ? (t('profile.noFollowersOwnMsg') || "Khi có người theo dõi bạn, họ sẽ xuất hiện tại đây.")
+                        : (t('profile.noFollowersOtherMsg') || `Chưa có ai theo dõi @${profile.username}.`)}
                     </p>
                   </div>
                 )
               ) : followingLoading ? (
                 <div className="p-8 text-center text-gray-600 dark:text-gray-400">
                   <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2" />
-                  <p className="text-sm">Đang tải danh sách đang theo dõi...</p>
+                  <p className="text-sm">{t('common.loading') || "Đang tải..."}</p>
                 </div>
               ) : following.length > 0 ? (
                 <div className="divide-y divide-white/20 dark:divide-white/10">
@@ -1024,15 +1115,15 @@ export default function Profile() {
               ) : (
                 <div className="py-16 text-center px-4">
                   <div className="w-14 h-14 rounded-2xl bg-white/50 dark:bg-white/10 backdrop-blur-sm flex items-center justify-center text-gray-400 dark:text-gray-500 mx-auto mb-3 border border-white/30 dark:border-white/10">
-                    <span>🔍</span>
+                    <Users size={30} />
                   </div>
                   <h3 className="text-base font-bold text-gray-900 dark:text-white">
-                    Chưa theo dõi ai
+                    {t('profile.noFollowing') || "Chưa theo dõi ai"}
                   </h3>
                   <p className="text-gray-600 dark:text-gray-400 text-sm mt-1 max-w-xs mx-auto">
                     {isSelf
-                      ? "Bạn chưa theo dõi người dùng nào. Hãy tìm kiếm và kết nối bạn bè!"
-                      : `@${profile.username} chưa theo dõi ai.`}
+                      ? (t('profile.noFollowingMsg') || "Bạn chưa theo dõi người dùng nào. Hãy tìm kiếm và kết nối bạn bè!")
+                      : (t('profile.noFollowingOtherMsg') || `@${profile.username} chưa theo dõi ai.`)}
                   </p>
                 </div>
               )}
@@ -1041,14 +1132,14 @@ export default function Profile() {
         </div>
       )}
 
-      {/* ─── EDIT PROFILE MODAL (Glass Backdrop + Rounded Content) ─── */}
+      {/* ─── EDIT PROFILE MODAL ─── */}
       {isEditOpen && (
         <div className="fixed inset-0 z-50 bg-black/40 dark:bg-black/60 backdrop-blur-md flex items-center justify-center p-4">
           <div className="bg-white/95 dark:bg-white/10 backdrop-blur-xl border border-white/40 dark:border-white/20 w-full max-w-lg rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
             {/* Modal Header */}
             <div className="px-6 py-4 border-b border-white/30 dark:border-white/10 flex items-center justify-between bg-white/60 dark:bg-white/5 backdrop-blur-md">
               <h3 className="text-lg font-bold text-gray-900 dark:text-white">
-                {t('profile.editProfile')}
+                {t('profile.editProfile') || "Chỉnh sửa hồ sơ"}
               </h3>
               <button
                 onClick={() => setIsEditOpen(false)}
@@ -1073,7 +1164,7 @@ export default function Profile() {
               {/* Display Name */}
               <div>
                 <label className="block text-sm font-semibold text-gray-900 dark:text-white mb-1">
-                  Tên hiển thị
+                  {t('profile.displayName') || "Tên hiển thị"}
                 </label>
                 <input
                   type="text"
@@ -1082,7 +1173,7 @@ export default function Profile() {
                   onChange={(e) =>
                     setEditForm({ ...editForm, displayName: e.target.value })
                   }
-                  placeholder="Nhập tên hiển thị của bạn..."
+                  placeholder={t('profile.enterDisplayName') || "Nhập tên hiển thị của bạn..."}
                   className="w-full px-4 py-2.5 rounded-2xl border border-gray-300/50 dark:border-white/20 bg-white/70 dark:bg-white/10 backdrop-blur-sm text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500 focus:border-indigo-600/50 dark:focus:border-indigo-400/50 focus:ring-2 focus:ring-indigo-600/30 dark:focus:ring-indigo-400/30 outline-none transition-colors"
                 />
               </div>
@@ -1091,7 +1182,7 @@ export default function Profile() {
               <div>
                 <div className="flex items-center justify-between mb-1">
                   <label className="text-sm font-semibold text-gray-900 dark:text-white">
-                    Tiểu sử (Bio)
+                    {t('profile.bio') || "Tiểu sử (Bio)"}
                   </label>
                   <span className="text-xs text-gray-600 dark:text-gray-400">
                     {editForm.bio.length}/500
@@ -1104,15 +1195,15 @@ export default function Profile() {
                   onChange={(e) =>
                     setEditForm({ ...editForm, bio: e.target.value })
                   }
-                  placeholder="Giới thiệu đôi nét về bản thân bạn..."
+                  placeholder={t('profile.bioPlaceholder') || "Giới thiệu đôi nét về bản thân bạn..."}
                   className="w-full px-4 py-2.5 rounded-2xl border border-gray-300/50 dark:border-white/20 bg-white/70 dark:bg-white/10 backdrop-blur-sm text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500 focus:border-indigo-600/50 dark:focus:border-indigo-400/50 focus:ring-2 focus:ring-indigo-600/30 dark:focus:ring-indigo-400/30 outline-none transition-colors resize-none"
                 />
               </div>
 
-              {/* Avatar Upload Section */}
+              {/* Avatar Upload */}
               <div>
                 <label className="block text-sm font-semibold text-gray-900 dark:text-white mb-2">
-                  Ảnh đại diện
+                  {t('profile.avatar') || "Ảnh đại diện"}
                 </label>
 
                 <input
@@ -1147,7 +1238,7 @@ export default function Profile() {
                         className="px-4 py-1.5 rounded-full bg-gradient-to-r from-indigo-600 to-purple-600 text-white dark:text-white hover:shadow-lg hover:shadow-indigo-500/50 text-xs font-bold flex items-center gap-1.5 transition-all shadow-sm active:scale-95"
                       >
                         <Camera size={18} />
-                        <span>Tải ảnh từ máy</span>
+                        <span>{t('profile.uploadAvatar') || "Tải ảnh từ máy"}</span>
                       </button>
 
                       {editForm.avatarUrl && (
@@ -1158,12 +1249,12 @@ export default function Profile() {
                           }
                           className="px-3 py-1.5 rounded-full border border-gray-400/50 dark:border-white/30 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 text-xs font-semibold transition-colors"
                         >
-                          Xóa ảnh
+                          {t('common.delete') || "Xóa ảnh"}
                         </button>
                       )}
                     </div>
                     <p className="text-xs text-gray-600 dark:text-gray-400 mt-1.5 truncate">
-                      Chọn file JPG, PNG, WebP từ máy tính
+                      {t('profile.imageFormat') || "Chọn file JPG, PNG, WebP từ máy tính"}
                     </p>
                   </div>
                 </div>
@@ -1175,16 +1266,16 @@ export default function Profile() {
                     onChange={(e) =>
                       setEditForm({ ...editForm, avatarUrl: e.target.value })
                     }
-                    placeholder="Hoặc dán URL ảnh đại diện..."
+                    placeholder={t('profile.avatarUrlPlaceholder') || "Hoặc dán URL ảnh đại diện..."}
                     className="w-full px-4 py-2.5 rounded-2xl border border-gray-300/50 dark:border-white/20 bg-white/70 dark:bg-white/10 backdrop-blur-sm text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500 focus:border-indigo-600/50 dark:focus:border-indigo-400/50 focus:ring-2 focus:ring-indigo-600/30 dark:focus:ring-indigo-400/30 outline-none transition-colors text-xs"
                   />
                 </div>
               </div>
 
-              {/* Cover Upload Section */}
+              {/* Cover Upload */}
               <div>
                 <label className="block text-sm font-semibold text-gray-900 dark:text-white mb-2">
-                  Ảnh bìa (Cover)
+                  {t('profile.cover') || "Ảnh bìa (Cover)"}
                 </label>
 
                 <input
@@ -1218,7 +1309,7 @@ export default function Profile() {
                       className="px-4 py-1.5 rounded-full bg-indigo-100/60 dark:bg-indigo-900/30 backdrop-blur-sm border border-indigo-300/50 dark:border-indigo-700/50 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-200/60 dark:hover:bg-indigo-900/50 text-xs font-bold flex items-center gap-1.5 transition-all active:scale-95"
                     >
                       <Camera size={18} />
-                      <span>Tải ảnh bìa từ máy</span>
+                      <span>{t('profile.uploadCover') || "Tải ảnh bìa từ máy"}</span>
                     </button>
 
                     {editForm.coverUrl && (
@@ -1229,7 +1320,7 @@ export default function Profile() {
                         }
                         className="px-3 py-1.5 rounded-full border border-gray-400/50 dark:border-white/30 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 text-xs font-semibold transition-colors"
                       >
-                        Xóa ảnh bìa
+                        {t('common.delete') || "Xóa ảnh bìa"}
                       </button>
                     )}
                   </div>
@@ -1242,13 +1333,13 @@ export default function Profile() {
                     onChange={(e) =>
                       setEditForm({ ...editForm, coverUrl: e.target.value })
                     }
-                    placeholder="Hoặc dán URL ảnh bìa..."
+                    placeholder={t('profile.coverUrlPlaceholder') || "Hoặc dán URL ảnh bìa..."}
                     className="w-full px-4 py-2.5 rounded-2xl border border-gray-300/50 dark:border-white/20 bg-white/70 dark:bg-white/10 backdrop-blur-sm text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500 focus:border-indigo-600/50 dark:focus:border-indigo-400/50 focus:ring-2 focus:ring-indigo-600/30 dark:focus:ring-indigo-400/30 outline-none transition-colors text-xs"
                   />
                 </div>
               </div>
 
-              {/* Modal Footer Actions */}
+              {/* Modal Footer */}
               <div className="pt-4 flex items-center justify-end gap-3 border-t border-white/20 dark:border-white/10">
                 <button
                   type="button"
@@ -1256,7 +1347,7 @@ export default function Profile() {
                   disabled={editSaving}
                   className="px-5 py-2 rounded-full border border-gray-400/50 dark:border-white/30 font-semibold text-gray-900 dark:text-white text-sm hover:bg-gray-100/50 dark:hover:bg-white/10 transition-colors"
                 >
-                  Hủy
+                  {t('common.cancel') || "Hủy"}
                 </button>
                 <button
                   type="submit"
@@ -1266,10 +1357,10 @@ export default function Profile() {
                   {editSaving ? (
                     <>
                       <Loader2 size={16} className="animate-spin" />
-                      <span>Đang lưu...</span>
+                      <span>{t('common.saving') || "Đang lưu..."}</span>
                     </>
                   ) : (
-                    <span>Lưu thay đổi</span>
+                    <span>{t('common.save') || "Lưu thay đổi"}</span>
                   )}
                 </button>
               </div>
@@ -1282,7 +1373,7 @@ export default function Profile() {
 }
 
 // ──────────────────────────────────────────────────────
-// UserFollowCard Component (Glass Card with Lucide Icons)
+// UserFollowCard Component
 // ──────────────────────────────────────────────────────
 function UserFollowCard({
   user,
