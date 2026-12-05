@@ -2101,10 +2101,10 @@ export default function Messages() {
   // ── Render ────────────────────────────────────────────────────────────
 
   return (
-    <div className="flex h-screen bg-gradient-to-br from-indigo-50 via-pink-50 to-sky-50 dark:from-slate-950 dark:via-indigo-950 dark:to-purple-950 overflow-hidden">
+    <div className="flex h-screen gap-3 p-3 bg-gradient-to-br from-indigo-50 via-pink-50 to-sky-50 dark:from-slate-950 dark:via-indigo-950 dark:to-purple-950 overflow-hidden">
 
-      {/* Sidebar */}
-      <div className="w-72 lg:w-80 border-r border-white/30 dark:border-white/10 flex-col bg-white/60 dark:bg-white/5 backdrop-blur-xl hidden md:flex shrink-0">
+      {/* Sidebar - Floating Glass Card */}
+      <div className="w-72 lg:w-80 flex-col bg-white/60 dark:bg-white/5 backdrop-blur-xl border border-white/30 dark:border-white/10 shadow-lg shadow-black/5 rounded-3xl hidden md:flex shrink-0 overflow-hidden">
         <div className="p-4 border-b border-white/30 dark:border-white/10">
           <div className="flex items-center justify-between mb-4">
             <h1 className="text-2xl font-bold text-gray-900 dark:text-white">{t('nav.messages')}</h1>
@@ -2189,8 +2189,8 @@ export default function Messages() {
         </div>
       </div>
 
-      {/* Chat area */}
-      <div className="flex-1 flex flex-col bg-white/40 dark:bg-white/5 backdrop-blur-md overflow-hidden">
+      {/* Chat area - Floating Glass Card */}
+      <div className="flex-1 flex flex-col bg-white/60 dark:bg-white/5 backdrop-blur-xl border border-white/30 dark:border-white/10 shadow-lg shadow-black/5 rounded-3xl overflow-hidden">
         {!activeConvId ? (
           <div className="flex-1 flex flex-col items-center justify-center text-center px-6">
             <Heart size={96} className="text-gray-200 dark:text-gray-700 mb-6" />
