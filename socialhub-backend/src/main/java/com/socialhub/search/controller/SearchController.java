@@ -33,18 +33,20 @@ public class SearchController {
      * GET /api/search/users?q=keyword
      */
     @GetMapping("/users")
-    @Operation(summary = "Search users", description = "Search users by display name or username")
+    @Operation(summary = "Search users", description = "Search users by display name or username, excluding blocked users")
     public ResponseEntity<ApiResponse<List<UserDto>>> searchUsers(
             @Parameter(description = "Search keyword", required = true)
-            @RequestParam String q) {
+            @RequestParam String q,
+            @Parameter(description = "Current user ID for filtering blocked users")
+            @AuthenticationPrincipal String currentUserId) {
         
-        log.info("GET /api/search/users?q={}", q);
+        log.info("GET /api/search/users?q={} (current user: {})", q, currentUserId);
         
         if (q == null || q.trim().isEmpty()) {
             return ResponseEntity.ok(ApiResponse.success(List.of(), "Empty search query"));
         }
         
-        List<UserDto> results = searchService.searchUsers(q.trim());
+        List<UserDto> results = searchService.searchUsers(q.trim(), currentUserId);
         return ResponseEntity.ok(ApiResponse.success(results, "Users found: " + results.size()));
     }
 

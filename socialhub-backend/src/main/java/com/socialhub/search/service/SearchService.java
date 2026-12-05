@@ -14,6 +14,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
@@ -30,19 +31,44 @@ public class SearchService {
         private final UserService userService;
 
         /**
-         * Search users by keyword (display name or username)
+         * Search users by keyword (display name or username), filtering out blocked users
          */
-        public List<UserDto> searchUsers(String keyword) {
-                log.info("Searching users with keyword: {}", keyword);
+        public List<UserDto> searchUsers(String keyword, String currentUserId) {
+                log.info("Searching users with keyword: {} (current user: {})", keyword, currentUserId);
                 List<User> results = userRepository.searchByKeyword(keyword);
-                return results.stream().map(userService::toDto).collect(Collectors.toList());
+                
+                // If not authenticated, return all results
+                if (currentUserId == null) {
+                        return results.stream().map(userService::toDto).collect(Collectors.toList());
+                }
+                
+                // Get current user's blocked users and users who blocked current user
+                Set<String> blockedByMe = userService.getBlockedUserIds(currentUserId);
+                Set<String> blockedMeUsers = userService.getUsersWhoBlockedMeIds(currentUserId);
+                
+                // Filter out blocked users
+                return results.stream()
+                        .filter(user -> !blockedByMe.contains(user.getId()) && !blockedMeUsers.contains(user.getId()))
+                        .map(userService::toDto)
+                        .collect(Collectors.toList());
         }
 
         /**
-         * Search posts by content keyword
+         * Search users by keyword (display name or username) — deprecated, use searchUsers(keyword, currentUserId)
+         */
+        @Deprecated
+        public List<UserDto> searchUsers(String keyword) {
+                log.warn("searchUsers(keyword) called without currentUserId — blocked users will not be filtered");
+                return userRepository.searchByKeyword(keyword).stream()
+                        .map(userService::toDto)
+                        .collect(Collectors.toList());
+        }
+
+        /**
+         * Search posts by content keyword, filtering out posts from blocked users
          */
         public List<PostDto> searchPosts(String keyword, String currentUserId) {
-                log.info("Searching posts with keyword: {}", keyword);
+                log.info("Searching posts with keyword: {} (current user: {})", keyword, currentUserId);
                 List<Post> posts = postRepository
                                 .searchByContentAndVisibilities(keyword, List.of("PUBLIC"), PageRequest.of(0, 50))
                                 .getContent();
@@ -61,10 +87,23 @@ public class SearchService {
         }
 
         /**
-         * Helper: convert posts to DTOs
+         * Helper: convert posts to DTOs, filtering out posts from blocked users
          */
         private List<PostDto> convertPostsToDto(List<Post> posts, String currentUserId) {
+                // If not authenticated, return all posts
+                if (currentUserId == null) {
+                        return posts.stream()
+                                        .map(post -> convertPostToDto(post, currentUserId))
+                                        .filter(dto -> dto != null)
+                                        .collect(Collectors.toList());
+                }
+
+                // Get blocked users
+                Set<String> blockedByMe = userService.getBlockedUserIds(currentUserId);
+                Set<String> blockedMeUsers = userService.getUsersWhoBlockedMeIds(currentUserId);
+
                 return posts.stream()
+                                .filter(post -> !blockedByMe.contains(post.getAuthorId()) && !blockedMeUsers.contains(post.getAuthorId()))
                                 .map(post -> convertPostToDto(post, currentUserId))
                                 .filter(dto -> dto != null)
                                 .collect(Collectors.toList());

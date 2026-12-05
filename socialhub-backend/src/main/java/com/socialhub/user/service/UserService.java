@@ -126,18 +126,32 @@ public class UserService {
         }
         
         // Get current user's blocked users  
-        Set<String> blockedByMe = blockService.getBlockedUsers(currentUserId).stream()
-                .map(User::getId)
-                .collect(Collectors.toSet());
+        Set<String> blockedByMe = getBlockedUserIds(currentUserId);
         
         // Get users who blocked current user
-        Set<String> blockedMeUsers = Set.copyOf(blockService.getUsersWhoBlockedMe(currentUserId));
+        Set<String> blockedMeUsers = getUsersWhoBlockedMeIds(currentUserId);
         
         // Filter results: exclude blocked users and users who blocked current user
         return allResults.stream()
                 .filter(user -> !blockedByMe.contains(user.getId()) && !blockedMeUsers.contains(user.getId()))
                 .map(this::toDto)
                 .toList();
+    }
+
+    /**
+     * Get IDs of users blocked by current user
+     */
+    public Set<String> getBlockedUserIds(String currentUserId) {
+        return blockService.getBlockedUsers(currentUserId).stream()
+                .map(User::getId)
+                .collect(Collectors.toSet());
+    }
+
+    /**
+     * Get IDs of users who blocked current user
+     */
+    public Set<String> getUsersWhoBlockedMeIds(String currentUserId) {
+        return Set.copyOf(blockService.getUsersWhoBlockedMe(currentUserId));
     }
 
     public List<UserDto> searchUsers(String keyword) {
@@ -164,6 +178,14 @@ public class UserService {
         User user = userRepository.findByUsernameIgnoreCase(usernameOrId)
                 .or(() -> userRepository.findById(usernameOrId))
                 .orElseThrow(() -> new ResourceNotFoundException("User", "username", usernameOrId));
+
+        // Check if blocked bidirectionally
+        if (currentUserId != null && !currentUserId.equals(user.getId())) {
+            if (blockService.isBlockedBidirectional(currentUserId, user.getId())) {
+                log.warn("Access denied: user {} blocked by or has blocked user {}", currentUserId, user.getId());
+                throw new ResourceNotFoundException("User", "username", usernameOrId);
+            }
+        }
 
         return toProfileDto(user, currentUserId);
     }

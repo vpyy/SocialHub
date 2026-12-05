@@ -10,6 +10,7 @@ import com.socialhub.post.repository.PostRepository;
 import com.socialhub.social.repository.FollowRepository;
 import com.socialhub.user.document.User;
 import com.socialhub.user.repository.UserRepository;
+import com.socialhub.user.service.BlockService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
@@ -38,6 +39,7 @@ public class PostService {
     private final PostRepository postRepository;
     private final UserRepository userRepository;
     private final FollowRepository followRepository;
+    private final BlockService blockService;
     
     private static final List<String> VALID_VISIBILITIES = Arrays.asList("PUBLIC", "FOLLOWERS", "PRIVATE");
     private static final int MAX_MEDIA_COUNT = 10;
@@ -106,13 +108,21 @@ public class PostService {
         Post post = postRepository.findById(postId)
                 .orElseThrow(() -> new ResourceNotFoundException("Post not found with id: " + postId));
 
+        User author = userRepository.findById(post.getAuthorId())
+                .orElse(null);
+
+        // Check if post author is blocked (bidirectional check)
+        if (currentUserId != null && author != null && !currentUserId.equals(author.getId())) {
+            if (blockService.isBlockedBidirectional(currentUserId, author.getId())) {
+                log.warn("Access denied: user {} blocked by or has blocked post author {}", currentUserId, author.getId());
+                throw new ResourceNotFoundException("Post not found with id: " + postId);
+            }
+        }
+
         // Check visibility permissions
         if (!canViewPost(post, currentUserId)) {
             throw new ValidationException("You don't have permission to view this post");
         }
-
-        User author = userRepository.findById(post.getAuthorId())
-                .orElse(null);
 
         return convertToDto(post, author);
     }
@@ -200,6 +210,14 @@ public class PostService {
     public Page<PostDto> getUserPosts(String userId, String currentUserId, int page, int size) {
         log.info("Fetching posts for user: {} (page: {}, size: {})", userId, page, size);
 
+        // Check if accessing user is blocked (bidirectional check)
+        if (currentUserId != null && !currentUserId.equals(userId)) {
+            if (blockService.isBlockedBidirectional(currentUserId, userId)) {
+                log.warn("Access denied: user {} blocked by or has blocked user {}", currentUserId, userId);
+                return Page.empty(PageRequest.of(page, size));
+            }
+        }
+
         Pageable pageable = PageRequest.of(page, size, Sort.by("createdAt").descending());
         Page<Post> posts = postRepository.findByAuthorIdOrderByCreatedAtDesc(userId, pageable);
 
@@ -216,8 +234,7 @@ public class PostService {
 
     /**
      * Get personalized feed for user
-     * Shows posts from followed users and public posts
-     * TODO: Implement following logic when Social feature is ready
+     * Shows posts from followed users and public posts, excluding posts from blocked users
      */
     public Page<PostDto> getFeed(String currentUserId, int page, int size) {
         log.info("Fetching feed for user: {} (page: {}, size: {})", currentUserId, page, size);
@@ -228,17 +245,28 @@ public class PostService {
         User currentUser = userRepository.findById(currentUserId)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + currentUserId));
 
+        // Get blocked users and users who blocked current user
+        Set<String> blockedByMe = blockService.getBlockedUsers(currentUserId).stream()
+                .map(User::getId)
+                .collect(Collectors.toSet());
+        Set<String> blockedMeUsers = Set.copyOf(blockService.getUsersWhoBlockedMe(currentUserId));
+
         // Get more posts to account for filtering (fetch 3x to ensure enough results)
         Pageable fetchPageable = PageRequest.of(0, size * 3, Sort.by("createdAt").descending());
         Page<Post> allPosts = postRepository.findAll(fetchPageable);
 
-        // Filter and convert posts based on visibility rules
+        // Filter and convert posts based on visibility rules and blocking
         List<PostDto> filteredPosts = allPosts.getContent().stream()
                 .map(post -> {
                     User author = userRepository.findById(post.getAuthorId()).orElse(null);
                     
                     // Skip if author not found
                     if (author == null) {
+                        return null;
+                    }
+
+                    // Skip if post is from blocked user (bidirectional)
+                    if (blockedByMe.contains(author.getId()) || blockedMeUsers.contains(author.getId())) {
                         return null;
                     }
 
@@ -307,7 +335,7 @@ public class PostService {
 
     /**
      * Get following feed - posts from users that current user follows
-     * Shows PUBLIC and FOLLOWERS posts from followed users only
+     * Shows PUBLIC and FOLLOWERS posts from followed users only, excluding blocked users
      */
     public Page<PostDto> getFollowingFeed(String currentUserId, int page, int size) {
         log.info("Fetching following feed for user: {} (page: {}, size: {})", currentUserId, page, size);
@@ -318,10 +346,17 @@ public class PostService {
         User currentUser = userRepository.findById(currentUserId)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + currentUserId));
 
-        // Get list of users that current user follows
+        // Get blocked users and users who blocked current user
+        Set<String> blockedByMe = blockService.getBlockedUsers(currentUserId).stream()
+                .map(User::getId)
+                .collect(Collectors.toSet());
+        Set<String> blockedMeUsers = Set.copyOf(blockService.getUsersWhoBlockedMe(currentUserId));
+
+        // Get list of users that current user follows, excluding blocked users
         List<String> followingIds = followRepository.findFollowingIdsByFollowerId(currentUserId)
                 .stream()
                 .map(follow -> follow.getFollowingId())
+                .filter(id -> !blockedByMe.contains(id) && !blockedMeUsers.contains(id))
                 .collect(Collectors.toList());
         
         if (followingIds.isEmpty()) {
@@ -333,7 +368,7 @@ public class PostService {
         Pageable fetchPageable = PageRequest.of(0, size * 3, Sort.by("createdAt").descending());
         Page<Post> allPosts = postRepository.findAll(fetchPageable);
 
-        // Filter posts: only from followed users, and PUBLIC or FOLLOWERS visibility
+        // Filter posts: only from followed users (and not blocked), and PUBLIC or FOLLOWERS visibility
         List<PostDto> filteredPosts = allPosts.getContent().stream()
                 .filter(post -> followingIds.contains(post.getAuthorId())) // Only posts from followed users
                 .filter(post -> "PUBLIC".equals(post.getVisibility()) || "FOLLOWERS".equals(post.getVisibility())) // PUBLIC or FOLLOWERS only
