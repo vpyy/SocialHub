@@ -79,6 +79,26 @@ Ghi chú (D5): Đã xóa các hàm chết trong `authApi.js` (`login`, `refreshT
 - **API integration:** all endpoints already integrated (blockService, userService, api for sessions)
 - **Lucide icons:** replaced Material Symbols with lucide-react (SettingsIcon, Moon, Sun, Bell, Lock, Shield, AlertCircle, Eye, EyeOff, Loader2, Users, Smartphone) ✅
 - **i18n:** all UI strings use i18n (useTranslation hook) ✅
+- **Build:** ✅ clean build (812.30 KB JS, 240.13 KB gzipped)
+
+**D4a thay đổi (Messages.jsx glassmorphism + reply/unsend/pin/forward/search + block feature fix):**
+- **Glassmorphism layout:** floating glass cards (gap-3, rounded-3xl) for sidebar + chat frame; no blur on message bubbles
+- **New features implemented:**
+  - ✅ **Reply:** quote block above input with sender name, close button, parentCommentId embed
+  - ✅ **Unsend:** separate from delete (blue Undo2 icon), "Thu hồi" label, only sender sees option
+  - ✅ **Pin:** notification bar at top of chat with "Xem" + unpin button, scroll-to-message
+  - ✅ **Forward:** modal with multi-select conversations + search
+  - ✅ **Search messages:** search icon in header, modal with debounced results, click to scroll-to-message
+- **i18n:** 42 new keys added (vi.json + en.json) ✅
+- **Icons:** all lucide-react (Search, Send, Plus, Trash2, Edit, Undo2, Pin, Share2, Reply, etc.) ✅
+- **Build:** ✅ clean (869 KB JS, 252 KB gzipped, zero errors)
+
+**D4a-fix (Messages layout):** Floating glass cards with proper gap spacing per skill ✅
+
+**Block Feature Fix (Comprehensive):**
+- **Backend:** SearchController.searchUsers() + UserService.getUserProfile() + PostService (getFeed, getFollowingFeed, getUserPosts, getPostById, searchPosts) all now filter blocked users bidirectionally
+- **Frontend:** Profile.jsx now checks block status before allowing profile access; blockService.checkBlockStatus() integrated
+- **Result:** Blocked users cannot be searched, viewed, or access each other's posts/feeds ✅
 - **Build:** ✅ clean build, zero errors (812.30 kB JS, 240.13 kB gzipped)
 
 ## 3. Posts & tương tác — `/api/posts`, `/api/bookmarks`, `/api/comments` (PostController, Like/Bookmark/CommentController)
