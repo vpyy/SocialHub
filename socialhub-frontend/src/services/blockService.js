@@ -20,6 +20,15 @@ const blockService = {
   },
 
   /**
+   * Check if user is blocked (bidirectional)
+   * GET /api/users/{id}/block/status
+   */
+  checkBlockStatus: async (userId) => {
+    const res = await api.get(`/users/${userId}/block/status`)
+    return res.data
+  },
+
+  /**
    * Get all blocked users
    * GET /api/users/me/blocked
    */

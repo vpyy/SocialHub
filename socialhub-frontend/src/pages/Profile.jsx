@@ -171,6 +171,23 @@ export default function Profile() {
 
     try {
       const data = await userService.getUserByUsername(username);
+      
+      // Check if blocked bidirectionally
+      if (currentUser && currentUser.id !== data.id) {
+        try {
+          const blockStatus = await blockService.checkBlockStatus(data.id);
+          if (blockStatus?.isBlocked || blockStatus?.isBlockedBy) {
+            setError(t('profile.blocked') || 'Người dùng không tìm thấy');
+            setProfile(null);
+            setLoading(false);
+            return;
+          }
+        } catch (blockErr) {
+          // If block check fails, continue anyway (profile still accessible)
+          console.warn('Block check failed:', blockErr);
+        }
+      }
+
       setProfile(data);
       setEditForm({
         displayName: data.displayName || "",
@@ -184,7 +201,7 @@ export default function Profile() {
     } finally {
       setLoading(false);
     }
-  }, [username, t]);
+  }, [username, t, currentUser]);
 
   useEffect(() => {
     fetchProfile();
