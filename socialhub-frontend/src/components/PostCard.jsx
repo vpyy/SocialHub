@@ -88,7 +88,7 @@ export default function PostCard({
 
   if (!post || !post.author) {
     return (
-      <article className="card-glass p-4 md:p-6">
+      <article className="bg-white/70 dark:bg-white/10 p-4 md:p-6 rounded-2xl">
         <div className="text-center text-slate-600 dark:text-slate-300 py-8">
           <p>Không thể hiển thị bài viết này</p>
         </div>
@@ -349,14 +349,14 @@ export default function PostCard({
   };
 
   return (
-    <article className={`card-glass ${noBorder ? 'p-3 md:p-4' : 'p-4 md:p-5'}`}>
+    <article className={`bg-white/70 dark:bg-white/10 rounded-2xl ${noBorder ? 'p-3 md:p-4' : 'p-4 md:p-5'}`}>
       {/* Header */}
       <div className="flex items-start justify-between mb-2">
         <div className="flex items-center gap-2.5">
           <img
-            src={post.author?.avatarUrl || 'https://via.placeholder.com/44'}
+            src={post.author?.avatarUrl || ''}
             alt={post.author?.displayName || 'User'}
-            className="w-11 h-11 rounded-full object-cover cursor-pointer hover:opacity-80 transition-opacity"
+            className="w-11 h-11 rounded-full object-cover cursor-pointer hover:opacity-80 transition-opacity bg-gradient-to-br from-indigo-500 to-purple-500"
             onClick={handleProfileClick}
           />
           <div>
@@ -550,9 +550,9 @@ export default function PostCard({
           {/* Comment Input */}
           <div className="flex items-start gap-2.5 mb-3">
             <img
-              src={currentUser.avatarUrl || "https://via.placeholder.com/32"}
+              src={currentUser.avatarUrl || ""}
               alt="You"
-              className="w-8 h-8 rounded-full object-cover"
+              className="w-8 h-8 rounded-full object-cover bg-gradient-to-br from-indigo-500 to-purple-500"
             />
             <div className="flex-1">
               <div className="relative">
@@ -675,9 +675,9 @@ export default function PostCard({
                   disabled={isUpdating}
                   className="w-full p-3 bg-gray-50 text-gray-800 text-base focus:outline-none focus:ring-2 focus:ring-blue-500 rounded-lg border border-gray-200 disabled:opacity-50"
                 >
-                  <option value="PUBLIC">🌍 Công khai - Mọi người có thể xem</option>
-                  <option value="FOLLOWERS">👥 Người theo dõi - Chỉ người theo dõi tôi</option>
-                  <option value="PRIVATE">🔒 Chỉ mình tôi</option>
+                  <option value="PUBLIC">Công khai - Mọi người có thể xem</option>
+                  <option value="FOLLOWERS">Người theo dõi - Chỉ người theo dõi tôi</option>
+                  <option value="PRIVATE">Chỉ mình tôi</option>
                 </select>
               </div>
 

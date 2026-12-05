@@ -222,57 +222,6 @@ public class UserService {
         boolean isFollowing = !isSelf && currentUserId != null
                 && followRepository.existsByFollowerIdAndFollowingId(currentUserId, user.getId());
 
-        // Fetch recent posts
-        List<Post> posts = postRepository.findByAuthorIdOrderByCreatedAtDesc(user.getId(), PageRequest.of(0, 30))
-                .getContent();
-
-        List<Object> postDtos = new ArrayList<>();
-        for (Post p : posts) {
-            // Filter posts based on visibility and viewer
-            boolean canView = false;
-            
-            if (isSelf) {
-                // User can see all their own posts
-                canView = true;
-            } else if ("PUBLIC".equals(p.getVisibility())) {
-                // Everyone can see public posts
-                canView = true;
-            } else if ("FOLLOWERS".equals(p.getVisibility()) && isFollowing) {
-                // Only followers can see FOLLOWERS posts
-                canView = true;
-            } else if ("ONLY_ME".equals(p.getVisibility())) {
-                // Only author can see ONLY_ME posts
-                canView = false;
-            }
-            
-            // Skip if current user cannot view this post
-            if (!canView) {
-                continue;
-            }
-
-            String imageUrl = (p.getMedia() != null && !p.getMedia().isEmpty()) ? p.getMedia().get(0).getUrl() : null;
-            postDtos.add(PostResponseDto.builder()
-                    .id(p.getId())
-                    .author(PostResponseDto.AuthorDto.builder()
-                            .id(user.getId())
-                            .username(user.getUsername())
-                            .displayName(user.getDisplayName())
-                            .avatarUrl(user.getAvatarUrl())
-                            .isVerified(false)
-                            .build())
-                    .content(p.getContent())
-                    .media(p.getMedia())
-                    .imageUrl(imageUrl)
-                    .hashtags(p.getHashtags())
-                    .visibility(p.getVisibility())
-                    .likes(p.getLikeCount())
-                    .comments(p.getCommentCount())
-                    .shares(p.getShareCount())
-                    .createdAt(p.getCreatedAt())
-                    .updatedAt(p.getUpdatedAt())
-                    .build());
-        }
-
         return UserProfileDto.builder()
                 .id(user.getId())
                 .username(user.getUsername())
@@ -290,7 +239,6 @@ public class UserService {
                 .postsCount(postsCount)
                 .isFollowing(isFollowing)
                 .isSelf(isSelf)
-                .posts(postDtos)
                 .build();
     }
 

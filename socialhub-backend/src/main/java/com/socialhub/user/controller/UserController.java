@@ -187,11 +187,7 @@ public class UserController {
     // Existing API compatibility
     // ──────────────────────────────────────────────────────
 
-    /** GET /api/users/username/:username */
-    @GetMapping("/username/{username}")
-    public ResponseEntity<ApiResponse<UserDto>> getByUsername(@PathVariable String username) {
-        return ResponseEntity.ok(ApiResponse.success(userService.getUserByUsername(username), "OK"));
-    }
+    /** Deprecated: Use GET /api/users/{username} instead - which returns UserProfileDto with stats, follow status, and recent posts */
 
     /** GET /api/users/search?q=keyword */
     @GetMapping("/search")

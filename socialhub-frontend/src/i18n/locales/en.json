@@ -40,7 +40,24 @@
     "hideReplies": "Hide replies",
     "loading": "Loading...",
     "notFound": "Not Found",
-    "backToHome": "Back to Home"
+    "backToHome": "Back to Home",
+    "posts": "Posts",
+    "reposts": "Reposts",
+    "repost": "Repost",
+    "unrepost": "Remove repost",
+    "liked": "Liked",
+    "noPosts": "No posts yet",
+    "noPostsOwnMsg": "You haven't posted yet. Share your first thought!",
+    "noPostsOtherMsg": "This user hasn't posted yet",
+    "noReposts": "No reposts yet",
+    "noRepostsOwnMsg": "You haven't reposted anything",
+    "noRepostsOtherMsg": "This user hasn't reposted anything",
+    "noLiked": "No liked posts",
+    "noLikedOwnMsg": "You haven't liked any posts",
+    "noLikedOtherMsg": "This user hasn't liked any posts",
+    "noBookmarks": "No saved posts",
+    "noBookmarksMsg": "Save posts to view them later",
+    "loadMore": "View more posts"
   },
   "profile": {
     "posts": "Posts",
@@ -51,7 +68,38 @@
     "editProfile": "Edit Profile",
     "message": "Message",
     "joinedDate": "Joined",
-    "bio": "Bio"
+    "bio": "Bio",
+    "noBio": "No bio yet",
+    "joinedIn": "Joined in",
+    "recently": "recently",
+    "reposts": "Reposts",
+    "liked": "Liked",
+    "invalidImageType": "Please select a valid image file",
+    "uploadFailed": "Upload failed, please try again",
+    "errorFollowing": "Cannot perform follow action",
+    "errorStartingChat": "Cannot start conversation",
+    "unblockSuccess": "User unblocked",
+    "blockSuccess": "User blocked",
+    "updateError": "Update error: ",
+    "changeAvatar": "Change avatar",
+    "block": "Block user",
+    "unblock": "Unblock user",
+    "displayName": "Display Name",
+    "enterDisplayName": "Enter your display name...",
+    "avatar": "Avatar",
+    "uploadAvatar": "Upload from computer",
+    "imageFormat": "Choose JPG, PNG, WebP from your computer",
+    "avatarUrlPlaceholder": "Or paste avatar image URL...",
+    "cover": "Cover Photo",
+    "uploadCover": "Upload cover from computer",
+    "coverUrlPlaceholder": "Or paste cover image URL...",
+    "bioPlaceholder": "Tell us a bit about yourself...",
+    "noFollowers": "No followers yet",
+    "noFollowersOwnMsg": "When someone follows you, they will appear here",
+    "noFollowersOtherMsg": "No one is following this user yet",
+    "noFollowing": "Not following anyone",
+    "noFollowingMsg": "You haven't followed any users yet. Find and connect with friends!",
+    "noFollowingOtherMsg": "This user is not following anyone yet"
   },
   "auth": {
     "login": "Login",
@@ -65,7 +113,11 @@
     "forgotPassword": "Forgot Password?",
     "noAccount": "Don't have an account?",
     "haveAccount": "Already have an account?",
-    "switchAccount": "Switch Account"
+    "switchAccount": "Switch Account",
+    "changePassword": "Change Password",
+    "changePasswordFailed": "Failed to change password. Please try again.",
+    "addNewAccount": "Add new account",
+    "currentlyUsing": "Currently using"
   },
   "common": {
     "tagline": "The cozy social network",
@@ -85,7 +137,12 @@
     "back": "Back",
     "more": "More",
     "less": "Less",
-    "required": "Field is required"
+    "required": "Field is required",
+    "saving": "Saving...",
+    "remove": "Remove",
+    "processing": "Processing...",
+    "on": "On",
+    "off": "Off"
   },
   "settings": {
     "language": "Language",
@@ -94,11 +151,18 @@
     "lightMode": "Light Mode",
     "notifications": "Notifications",
     "privacy": "Privacy",
-    "account": "Account"
+    "account": "Account",
+    "blocked": "Blocked Users",
+    "changePassword": "Change Password",
+    "display": "Display",
+    "password": "Password",
+    "security": "Security"
   },
-  "language": {
-    "vietnamese": "Tiếng Việt",
-    "english": "English"
+  "bookmarks": {
+    "title": "Saved Posts",
+    "empty": "No saved posts",
+    "emptyDesc": "Save posts to view them later",
+    "remove": "Remove from bookmarks"
   },
   "messages": {
     "createGroup": "Create Group Chat",
@@ -185,7 +249,8 @@
     "youBlockedBanner": "You blocked this user. Unblock to continue messaging.",
     "blockedByBanner": "You have been blocked by this user and cannot send messages.",
     "unblock": "Unblock",
-    "retry": "Retry"
+    "retry": "Retry",
+    "messages": "Messages"
   },
   "discover": {
     "title": "Discover",

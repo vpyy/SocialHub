@@ -40,7 +40,24 @@
     "hideReplies": "Ẩn phản hồi",
     "loading": "Đang tải...",
     "notFound": "Không tìm thấy",
-    "backToHome": "Quay lại trang chủ"
+    "backToHome": "Quay lại trang chủ",
+    "posts": "Bài viết",
+    "reposts": "Đã chia sẻ",
+    "repost": "Đăng lại",
+    "unrepost": "Bỏ đăng lại",
+    "liked": "Đã thích",
+    "noPosts": "Chưa có bài viết nào",
+    "noPostsOwnMsg": "Bạn chưa đăng bài viết nào. Hãy chia sẻ suy nghĩ đầu tiên của bạn!",
+    "noPostsOtherMsg": "Người dùng này chưa đăng bài viết nào",
+    "noReposts": "Chưa có bài viết đã chia sẻ",
+    "noRepostsOwnMsg": "Bạn chưa chia sẻ bài viết nào",
+    "noRepostsOtherMsg": "Người dùng này chưa chia sẻ bài viết nào",
+    "noLiked": "Chưa có bài viết đã thích",
+    "noLikedOwnMsg": "Bạn chưa thích bài viết nào",
+    "noLikedOtherMsg": "Người dùng này chưa thích bài viết nào",
+    "noBookmarks": "Chưa có bài viết đã lưu",
+    "noBookmarksMsg": "Lưu bài viết để xem lại sau",
+    "loadMore": "Xem thêm bài viết"
   },
   "profile": {
     "posts": "Bài viết",
@@ -51,7 +68,38 @@
     "editProfile": "Chỉnh sửa hồ sơ",
     "message": "Nhắn tin",
     "joinedDate": "Đã tham gia",
-    "bio": "Tiểu sử"
+    "bio": "Tiểu sử",
+    "noBio": "Chưa có tiểu sử",
+    "joinedIn": "Tham gia",
+    "recently": "gần đây",
+    "reposts": "Đã chia sẻ",
+    "liked": "Đã thích",
+    "invalidImageType": "Vui lòng chọn một tệp hình ảnh hợp lệ",
+    "uploadFailed": "Upload thất bại, vui lòng thử lại",
+    "errorFollowing": "Không thể thực hiện thao tác follow",
+    "errorStartingChat": "Không thể bắt đầu cuộc trò chuyện",
+    "unblockSuccess": "Đã bỏ chặn người dùng",
+    "blockSuccess": "Đã chặn người dùng",
+    "updateError": "Lỗi cập nhật: ",
+    "changeAvatar": "Thay đổi ảnh đại diện",
+    "block": "Chặn người dùng",
+    "unblock": "Bỏ chặn",
+    "displayName": "Tên hiển thị",
+    "enterDisplayName": "Nhập tên hiển thị của bạn...",
+    "avatar": "Ảnh đại diện",
+    "uploadAvatar": "Tải ảnh từ máy",
+    "imageFormat": "Chọn file JPG, PNG, WebP từ máy tính",
+    "avatarUrlPlaceholder": "Hoặc dán URL ảnh đại diện...",
+    "cover": "Ảnh bìa (Cover)",
+    "uploadCover": "Tải ảnh bìa từ máy",
+    "coverUrlPlaceholder": "Hoặc dán URL ảnh bìa...",
+    "bioPlaceholder": "Giới thiệu đôi nét về bản thân bạn...",
+    "noFollowers": "Chưa có người theo dõi",
+    "noFollowersOwnMsg": "Khi có người theo dõi bạn, họ sẽ xuất hiện tại đây",
+    "noFollowersOtherMsg": "Chưa có ai theo dõi người dùng này",
+    "noFollowing": "Chưa theo dõi ai",
+    "noFollowingMsg": "Bạn chưa theo dõi người dùng nào. Hãy tìm kiếm và kết nối bạn bè!",
+    "noFollowingOtherMsg": "Người dùng này chưa theo dõi ai"
   },
   "auth": {
     "login": "Đăng nhập",
@@ -65,7 +113,11 @@
     "forgotPassword": "Quên mật khẩu?",
     "noAccount": "Chưa có tài khoản?",
     "haveAccount": "Đã có tài khoản?",
-    "switchAccount": "Chuyển tài khoản"
+    "switchAccount": "Chuyển tài khoản",
+    "changePassword": "Thay đổi mật khẩu",
+    "changePasswordFailed": "Thay đổi mật khẩu thất bại. Vui lòng thử lại.",
+    "addNewAccount": "Thêm tài khoản mới",
+    "currentlyUsing": "Đang dùng"
   },
   "common": {
     "tagline": "Mạng xã hội thu nhỏ",
@@ -85,7 +137,12 @@
     "back": "Quay lại",
     "more": "Thêm",
     "less": "Ít hơn",
-    "required": "Yêu cầu bắt buộc"
+    "required": "Yêu cầu bắt buộc",
+    "saving": "Đang lưu...",
+    "remove": "Bỏ",
+    "processing": "Đang xử lý...",
+    "on": "Bật",
+    "off": "Tắt"
   },
   "settings": {
     "language": "Ngôn ngữ",
@@ -94,11 +151,22 @@
     "lightMode": "Chế độ sáng",
     "notifications": "Thông báo",
     "privacy": "Quyền riêng tư",
-    "account": "Tài khoản"
+    "account": "Tài khoản",
+    "display": "Hiển thị",
+    "password": "Mật khẩu",
+    "security": "Bảo mật",
+    "blocked": "Người dùng bị chặn",
+    "changePassword": "Thay đổi mật khẩu"
   },
   "language": {
     "vietnamese": "Tiếng Việt",
     "english": "English"
+  },
+  "bookmarks": {
+    "title": "Bài viết đã lưu",
+    "empty": "Chưa có bài viết nào được lưu",
+    "emptyDesc": "Lưu bài viết để xem lại sau",
+    "remove": "Bỏ lưu"
   },
   "messages": {
     "createGroup": "Tạo nhóm chat",
@@ -185,7 +253,8 @@
     "youBlockedBanner": "Bạn đã chặn người dùng này. Bỏ chặn để tiếp tục nhắn tin.",
     "blockedByBanner": "Bạn đã bị người dùng này chặn và không thể gửi tin nhắn.",
     "unblock": "Bỏ chặn",
-    "retry": "Thử lại"
+    "retry": "Thử lại",
+    "messages": "Tin nhắn"
   },
   "discover": {
     "title": "Khám phá",

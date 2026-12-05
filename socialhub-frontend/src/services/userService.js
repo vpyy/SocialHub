@@ -26,10 +26,10 @@ const userService = {
   },
 
   /**
-   * Get user by username
+   * Get user profile by username (includes stats: postsCount, followersCount, followingCount, follow status)
    */
   getUserByUsername: async (username) => {
-    const response = await apiClient.get(`/users/username/${username}`)
+    const response = await apiClient.get(`/users/${username}`)
     return response.data
   },
 
@@ -86,6 +86,26 @@ const userService = {
    */
   updateCover: async (coverUrl) => {
     const response = await apiClient.put('/users/me/cover', { coverUrl })
+    return response.data
+  },
+
+  /**
+   * Get reposts (shared posts) by a user
+   * @param {string} userId - User ID
+   * @returns {Promise<Array>} Array of repost data
+   */
+  getReposts: async (userId) => {
+    const response = await apiClient.get(`/users/${userId}/reposts`)
+    return response.data
+  },
+
+  /**
+   * Get liked posts by a user
+   * @param {string} userId - User ID
+   * @returns {Promise<Array>} Array of liked post data
+   */
+  getLikedPosts: async (userId) => {
+    const response = await apiClient.get(`/users/${userId}/liked-posts`)
     return response.data
   },
 }

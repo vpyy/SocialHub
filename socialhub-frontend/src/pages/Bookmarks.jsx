@@ -17,6 +17,7 @@ function formatTime(ts) {
 }
 
 function BookmarkCard({ item, onRemove, navigate }) {
+  const { t } = useTranslation()
   const post = item.post
   if (!post) return null
   const image = post.media?.find(m => m.type === 'IMAGE')?.url
@@ -95,7 +96,7 @@ function BookmarkCard({ item, onRemove, navigate }) {
           <button
             onClick={() => onRemove(item.postId)}
             className="p-1.5 rounded-full text-slate-400 dark:text-slate-500 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 transition-colors"
-            title="Bỏ lưu"
+            title={t('bookmarks.remove', { defaultValue: 'Remove from bookmarks' })}
           >
             <Bookmark size={18} className="fill-current" />
           </button>
@@ -162,7 +163,7 @@ export default function Bookmarks() {
     <section className="flex-1 w-full max-w-5xl mx-auto border-x border-white/20 dark:border-white/5 min-h-screen pb-20 flex flex-col">
 
       {/* Header — sticky glass */}
-      <div className="sticky top-0 z-20 bg-white/60 dark:bg-white/5 backdrop-blur-xl border-b border-white/20 dark:border-white/10 px-4 md:px-6 py-3 flex items-center justify-between shrink-0">
+      <div className="sticky top-0 z-20 bg-white/60 dark:bg-white/5 backdrop-blur-xl rounded-2xl border border-white/20 dark:border-white/10 px-4 md:px-6 py-3 flex items-center justify-between shrink-0 mx-4 mt-4">
         <div className="flex items-center gap-2">
           <Bookmark size={20} className="text-indigo-600 dark:text-indigo-400" />
           <h1 className="text-lg font-bold text-slate-900 dark:text-white">{t('nav.bookmarks')}</h1>

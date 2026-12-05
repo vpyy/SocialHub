@@ -4,9 +4,10 @@ import { useTranslation } from 'react-i18next'
 import { motion, useReducedMotion } from 'framer-motion'
 import {
   Search, Send, Plus, Trash2, Edit, Undo2, Pin, Share2, Reply, Settings,
-  Users, Phone, Video, Loader2, X, ChevronDown, MoreVertical, Heart,
+  Users, Phone, Video, Loader2, X, ChevronDown, MoreVertical, Heart, MessageCircle,
   Archive, ArchiveRestore, ShieldCheck, ShieldOff, Camera, Tag, History,
-  PhoneIncoming, PhoneOutgoing, PhoneMissed, Ban, AlertTriangle, RefreshCw
+  PhoneIncoming, PhoneOutgoing, PhoneMissed, Ban, AlertTriangle, RefreshCw,
+  FileText, File, FileVideo, Package
 } from 'lucide-react'
 import chatService from '../services/chatService'
 import userService from '../services/userService'
@@ -703,7 +704,7 @@ function GroupManagementModal({ conversation, currentUserId, nicknames = {}, onO
                       key={user.id}
                       onClick={() => handleAddMember(user.id)}
                       disabled={loading}
-                      className="w-full flex items-center gap-2 p-2 hover:bg-white/40 dark:hover:bg-white/10 rounded-xl transition-colors mb-1"
+                      className="w-full flex items-center gap-2 p-3 bg-white/30 dark:bg-white/10 hover:bg-white/50 dark:hover:bg-white/20 rounded-lg transition-colors mb-1 border border-white/20 dark:border-white/10"
                     >
                       <Avatar src={user.avatarUrl} name={user.displayName} size="xs" />
                       <span className="text-sm text-slate-900 dark:text-slate-100 flex-1 text-left truncate">{user.displayName}</span>
@@ -717,7 +718,7 @@ function GroupManagementModal({ conversation, currentUserId, nicknames = {}, onO
                 const memberIsAdmin = adminIds.includes(member.userId)
                 const memberDisplayName = nicknames[member.userId] || member.displayName
                 return (
-                  <div key={member.userId} className="flex items-center justify-between gap-2 p-2 hover:bg-white/40 dark:hover:bg-white/10 rounded-xl transition-colors">
+                  <div key={member.userId} className="flex items-center justify-between gap-2 p-3 bg-white/40 dark:bg-white/10 hover:bg-white/60 dark:hover:bg-white/20 rounded-xl transition-colors border border-white/20 dark:border-white/10">
                     <div className="flex items-center gap-2.5 flex-1 min-w-0">
                       <Avatar src={member.avatarUrl} name={memberDisplayName} size="xs" />
                       <div className="min-w-0">
@@ -1095,17 +1096,31 @@ function CallHistoryModal({ show, conversationId, currentUserId, onClose, onCall
   )
 }
 
-// Time formatter
-function formatTime(ts) {
+// Time formatter with i18n support
+function formatTime(ts, i18n) {
   if (!ts) return ''
   const d = new Date(ts)
   const now = new Date()
   const diff = now - d
-  if (diff < 60000) return 'Vừa xong'
-  if (diff < 3600000) return `${Math.floor(diff / 60000)}m`
-  if (diff < 86400000) return d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })
-  if (diff < 604800000) return d.toLocaleDateString('vi-VN', { weekday: 'short' })
-  return d.toLocaleDateString('vi-VN')
+  
+  const lang = i18n?.language || 'vi'
+  
+  try {
+    const rtf = new Intl.RelativeTimeFormat(lang, { style: 'short', numeric: 'auto' })
+    
+    if (diff < 60000) return rtf.format(0, 'second') // 'now'
+    if (diff < 3600000) return rtf.format(-Math.floor(diff / 60000), 'minute')
+    if (diff < 86400000) return rtf.format(-Math.floor(diff / 3600000), 'hour')
+    if (diff < 604800000) return rtf.format(-Math.floor(diff / 86400000), 'day')
+    return rtf.format(-Math.floor(diff / 604800000), 'week')
+  } catch (e) {
+    // Fallback if RTF not available
+    if (diff < 60000) return 'Vừa xong'
+    if (diff < 3600000) return `${Math.floor(diff / 60000)}m`
+    if (diff < 86400000) return d.toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' })
+    if (diff < 604800000) return d.toLocaleDateString(lang, { weekday: 'short' })
+    return d.toLocaleDateString(lang)
+  }
 }
 
 // Avatar component
@@ -1132,7 +1147,7 @@ function Avatar({ src, name, size = 'md', online = false }) {
 
 // Conversation Item - WITH MENU
 function ConversationItem({ conv, currentUserId, isActive, onClick, online, onAction, nicknames = {}, isArchivedView = false }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const other = conv.participants?.find(p => p.userId !== currentUserId)
   const nickname = !conv.isGroup && other?.userId ? nicknames[other.userId] : null
   const displayName = conv.isGroup ? conv.groupName : (nickname || other?.displayName || 'User')
@@ -1153,7 +1168,7 @@ function ConversationItem({ conv, currentUserId, isActive, onClick, online, onAc
   }, [showMenu])
 
   return (
-    <div className={`relative flex items-center gap-3 px-4 py-3 hover:bg-white/40 dark:hover:bg-white/10 transition-all border-b border-white/20 dark:border-white/10 group cursor-pointer ${isActive ? 'bg-indigo-100/40 dark:bg-indigo-900/20 border-l-2 border-indigo-400' : ''}`}>
+    <div className={`relative flex items-center gap-3 px-3 py-2.5 rounded-2xl bg-white/50 dark:bg-white/8 hover:bg-white/70 dark:hover:bg-white/12 transition-all border border-white/40 dark:border-white/15 group cursor-pointer ${isActive ? 'bg-white/70 dark:bg-indigo-900/25 ring-1 ring-indigo-400/50' : ''}`}>
       <button onClick={onClick} className="flex-1 flex items-center gap-3 min-w-0">
         <div className="relative shrink-0">
           <Avatar src={avatar} name={displayName} size="md" online={online && !conv.isGroup} />
@@ -1170,7 +1185,7 @@ function ConversationItem({ conv, currentUserId, isActive, onClick, online, onAc
               {conv.isPinned && <Pin size={12} className="text-indigo-500 shrink-0" />}
               <span className="truncate">{displayName}</span>
             </p>
-            <span className="text-xs text-slate-500 dark:text-slate-400 shrink-0 whitespace-nowrap">{formatTime(conv.lastMessageAt)}</span>
+            <span className="text-xs text-slate-500 dark:text-slate-400 shrink-0 whitespace-nowrap">{formatTime(conv.lastMessageAt, i18n)}</span>
           </div>
           <p className={`text-sm truncate text-left w-full ${conv.unreadCount > 0 ? 'text-slate-900 dark:text-slate-200 font-medium' : 'text-slate-600 dark:text-slate-400'}`}>
             {(conv.lastMessage || t('messages.startConversation')).replace(/\n/g, ' ')}
@@ -1748,7 +1763,7 @@ export default function Messages() {
       const msg = res?.data ?? res
       setMessages(prev => { if (prev.find(m => m.id === msg.id)) return prev; lastMessageIdRef.current = msg.id; return [...prev, msg] })
       setConversations(prev => {
-        const updated = prev.map(c => c.id === activeConvId ? { ...c, lastMessage: text || '📎', lastMessageAt: new Date().toISOString() } : c)
+        const updated = prev.map(c => c.id === activeConvId ? { ...c, lastMessage: text || t('messages.attachmentLabel', { defaultValue: 'File' }), lastMessageAt: new Date().toISOString() } : c)
         const i = updated.findIndex(c => c.id === activeConvId)
         if (i > 0) { const [moved] = updated.splice(i, 1); updated.unshift(moved) }
         return updated
@@ -2050,7 +2065,7 @@ export default function Messages() {
 
   const getPresenceLabel = () => {
     if (activeConv?.isGroup) return (activeConv.participants?.length || 0) + ' ' + t('messages.members')
-    if (isOnline) return '🟢 ' + t('messages.online')
+    if (isOnline) return t('messages.online')
     if (otherLastSeen) {
       const diff = Date.now() - new Date(otherLastSeen)
       if (diff < 60000) return t('messages.justActive')
@@ -2058,7 +2073,7 @@ export default function Messages() {
       if (diff < 86400000) return t('messages.activeAgo') + ' ' + Math.floor(diff / 3600000) + 'h'
       return t('messages.activeAgo') + ' ' + Math.floor(diff / 86400000) + 'd'
     }
-    return '⚫ ' + t('messages.offline')
+    return t('messages.offline')
   }
 
   // ── Attachment renderers ──────────────────────────────────────────────
@@ -2068,10 +2083,16 @@ export default function Messages() {
     if (type.startsWith('image/') || type === 'image') {
       return <img src={att.url} alt={att.fileName} className="max-h-24 max-w-[96px] rounded-lg object-cover" />
     }
-    const icon = type.includes('pdf') ? '📄' : type.includes('video') ? '🎬' : type.includes('zip') || type.includes('rar') ? '🗜️' : type.includes('doc') ? '📝' : '📎'
+    const getFileIcon = () => {
+      if (type.includes('pdf')) return <FileText size={28} className="text-red-500" />
+      if (type.includes('video')) return <FileVideo size={28} className="text-indigo-500" />
+      if (type.includes('zip') || type.includes('rar')) return <Package size={28} className="text-amber-500" />
+      if (type.includes('doc') || type.includes('word')) return <FileText size={28} className="text-blue-500" />
+      return <File size={28} className="text-gray-500" />
+    }
     return (
       <div className="flex flex-col items-center justify-center w-20 h-20 bg-white/40 dark:bg-white/10 rounded-lg p-1">
-        <span className="text-2xl">{icon}</span>
+        {getFileIcon()}
         <span className="text-[10px] text-gray-600 dark:text-gray-300 truncate max-w-full mt-0.5">{att.fileName}</span>
       </div>
     )
@@ -2086,10 +2107,16 @@ export default function Messages() {
           if (type.startsWith('image/') || type === 'image') {
             return <a key={i} href={a.url} target="_blank" rel="noopener noreferrer"><img src={a.url} alt={a.fileName} className="max-h-48 max-w-xs rounded-lg object-cover cursor-pointer hover:opacity-90 transition-opacity" /></a>
           }
-          const icon = type.includes('pdf') ? '📄' : type.includes('video') ? '🎬' : type.includes('zip') ? '🗜️' : type.includes('doc') ? '📝' : '📎'
+          const getFileIcon = () => {
+            if (type.includes('pdf')) return <FileText size={16} className="text-red-500" />
+            if (type.includes('video')) return <FileVideo size={16} className="text-indigo-500" />
+            if (type.includes('zip')) return <Package size={16} className="text-amber-500" />
+            if (type.includes('doc') || type.includes('word')) return <FileText size={16} className="text-blue-500" />
+            return <File size={16} className="text-gray-500" />
+          }
           return (
             <a key={i} href={a.url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 px-3 py-2 bg-white/30 hover:bg-white/50 dark:hover:bg-white/20 rounded-lg transition-colors">
-              <span className="text-lg">{icon}</span>
+              {getFileIcon()}
               <span className="text-xs truncate max-w-[120px]">{a.fileName}</span>
             </a>
           )
@@ -2101,10 +2128,10 @@ export default function Messages() {
   // ── Render ────────────────────────────────────────────────────────────
 
   return (
-    <div className="flex h-screen gap-3 p-3 bg-gradient-to-br from-indigo-50 via-pink-50 to-sky-50 dark:from-slate-950 dark:via-indigo-950 dark:to-purple-950 overflow-hidden">
+    <div className="flex h-full min-h-0 gap-4 pl-4 overflow-hidden">
 
       {/* Sidebar - Floating Glass Card */}
-      <div className="w-72 lg:w-80 flex-col bg-white/60 dark:bg-white/5 backdrop-blur-xl border border-white/30 dark:border-white/10 shadow-lg shadow-black/5 rounded-3xl hidden md:flex shrink-0 overflow-hidden">
+      <div className="w-72 lg:w-80 flex-col backdrop-blur-xl rounded-3xl overflow-hidden hidden md:flex shrink-0 border border-white/30 dark:border-white/10 shadow-lg shadow-black/5">
         <div className="p-4 border-b border-white/30 dark:border-white/10">
           <div className="flex items-center justify-between mb-4">
             <h1 className="text-2xl font-bold text-gray-900 dark:text-white">{t('nav.messages')}</h1>
@@ -2164,13 +2191,13 @@ export default function Messages() {
           </div>
         )}
 
-        <div className="flex-1 overflow-y-auto">
+        <div className="flex-1 overflow-y-auto p-2 space-y-1">
           {loadingConvs && <div className="flex justify-center py-8"><Loader2 size={24} className="animate-spin text-indigo-600" /></div>}
           {!loadingConvs && filteredConversations.length === 0 && (
             <div className="flex flex-col items-center justify-center py-12 text-center px-4">
               {convTab === 'archived'
                 ? <Archive size={42} className="text-slate-400 dark:text-slate-600 mb-3" />
-                : <Heart size={48} className="text-slate-300 dark:text-slate-700 mb-3" />
+                : <MessageCircle size={48} className="text-slate-300 dark:text-slate-700 mb-3" />
               }
               <p className="text-sm text-slate-600 dark:text-slate-400">
                 {convTab === 'archived' ? t('messages.noArchivedConversations') : t('messages.noMessages')}
@@ -2190,10 +2217,10 @@ export default function Messages() {
       </div>
 
       {/* Chat area - Floating Glass Card */}
-      <div className="flex-1 flex flex-col bg-white/60 dark:bg-white/5 backdrop-blur-xl border border-white/30 dark:border-white/10 shadow-lg shadow-black/5 rounded-3xl overflow-hidden">
+      <div className="flex-1 flex flex-col backdrop-blur-xl rounded-3xl overflow-hidden border border-white/30 dark:border-white/10 shadow-lg shadow-black/5">
         {!activeConvId ? (
           <div className="flex-1 flex flex-col items-center justify-center text-center px-6">
-            <Heart size={96} className="text-gray-200 dark:text-gray-700 mb-6" />
+            <MessageCircle size={96} className="text-gray-200 dark:text-gray-700 mb-6" />
             <h2 className="text-4xl font-bold text-gray-700 dark:text-gray-300 mb-4">{t('messages.selectChat')}</h2>
             <p className="text-lg text-gray-500 dark:text-gray-400">{t('messages.startChatDesc')}</p>
           </div>
@@ -2272,7 +2299,7 @@ export default function Messages() {
             )}
 
             {/* Messages scroll area */}
-            <div className="flex-1 overflow-y-auto px-4 lg:px-8 py-4 space-y-1" onScroll={e => { const el = e.target; isUserAtBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 120 }}>
+            <div className="h-[500px] overflow-y-auto px-4 lg:px-8 py-4 space-y-1" onScroll={e => { const el = e.target; isUserAtBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 120 }}>
               {loadingMsgs && <div className="flex justify-center py-8"><Loader2 size={32} className="animate-spin text-indigo-600" /></div>}
               {!loadingMsgs && messages.length === 0 && (
                 <div className="flex flex-col items-center justify-center h-full py-16">

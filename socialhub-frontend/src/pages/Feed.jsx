@@ -193,8 +193,8 @@ export default function Feed() {
   return (
     <section className="w-full flex-1 min-w-0 flex flex-col min-h-0 md:h-full pb-20 md:pb-0">
       <div className="flex-1 min-h-0 flex justify-center gap-6">
-        {/* Cột nội dung chính — căn giữa, max-w-2xl */}
-        <div className="w-full max-w-2xl flex flex-col min-h-0 flex-1 md:flex-none md:h-full px-3 sm:px-0">
+        {/* Cột nội dung chính — căn giữa, max-w-3xl */}
+        <div className="w-full max-w-3xl flex flex-col min-h-0 flex-1 md:flex-none md:h-full px-3 sm:px-0">
           {/* Header dính — glass blur */}
           <header className="sticky top-0 z-20 -mx-3 sm:mx-0 mb-4 px-4 sm:px-5 py-3 flex items-center justify-between rounded-none sm:rounded-2xl bg-white/60 dark:bg-white/5 backdrop-blur-xl border-y sm:border border-white/40 dark:border-white/10 shadow-sm">
             <h1 className="text-lg md:text-xl font-bold text-slate-900 dark:text-white truncate mr-3">
@@ -292,7 +292,7 @@ export default function Feed() {
         </div>
 
         {/* Right Sidebar - chỉ hiện màn rộng, nằm cạnh cột giữa */}
-        <aside className="hidden xl:block w-80 shrink-0 py-1">
+        <aside className="hidden xl:block w-64 shrink-0 py-1">
           <div className="glass p-4">
             <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-4">
               Có thể bạn quan tâm

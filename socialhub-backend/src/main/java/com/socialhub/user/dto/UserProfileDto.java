@@ -8,11 +8,10 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.time.Instant;
-import java.util.ArrayList;
-import java.util.List;
 
 /**
- * Public User Profile DTO — contains profile details, stats, follow status, and recent posts.
+ * Public User Profile DTO — contains profile details, stats, and follow status.
+ * Recent posts are loaded separately via GET /api/posts/user/{userId}
  */
 @Data
 @NoArgsConstructor
@@ -41,10 +40,6 @@ public class UserProfileDto {
     // Relationship with currently authenticated user
     private Boolean isFollowing;
     private Boolean isSelf;
-
-    // Recent posts for user profile tab
-    @Builder.Default
-    private List<Object> posts = new ArrayList<>();
 
     @JsonProperty("avatar")
     public String getAvatar() {

@@ -182,7 +182,7 @@ export default function Sidebar({ user, navigate, location }) {
   }
 
   return (
-    <aside className="w-64 flex-shrink-0 hidden md:flex flex-col justify-between p-4 glass-strong z-30 select-none overflow-y-auto custom-scrollbar">
+    <aside className="w-64 fixed left-3 top-3 bottom-3 h-auto flex-shrink-0 hidden md:flex flex-col justify-between overflow-y-auto custom-scrollbar glass-strong z-30 select-none p-4 rounded-r-3xl">
       <div className="flex flex-col gap-5">
         {/* Logo */}
         <Link to="/" className="flex items-center gap-3 px-3 py-2 cursor-pointer hover:opacity-80 transition-opacity">
@@ -276,7 +276,7 @@ export default function Sidebar({ user, navigate, location }) {
                 className="flex items-center gap-2.5 px-3 py-2 text-sm font-medium text-slate-700 dark:text-slate-300 hover:bg-white/50 dark:hover:bg-white/10 rounded-lg transition-colors"
               >
                 <span className="material-symbols-outlined text-slate-600 dark:text-slate-400">switch_account</span>
-                <span>Chuyển tài khoản</span>
+                <span>{t('auth.switchAccount')}</span>
               </button>
               <div className="h-px bg-white/40 dark:bg-white/10 my-1"></div>
               <button
@@ -284,7 +284,7 @@ export default function Sidebar({ user, navigate, location }) {
                 className="flex items-center gap-2.5 px-3 py-2 text-sm font-medium text-red-600 dark:text-red-400 hover:bg-red-500/10 rounded-lg transition-colors w-full"
               >
                 <span className="material-symbols-outlined">logout</span>
-                <span>Đăng xuất</span>
+                <span>{t('auth.logout')}</span>
               </button>
             </motion.div>
           )}
@@ -295,7 +295,7 @@ export default function Sidebar({ user, navigate, location }) {
       <Modal
         open={showSwitchAccountModal}
         onClose={() => setShowSwitchAccountModal(false)}
-        title="Chuyển tài khoản"
+        title={t('auth.switchAccount')}
       >
         <div className="space-y-2">
           {savedAccounts
@@ -322,14 +322,14 @@ export default function Sidebar({ user, navigate, location }) {
                 </div>
                 {account.id === user?.id && (
                   <span className="text-xs font-medium text-indigo-600 dark:text-indigo-400 bg-indigo-500/15 px-2 py-1 rounded-md">
-                    Đang dùng
+                    {t('auth.currentlyUsing')}
                   </span>
                 )}
                 {account.id !== user?.id && (
                   <button
                     onClick={(e) => handleRemoveAccount(account.id, e)}
                     className="p-1.5 text-slate-400 hover:text-red-500 hover:bg-red-500/10 rounded-full transition-colors"
-                    title="Xóa tài khoản"
+                    title={t('common.delete')}
                   >
                     <X size={18} />
                   </button>
@@ -343,7 +343,7 @@ export default function Sidebar({ user, navigate, location }) {
             className="w-full mt-4 flex items-center justify-center gap-2 p-3 border-2 border-dashed border-slate-300/60 dark:border-white/20 rounded-xl hover:border-indigo-500 hover:bg-indigo-500/10 transition-all text-slate-600 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400"
           >
             <Plus size={18} />
-            <span className="font-medium">Thêm tài khoản mới</span>
+            <span className="font-medium">{t('auth.addNewAccount')}</span>
           </button>
         </div>
       </Modal>

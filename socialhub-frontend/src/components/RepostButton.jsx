@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Repeat2 } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import postService from "../services/postService";
 
 export default function RepostButton({
@@ -8,6 +9,7 @@ export default function RepostButton({
   isReposted = false,
   onRepostChange,
 }) {
+  const { t } = useTranslation();
   const [count, setCount] = useState(shareCount);
   const [isRepostedState, setIsRepostedState] = useState(isReposted);
   const [loading, setLoading] = useState(false);
@@ -47,7 +49,7 @@ export default function RepostButton({
       className={`flex items-center justify-center gap-1.5 px-1 py-1.5 rounded-xl hover:bg-emerald-500/10 transition-colors ${
         isRepostedState ? "text-emerald-500" : "text-slate-600 dark:text-slate-400 hover:text-emerald-500"
       }`}
-      title={isRepostedState ? "Bỏ đăng lại" : "Đăng lại"}
+      title={isRepostedState ? t('post.unrepost') : t('post.repost')}
     >
       {loading ? (
         <span className="inline-block w-5 h-5 border-2 border-current border-t-transparent rounded-full animate-spin"></span>

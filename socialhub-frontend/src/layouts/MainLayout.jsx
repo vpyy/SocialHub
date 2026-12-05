@@ -23,7 +23,7 @@ export default function MainLayout() {
 
   if (isLoading) {
     return (
-      <div className="w-full h-screen flex items-center justify-center">
+      <div className="w-full h-dvh flex items-center justify-center">
         <BackgroundLayer />
         <div className="w-8 h-8 border-4 border-indigo-300 dark:border-indigo-700 border-t-indigo-600 dark:border-t-indigo-400 rounded-full animate-spin" />
       </div>
@@ -36,18 +36,20 @@ export default function MainLayout() {
   }
 
   return (
-    <div className="w-full min-h-screen">
+    <div className="w-full h-dvh flex flex-col">
       <BackgroundLayer />
 
-      {/* Mobile: header glass nổi; Desktop: không cần (Sidebar có search) */}
+      {/* Mobile: header glass nổi; Desktop: hidden (Sidebar có search) */}
       <div className="md:hidden">
         <Header user={currentUser} />
       </div>
 
-      <div className="w-full md:h-screen flex flex-col md:flex-row min-w-0 md:gap-0 md:p-3">
+      {/* Main layout: Sidebar + Content */}
+      <div className="flex-1 flex flex-col md:flex-row min-w-0 md:gap-0 md:p-3 md:ml-[calc(16rem+1.5rem)] md:mr-3">
         <Sidebar user={currentUser} navigate={navigate} location={location} />
 
-        <main className="flex-1 min-w-0 md:h-full overflow-hidden pb-20 md:pb-0">
+        {/* Main content region: single scrollable area */}
+        <main className="flex-1 min-w-0 h-full overflow-y-auto">
           <Outlet />
         </main>
       </div>

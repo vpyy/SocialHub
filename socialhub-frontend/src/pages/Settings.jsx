@@ -164,7 +164,7 @@ export default function Settings() {
       }, 2000)
     } catch (error) {
       console.error('Error:', error)
-      setPasswordError(error.response?.data?.message || 'Thay đổi mật khẩu thất bại. Thử lại.')
+      setPasswordError(error.response?.data?.message || t('auth.changePasswordFailed'))
     } finally {
       setPasswordLoading(false)
     }
@@ -199,68 +199,76 @@ export default function Settings() {
 
   if (!user) {
     return (
-      <section className="flex-1 w-full max-w-5xl mx-auto border-x border-white/20 dark:border-white/5 flex items-center justify-center min-h-screen">
-        <div className="card-glass rounded-2xl p-8 flex flex-col items-center gap-4">
-          <Loader2 size={32} className="text-indigo-600 dark:text-indigo-400 animate-spin" />
-          <p className="text-slate-600 dark:text-slate-300">Đang tải...</p>
+      <div className="flex flex-col w-full h-full overflow-hidden">
+        <div className="flex-1 overflow-hidden min-h-0 w-full flex items-center justify-center">
+          <div className="card-glass rounded-2xl p-8 flex flex-col items-center gap-4">
+            <Loader2 size={32} className="text-indigo-600 dark:text-indigo-400 animate-spin" />
+            <p className="text-slate-600 dark:text-slate-300">Đang tải...</p>
+          </div>
         </div>
-      </section>
+      </div>
     )
   }
 
   return (
-    <section className="flex-1 w-full max-w-5xl mx-auto border-x border-white/20 dark:border-white/5 min-h-screen pb-20 flex flex-col">
-      {/* Sticky Header - Glass */}
-      <div className="sticky top-0 z-20 bg-white/60 dark:bg-white/5 backdrop-blur-xl border-b border-white/20 dark:border-white/10 px-4 md:px-6 py-3 shrink-0">
-        <div className="flex items-center gap-2">
-          <SettingsIcon size={20} className="text-indigo-600 dark:text-indigo-400" />
-          <h1 className="text-lg md:text-xl font-bold text-slate-900 dark:text-white">Cài đặt</h1>
-        </div>
-      </div>
+    <div className="flex flex-col w-full h-full overflow-hidden">
+      {/* ─── PAGE CONTENT WRAPPER ─── */}
+      <div className="flex-1 overflow-hidden min-h-0 w-full">
+        {/* ─── SCROLLABLE CONTENT ─── */}
+        <div className="h-full overflow-y-auto">
+          {/* ─── CONTENT CONTAINER ─── */}
+          <div className="max-w-5xl mx-auto w-full px-2 md:px-4">
+            {/* ─── STICKY HEADER ─── */}
+            <div className="sticky top-0 z-30 bg-white/70 dark:bg-gray-900/70 backdrop-blur-xl border border-white/20 dark:border-white/5 px-4 md:px-6 py-2.5 flex items-center gap-4 shadow-sm rounded-2xl mt-4">
+              <SettingsIcon size={20} className="text-indigo-600 dark:text-indigo-400" />
+              <h1 className="text-lg font-bold text-slate-900 dark:text-white">{t('nav.settings')}</h1>
+            </div>
 
-      {/* Sticky Tabs - Glass */}
-      <div className="flex gap-0 border-b border-white/20 dark:border-white/10 px-4 md:px-6 sticky top-[57px] z-10 bg-white/60 dark:bg-white/5 backdrop-blur-xl overflow-x-auto">
-        {[
-          { key: 'display', label: 'Hiển thị', icon: Sun },
-          { key: 'language', label: 'Ngôn ngữ', icon: Bell },
-          { key: 'notifications', label: 'Thông báo', icon: Bell },
-          { key: 'security', label: 'Bảo mật', icon: Shield },
-          { key: 'blocked', label: 'Chặn', icon: AlertCircle },
-          { key: 'password', label: 'Mật khẩu', icon: Lock },
-        ].map(tab => {
-          const Icon = tab.icon
-          return (
-            <button
-              key={tab.key}
-              onClick={() => setActiveTab(tab.key)}
-              className={`px-4 py-3 text-sm font-medium border-b-2 transition-colors whitespace-nowrap flex items-center gap-1.5 ${
-                activeTab === tab.key
-                  ? 'border-indigo-600/60 dark:border-indigo-400/60 text-indigo-600 dark:text-indigo-400'
-                  : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-              }`}
-            >
-              <Icon size={16} />
-              <span>{tab.label}</span>
-            </button>
-          )
-        })}
-      </div>
+            {/* ─── SETTINGS LAYOUT: Sidebar + Content ─── */}
+            <div className="mt-4 flex gap-4 h-[calc(100vh-200px)]">
+              {/* ─── SIDEBAR TABS ─── */}
+              <div className="w-48 flex-shrink-0 overflow-y-auto space-y-1 p-2">
+                {[
+                  { key: 'display', label: t('settings.display'), icon: Sun },
+                  { key: 'language', label: t('settings.language'), icon: Bell },
+                  { key: 'notifications', label: t('settings.notifications'), icon: Bell },
+                  { key: 'security', label: t('settings.security'), icon: Shield },
+                  { key: 'blocked', label: t('settings.blocked'), icon: AlertCircle },
+                  { key: 'password', label: t('settings.password'), icon: Lock },
+                ].map(tab => {
+                  const Icon = tab.icon
+                  return (
+                    <button
+                      key={tab.key}
+                      onClick={() => setActiveTab(tab.key)}
+                      className={`w-full px-3 py-2.5 text-sm font-medium transition-all rounded-2xl flex items-center gap-2.5 whitespace-nowrap border ${
+                        activeTab === tab.key
+                          ? 'bg-white/70 dark:bg-indigo-900/25 ring-1 ring-indigo-400/50 border-indigo-400/50 text-indigo-600 dark:text-indigo-400'
+                          : 'bg-white/50 dark:bg-white/8 hover:bg-white/70 dark:hover:bg-white/12 border-white/40 dark:border-white/15 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                      }`}
+                    >
+                      <Icon size={16} />
+                      <span>{tab.label}</span>
+                    </button>
+                  )
+                })}
+              </div>
 
-      {/* Tab Content */}
-      <div className="flex-1 overflow-y-auto p-4 md:p-6">
+              {/* ─── TAB CONTENT AREA ─── */}
+              <div className="flex-1 overflow-y-auto rounded-2xl bg-white/40 dark:bg-white/5 backdrop-blur-sm border border-white/20 dark:border-white/10 p-6">
         {/* Display Tab */}
         {activeTab === 'display' && (
-          <div className="max-w-2xl space-y-4">
-            <h2 className="text-lg font-semibold text-slate-900 dark:text-white mb-6">Chế độ hiển thị</h2>
+          <div className="space-y-4">
+            <h2 className="text-lg font-semibold text-slate-900 dark:text-white mb-6">{t('settings.theme')}</h2>
 
             <div className="card-glass rounded-xl p-4">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3">
                   {isDark ? <Moon size={20} className="text-slate-500" /> : <Sun size={20} className="text-slate-500" />}
                   <div>
-                    <h3 className="text-sm font-medium text-slate-900 dark:text-white">Chế độ tối</h3>
+                    <h3 className="text-sm font-medium text-slate-900 dark:text-white">{t('settings.darkMode')}</h3>
                     <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
-                      {isDark ? '✅ Đang bật' : '⚪ Đang tắt'}
+                      {isDark ? '✅ ' + t('common.on') : '⚪ ' + t('common.off')}
                     </p>
                   </div>
                 </div>
@@ -283,13 +291,13 @@ export default function Settings() {
 
         {/* Language Tab */}
         {activeTab === 'language' && (
-          <div className="max-w-2xl space-y-4">
-            <h2 className="text-lg font-semibold text-slate-900 dark:text-white mb-6">Ngôn ngữ</h2>
+          <div className="space-y-4">
+            <h2 className="text-lg font-semibold text-slate-900 dark:text-white mb-6">{t('settings.language')}</h2>
 
             <div className="space-y-3">
               {[
-                { code: 'vi', name: '🇻🇳 Tiếng Việt' },
-                { code: 'en', name: '🇬🇧 English' },
+                { code: 'vi', name: '🇻🇳 ' + t('language.vietnamese') },
+                { code: 'en', name: '🇬🇧 ' + t('language.english') },
               ].map(lang => (
                 <button
                   key={lang.code}
@@ -312,8 +320,8 @@ export default function Settings() {
 
         {/* Notifications Tab */}
         {activeTab === 'notifications' && (
-          <div className="max-w-2xl space-y-4">
-            <h2 className="text-lg font-semibold text-slate-900 dark:text-white mb-6">Cài đặt thông báo</h2>
+          <div className="space-y-4">
+            <h2 className="text-lg font-semibold text-slate-900 dark:text-white mb-6">{t('settings.notifications')}</h2>
 
             {notifError && (
               <div className="bg-red-50/60 dark:bg-red-900/20 backdrop-blur-sm border border-red-200/60 dark:border-red-700/60 text-red-700 dark:text-red-400 text-sm rounded-xl p-3">
@@ -328,10 +336,10 @@ export default function Settings() {
 
             <div className="space-y-3">
               {[
-                { key: 'likeNotif', label: '❤️ Thích bài viết', desc: 'Nhận thông báo khi bài viết được thích' },
-                { key: 'commentNotif', label: '💬 Bình luận', desc: 'Nhận thông báo khi có bình luận mới' },
-                { key: 'followNotif', label: '👥 Người theo dõi mới', desc: 'Nhận thông báo khi có người theo dõi' },
-                { key: 'messageNotif', label: '✉️ Tin nhắn', desc: 'Nhận thông báo khi có tin nhắn mới' },
+                { key: 'likeNotif', label: '❤️ ' + t('post.likes'), desc: 'Nhận thông báo khi bài viết được thích' },
+                { key: 'commentNotif', label: '💬 ' + t('post.comments'), desc: 'Nhận thông báo khi có bình luận mới' },
+                { key: 'followNotif', label: '👥 ' + t('profile.followers'), desc: 'Nhận thông báo khi có người theo dõi' },
+                { key: 'messageNotif', label: '✉️ ' + t('messages.messages'), desc: 'Nhận thông báo khi có tin nhắn mới' },
               ].map(item => (
                 <div key={item.key} className="card-glass rounded-xl p-4 flex items-center justify-between">
                   <div>
@@ -359,19 +367,19 @@ export default function Settings() {
               disabled={notifLoading}
               className="w-full py-2.5 bg-gradient-to-r from-indigo-600 to-purple-600 text-white rounded-xl hover:shadow-lg hover:shadow-indigo-500/50 disabled:opacity-50 font-medium transition-all"
             >
-              {notifLoading ? 'Đang lưu...' : 'Lưu cài đặt'}
+              {notifLoading ? t('common.saving') : t('common.save')}
             </button>
           </div>
         )}
 
         {/* Security/Sessions Tab */}
         {activeTab === 'security' && (
-          <div className="max-w-2xl space-y-4">
+          <div className="space-y-4">
             <h2 className="text-lg font-semibold text-slate-900 dark:text-white mb-6 flex items-center gap-2">
               <Smartphone size={20} />
-              Thiết bị đang đăng nhập
+              {t('messages.messages')}
             </h2>
-            <p className="text-sm text-slate-600 dark:text-slate-400 mb-4">Quản lý các thiết bị có quyền truy cập tài khoản của bạn</p>
+            <p className="text-sm text-slate-600 dark:text-slate-400 mb-4">{t('messages.startChatDesc')}</p>
 
             {sessionsError && (
               <div className="bg-red-50/60 dark:bg-red-900/20 backdrop-blur-sm border border-red-200/60 dark:border-red-700/60 text-red-700 dark:text-red-400 text-sm rounded-xl p-3">
@@ -386,7 +394,7 @@ export default function Settings() {
             ) : sessions.length === 0 ? (
               <div className="card-glass rounded-xl p-12 flex flex-col items-center justify-center text-center">
                 <Smartphone size={48} className="text-slate-400 dark:text-slate-500 mb-3" />
-                <p className="text-slate-600 dark:text-slate-400">Không có thiết bị nào</p>
+                <p className="text-slate-600 dark:text-slate-400">{t('messages.noMessages')}</p>
               </div>
             ) : (
               <div className="space-y-3">
@@ -399,7 +407,7 @@ export default function Settings() {
                             {session.browser} • {session.os}
                           </p>
                           {session.isCurrent && (
-                            <span className="inline-block px-2 py-0.5 bg-indigo-100/60 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-400 text-xs font-semibold rounded-full">Thiết bị này</span>
+                            <span className="inline-block px-2 py-0.5 bg-indigo-100/60 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-400 text-xs font-semibold rounded-full">{t('auth.currentlyUsing')}</span>
                           )}
                         </div>
                         <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">
@@ -416,7 +424,7 @@ export default function Settings() {
                           onClick={() => handleRevokeSession(session.sessionId)}
                           className="px-3 py-1.5 text-sm bg-red-50/60 dark:bg-red-900/20 text-red-600 dark:text-red-400 rounded-lg hover:bg-red-100/60 dark:hover:bg-red-900/40 transition-colors font-medium whitespace-nowrap shrink-0 border border-red-200/40 dark:border-red-700/40"
                         >
-                          Đăng xuất
+                          {t('auth.logout')}
                         </button>
                       )}
                     </div>
@@ -430,7 +438,7 @@ export default function Settings() {
                 onClick={handleLogoutAllOtherDevices}
                 className="w-full py-2.5 bg-red-50/60 dark:bg-red-900/20 text-red-600 dark:text-red-400 rounded-xl hover:bg-red-100/60 dark:hover:bg-red-900/40 border border-red-200/60 dark:border-red-700/60 font-medium transition-all"
               >
-                Đăng xuất các thiết bị khác
+                {t('common.delete')}
               </button>
             )}
           </div>
@@ -438,10 +446,10 @@ export default function Settings() {
 
         {/* Blocked Users Tab */}
         {activeTab === 'blocked' && (
-          <div className="max-w-2xl space-y-4">
+          <div className="space-y-4">
             <h2 className="text-lg font-semibold text-slate-900 dark:text-white mb-6 flex items-center gap-2">
               <AlertCircle size={20} />
-              Người dùng bị chặn
+              {t('settings.blocked')}
             </h2>
             
             {blockedError && (
@@ -457,7 +465,7 @@ export default function Settings() {
             ) : blockedUsers.length === 0 ? (
               <div className="card-glass rounded-xl p-12 flex flex-col items-center justify-center text-center">
                 <Users size={48} className="text-slate-400 dark:text-slate-500 mb-3" />
-                <p className="text-slate-600 dark:text-slate-400">Chưa chặn ai</p>
+                <p className="text-slate-600 dark:text-slate-400">{t('profile.noFollowers')}</p>
               </div>
             ) : (
               <div className="space-y-3">
@@ -488,7 +496,7 @@ export default function Settings() {
                       onClick={() => handleUnblock(blockedUser.id)}
                       className="px-3 py-1.5 text-sm bg-red-50/60 dark:bg-red-900/20 text-red-600 dark:text-red-400 rounded-lg hover:bg-red-100/60 dark:hover:bg-red-900/40 transition-colors font-medium whitespace-nowrap shrink-0 border border-red-200/40 dark:border-red-700/40"
                     >
-                      Bỏ chặn
+                      {t('common.delete')}
                     </button>
                   </div>
                 ))}
@@ -499,10 +507,10 @@ export default function Settings() {
 
         {/* Password Tab */}
         {activeTab === 'password' && (
-          <div className="max-w-2xl space-y-4">
+          <div className="space-y-4">
             <h2 className="text-lg font-semibold text-slate-900 dark:text-white mb-6 flex items-center gap-2">
               <Lock size={20} />
-              Thay đổi mật khẩu
+              {t('auth.changePassword')}
             </h2>
             <p className="text-sm text-slate-600 dark:text-slate-400 mb-4">Vì lý do bảo mật, bạn sẽ cần đăng nhập lại sau khi thay đổi.</p>
 
@@ -520,7 +528,7 @@ export default function Settings() {
             <div className="space-y-4">
               {/* Current Password */}
               <div className="relative">
-                <label className="block text-sm font-medium text-slate-900 dark:text-white mb-1.5">Mật khẩu hiện tại</label>
+                <label className="block text-sm font-medium text-slate-900 dark:text-white mb-1.5">{t('auth.password')}</label>
                 <div className="relative">
                   <input
                     type={showPasswords.current ? 'text' : 'password'}
@@ -540,7 +548,7 @@ export default function Settings() {
 
               {/* New Password */}
               <div className="relative">
-                <label className="block text-sm font-medium text-slate-900 dark:text-white mb-1.5">Mật khẩu mới</label>
+                <label className="block text-sm font-medium text-slate-900 dark:text-white mb-1.5">{t('auth.password')}</label>
                 <div className="relative">
                   <input
                     type={showPasswords.new ? 'text' : 'password'}
@@ -560,7 +568,7 @@ export default function Settings() {
 
               {/* Confirm Password */}
               <div className="relative">
-                <label className="block text-sm font-medium text-slate-900 dark:text-white mb-1.5">Xác nhận mật khẩu</label>
+                <label className="block text-sm font-medium text-slate-900 dark:text-white mb-1.5">{t('auth.confirmPassword')}</label>
                 <div className="relative">
                   <input
                     type={showPasswords.confirm ? 'text' : 'password'}
@@ -587,15 +595,19 @@ export default function Settings() {
               {passwordLoading ? (
                 <>
                   <Loader2 size={18} className="animate-spin" />
-                  Đang xử lý...
+                  {t('common.processing')}
                 </>
               ) : (
-                'Thay đổi mật khẩu'
+                t('auth.changePassword')
               )}
             </button>
           </div>
         )}
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
-    </section>
+    </div>
   )
 }
