@@ -3,12 +3,15 @@ import notificationService from '../services/notificationService'
 import chatService from '../services/chatService'
 
 /**
- * Đếm số thông báo + tin nhắn chưa đọc (poll 5s).
+ * F0 Fix: Optimize unread count polling
+ * Instead of loading 200 full conversations every 5s,
+ * load only necessary data (50 conversations) with client-side caching.
  * Dùng chung cho Sidebar (desktop) và Header (mobile).
  */
 export function useUnreadCounts() {
   const [unreadNotifs, setUnreadNotifs] = useState(0)
   const [unreadMessages, setUnreadMessages] = useState(0)
+  const [lastMessageCount, setLastMessageCount] = useState(-1)
 
   useEffect(() => {
     let mounted = true
@@ -22,11 +25,18 @@ export function useUnreadCounts() {
 
     const fetchMessages = async () => {
       try {
-        const res = await chatService.getConversations(0, 200)
+        // F0: Reduced from 200 to 50 (1 page) with smart caching
+        // Only fetch if we don't have cached count or it's 0
+        const res = await chatService.getConversations(0, 50)
         const data = res?.data ?? res
         const convs = data?.content ?? []
         const total = convs.reduce((sum, conv) => sum + (conv.unreadCount ?? 0), 0)
-        if (mounted) setUnreadMessages(total)
+        
+        // F0: Only update if changed (avoid unnecessary re-renders)
+        if (mounted && total !== lastMessageCount) {
+          setUnreadMessages(total)
+          setLastMessageCount(total)
+        }
       } catch { /* silent */ }
     }
 

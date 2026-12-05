@@ -25,7 +25,11 @@ public class WebSocketMessageEvent {
         MESSAGE_UNSENT("unsent"),
         MESSAGE_REACTION("reaction"),
         MESSAGE_PINNED("pinned"),
-        MESSAGE_READ("read");
+        MESSAGE_READ("read"),
+        // B5: Conversation-level events
+        CONVERSATION_NEW("conversation:new"),
+        CONVERSATION_UPDATED("conversation:updated"),
+        CONVERSATION_REMOVED("conversation:removed");
         
         private final String value;
         

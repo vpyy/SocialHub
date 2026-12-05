@@ -121,7 +121,7 @@ class ChatControllerTest extends AbstractApiTest {
     // ══════════════════════════════════════════════════════════════════════════
 
     @Test
-    @DisplayName("POST /conversations/group — 201 creates group conversation")
+    @DisplayName("POST /conversations/group — 201 creates group conversation with explicit groupName")
     void createGroup_201() throws Exception {
         Map<String, Object> body = Map.of(
                 "groupName", "Test Group",
@@ -133,7 +133,44 @@ class ChatControllerTest extends AbstractApiTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(body)))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.data.group", is(true)));
+                .andExpect(jsonPath("$.data.isGroup", is(true)))
+                .andExpect(jsonPath("$.data.groupName", is("Test Group")));
+    }
+
+    @Test
+    @DisplayName("POST /conversations/group — 201 auto-generates groupName from member display names when empty")
+    void createGroup_201_autoName() throws Exception {
+        // B8: Empty groupName should be auto-generated from first 3 members' display names
+        Map<String, Object> body = Map.of(
+                "groupName", "",  // Empty
+                "memberIds", List.of(pairB.user().getId(), pairC.user().getId())
+        );
+
+        mockMvc.perform(post("/api/conversations/group")
+                        .header("Authorization", "Bearer " + pairA.token())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(body)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.isGroup", is(true)))
+                // B8: groupName should be auto-generated from member names
+                .andExpect(jsonPath("$.data.groupName", notNullValue()))
+                .andExpect(jsonPath("$.data.groupName", not(emptyString())));
+    }
+
+    @Test
+    @DisplayName("POST /conversations/group — 400 when less than 2 members (B8: min 2 + creator = 3 total)")
+    void createGroup_400_tooFewMembers() throws Exception {
+        // B8: Requires minimum 2 members + creator = 3 total
+        Map<String, Object> body = Map.of(
+                "groupName", "Invalid Group",
+                "memberIds", List.of(pairB.user().getId())  // Only 1 member + creator = 2 total
+        );
+
+        mockMvc.perform(post("/api/conversations/group")
+                        .header("Authorization", "Bearer " + pairA.token())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(body)))
+                .andExpect(status().isBadRequest());
     }
 
     @Test

@@ -18,5 +18,8 @@ public interface UserConversationSettingsRepository extends MongoRepository<User
     
     List<UserConversationSettings> findByUserIdAndIsArchived(String userId, boolean isArchived);
     
+    // Lấy settings cho nhiều hội thoại cùng lúc (optimize B3)
+    List<UserConversationSettings> findByUserIdAndConversationIdIn(String userId, List<String> conversationIds);
+    
     void deleteByConversationId(String conversationId);
 }

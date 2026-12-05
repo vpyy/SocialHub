@@ -20,9 +20,12 @@ public interface ConversationRepository extends MongoRepository<Conversation, St
     Page<Conversation> findByParticipantIdsContainingOrderByLastMessageAtDesc(
             String userId, Pageable pageable);
 
-    // Tìm conversation 1-1 giữa 2 user cụ thể
-    @Query("{ 'participantIds': { $all: [?0, ?1], $size: 2 } }")
+    // Tìm conversation 1-1 giữa 2 user cụ thể (loại nhóm)
+    @Query("{ 'participantIds': { $all: [?0, ?1], $size: 2 }, 'isGroup': false }")
     Optional<Conversation> findDirectConversation(String userIdA, String userIdB);
+
+    // B9: Find 1-1 conversation by directKey (unique index)
+    Optional<Conversation> findByDirectKey(String directKey);
 
     // Lấy tất cả conversation IDs mà user tham gia
     // Dùng cho PresenceService để tìm ai cần nhận broadcast presence

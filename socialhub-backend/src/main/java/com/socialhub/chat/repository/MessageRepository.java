@@ -49,4 +49,7 @@ public interface MessageRepository extends MongoRepository<Message, String> {
     // Tìm kiếm tin nhắn theo nội dung
     Page<Message> findByConversationIdAndContentContainingIgnoreCaseOrderByCreatedAtDesc(
             String conversationId, String query, Pageable pageable);
+
+    // B4: Đếm tin chưa đọc cho NHÓM (dùng readBy map)
+    // Dành cho việc sử dụng custom query sau này nếu cần optimize
 }

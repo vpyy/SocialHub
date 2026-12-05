@@ -36,14 +36,18 @@ app:
   jwtSecret: ${JWT_SECRET:dev-secret-key-change-in-production-12345678901234567890}
   jwtExpirationMs: ${JWT_EXPIRATION_MS:86400000}
   websocket:
-    allowed-origins: ${WEBSOCKET_ALLOWED_ORIGINS:http://localhost:5173,http://localhost:5174,http://localhost:3000}
+    allowed-origins: ${WEBSOCKET_ALLOWED_ORIGINS:http://localhost:5173,http://localhost:5174,http://localhost:3000,http://192.168.1.2:5173,http://192.168.1.2:5174}
   mail:
     from: ${MAIL_FROM:noreply@socialhub.local}
   frontend:
-    base-url: ${FRONTEND_BASE_URL:http://localhost:5173}
+    base-url: ${FRONTEND_BASE_URL:http://192.168.1.2:5173}
   oauth:
     google:
       client-id: ${GOOGLE_CLIENT_ID:}
+  # B9: Migration configuration
+  migration:
+    direct-key-enabled: ${DIRECT_KEY_MIGRATION_ENABLED:false}
+    direct-key-dry-run: ${DIRECT_KEY_MIGRATION_DRY_RUN:true}
 
 # WebRTC ICE Configuration
 webrtc:
@@ -56,6 +60,7 @@ webrtc:
 
 # Server Configuration
 server:
+  address: 0.0.0.0
   port: 8080
   servlet:
     multipart:
@@ -70,11 +75,6 @@ server:
     include-stacktrace: never
     include-exception: false
 
-# File Upload Configuration
-file:
-  upload:
-    dir: uploads
-    base-url: http://localhost:8080/uploads
 
 # Logging
 logging:
@@ -98,6 +98,11 @@ management:
   health:
     mongo:
       enabled: true
+# File Upload Configuration
+file:
+  upload:
+    dir: uploads
+    base-url: http://192.168.1.2:8080/uploads
 
 # Swagger / OpenAPI
 springdoc:

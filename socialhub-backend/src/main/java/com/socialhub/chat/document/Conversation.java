@@ -40,6 +40,14 @@ public class Conversation {
     @Builder.Default
     private List<String> participantIds = new ArrayList<>();
 
+    /**
+     * B9: Unique key for 1-1 direct conversations (sorted userIds with ":").
+     * Example: "userId1:userId2" (both IDs sorted alphabetically)
+     * Indexed with unique=true, sparse=true to allow multiple groups but enforce 1-1 uniqueness
+     */
+    @Indexed(unique = true, sparse = true)
+    private String directKey;  // null for group chats, "id1:id2" for 1-1
+
     /** Group chat info */
     private boolean isGroup;  // true for group, false for 1-1 chat
     private String groupName;

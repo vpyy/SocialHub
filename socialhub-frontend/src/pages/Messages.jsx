@@ -301,7 +301,13 @@ function CreateGroupModal({ onClose, onCreated, allUsers, currentUserId, convers
     try {
       const res = await chatService.uploadAttachment(file)
       const data = res?.data ?? res
-      if (data?.url) setGroupAvatarUrl(data.url)
+      console.log('[Avatar Upload] Response:', res)
+      console.log('[Avatar Upload] Data:', data)
+      console.log('[Avatar Upload] URL:', data?.url)
+      if (data?.url) {
+        setGroupAvatarUrl(data.url)
+        console.log('[Avatar Upload] Set URL:', data.url)
+      }
     } catch (err) {
       console.error('Failed to upload group avatar:', err)
       alert(t('common.error'))
@@ -316,18 +322,29 @@ function CreateGroupModal({ onClose, onCreated, allUsers, currentUserId, convers
       alert(t('common.required'))
       return
     }
-    if (selectedMembers.length < 1) {
-      alert(t('common.required'))
+    if (selectedMembers.length < 3) {
+      alert(`${t('messages.minimumMembers')} 3`)
       return
     }
 
+    console.log('[CreateGroup] Payload:', {
+      groupName: groupName.trim(),
+      memberIds: selectedMembers,
+      groupAvatarUrl: groupAvatarUrl || null
+    })
+
     setLoading(true)
     try {
-      const res = await chatService.createGroup({
+      const payload = {
         groupName: groupName.trim(),
-        memberIds: selectedMembers,
-        ...(groupAvatarUrl ? { groupAvatarUrl } : {})
-      })
+        memberIds: selectedMembers
+      }
+      if (groupAvatarUrl) {
+        payload.groupAvatarUrl = groupAvatarUrl
+      }
+      console.log('[CreateGroup] Final Payload:', payload)
+      const res = await chatService.createGroup(payload)
+      console.log('[CreateGroup] Response:', res)
       const newConv = res.data ?? res
       onCreated?.(newConv)
       onClose?.()
@@ -396,6 +413,26 @@ function CreateGroupModal({ onClose, onCreated, allUsers, currentUserId, convers
               />
             </div>
 
+            {/* Selected Members as Chips */}
+            {selectedMembers.length > 0 && (
+              <div className="flex flex-wrap gap-2 p-2 bg-white/30 dark:bg-white/5 rounded-xl mb-3">
+                {selectedMembers.map(memberId => {
+                  const member = allUsers.find(u => u.id === memberId)
+                  return member ? (
+                    <button
+                      key={memberId}
+                      onClick={() => toggleMember(memberId)}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-indigo-100/70 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300 rounded-full text-xs font-medium hover:bg-indigo-200/70 dark:hover:bg-indigo-800/40 transition-colors group"
+                    >
+                      <Avatar src={member.avatarUrl} name={member.displayName} size="xs" />
+                      <span className="max-w-[100px] truncate">{member.displayName}</span>
+                      <X size={14} className="ml-0.5 opacity-60 group-hover:opacity-100" />
+                    </button>
+                  ) : null
+                })}
+              </div>
+            )}
+
             <div className="space-y-1.5 max-h-48 overflow-y-auto">
               {filteredUsers.length === 0 ? (
                 <p className="text-sm text-slate-600 dark:text-slate-400 text-center py-4">
@@ -440,7 +477,7 @@ function CreateGroupModal({ onClose, onCreated, allUsers, currentUserId, convers
           </button>
           <button
             onClick={handleCreate}
-            disabled={loading || uploadingAvatar || !groupName.trim() || selectedMembers.length < 1}
+            disabled={loading || uploadingAvatar || !groupName.trim() || selectedMembers.length < 3}
             className="flex-1 px-4 py-2 bg-gradient-to-r from-indigo-600 to-purple-600 text-white rounded-xl hover:scale-[1.02] hover:shadow-lg hover:shadow-indigo-400/30 disabled:opacity-50 font-medium transition-all"
           >
             {loading ? '...' : t('messages.create')}
@@ -1151,7 +1188,8 @@ function ConversationItem({ conv, currentUserId, isActive, onClick, online, onAc
   const other = conv.participants?.find(p => p.userId !== currentUserId)
   const nickname = !conv.isGroup && other?.userId ? nicknames[other.userId] : null
   const displayName = conv.isGroup ? conv.groupName : (nickname || other?.displayName || 'User')
-  const avatar = conv.isGroup ? conv.groupAvatarUrl : other?.avatarUrl
+  // For group, prefer groupAvatarUrl, fallback to first participant avatar
+  const avatar = conv.isGroup ? (conv.groupAvatarUrl || conv.participants?.[0]?.avatarUrl) : other?.avatarUrl
   const [showMenu, setShowMenu] = useState(false)
   const menuRef = useRef(null)
 
@@ -2248,7 +2286,7 @@ export default function Messages() {
             {/* Header */}
             <div className="bg-white/60 dark:bg-white/5 backdrop-blur-xl border-b border-white/20 dark:border-white/10 px-4 lg:px-8 py-3 flex items-center justify-between sticky top-0 z-10 shrink-0">
               <div className="flex items-center gap-3 flex-1 min-w-0">
-                <Avatar src={activeConv?.isGroup ? activeConv?.groupAvatarUrl : otherUser?.avatarUrl} name={activeConv?.isGroup ? activeConv?.groupName : (otherNickname || otherUser?.displayName)} size="md" online={isOnline && !activeConv?.isGroup} />
+                <Avatar src={activeConv?.isGroup ? (activeConv?.groupAvatarUrl || activeConv?.participants?.[0]?.avatarUrl) : otherUser?.avatarUrl} name={activeConv?.isGroup ? activeConv?.groupName : (otherNickname || otherUser?.displayName)} size="md" online={isOnline && !activeConv?.isGroup} />
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
                     <p className="font-semibold text-slate-900 dark:text-slate-100 truncate">

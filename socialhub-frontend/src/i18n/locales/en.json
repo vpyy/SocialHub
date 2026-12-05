@@ -169,6 +169,7 @@
     "groupName": "Group Name",
     "enterGroupName": "Enter group name...",
     "selectMembers": "Select Members",
+    "minimumMembers": "Minimum members required:",
     "searchUsers": "Search users",
     "noUsersFound": "No users found",
     "noUsersToAdd": "No users to add yet",

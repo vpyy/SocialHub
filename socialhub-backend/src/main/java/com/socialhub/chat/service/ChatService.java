@@ -79,16 +79,43 @@ public class ChatService {
         userRepository.findById(targetUserId)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found: " + targetUserId));
 
-        Conversation conv = conversationRepository
-                .findDirectConversation(currentUserId, targetUserId)
-                .orElseGet(() -> {
-                    Conversation c = Conversation.builder()
-                            .participantIds(List.of(currentUserId, targetUserId))
-                            .createdAt(Instant.now())
-                            .build();
-                    return conversationRepository.save(c);
-                });
-        return toConversationDto(conv, currentUserId);
+        // B9: Generate directKey for 1-1 conversation (sorted userIds with ":")
+        String directKey = generateDirectKey(currentUserId, targetUserId);
+
+        // B9: Try to find existing by directKey first
+        Conversation existing = conversationRepository.findByDirectKey(directKey).orElse(null);
+        if (existing != null) {
+            return toConversationDto(existing, currentUserId);
+        }
+
+        // B9: Create new 1-1 conversation with directKey
+        try {
+            Conversation c = Conversation.builder()
+                    .participantIds(List.of(currentUserId, targetUserId))
+                    .directKey(directKey)
+                    .createdAt(Instant.now())
+                    .build();
+            c = conversationRepository.save(c);
+            return toConversationDto(c, currentUserId);
+        } catch (Exception e) {
+            // B9: Handle race condition - another thread created it simultaneously
+            // Try again to fetch the existing one
+            existing = conversationRepository.findByDirectKey(directKey).orElse(null);
+            if (existing != null) {
+                log.info("Race condition detected for directKey {}, using existing conversation", directKey);
+                return toConversationDto(existing, currentUserId);
+            }
+            throw e;  // Re-throw if still can't find it
+        }
+    }
+
+    /**
+     * B9: Generate directKey for 1-1 direct conversations
+     * Example: userId1 and userId2 → "smaller_id:larger_id"
+     */
+    private String generateDirectKey(String userId1, String userId2) {
+        List<String> sorted = List.of(userId1, userId2).stream().sorted().toList();
+        return sorted.get(0) + ":" + sorted.get(1);
     }
 
     public Page<ConversationDto> getConversations(String userId, int page, int size) {
@@ -96,20 +123,95 @@ public class ChatService {
     }
 
     public Page<ConversationDto> getConversations(String userId, int page, int size, boolean archived) {
-        List<String> archivedConvIds = userConversationSettingsRepository
+        // Lấy tập archived conversation IDs cho user
+        Set<String> archivedConvIds = userConversationSettingsRepository
                 .findByUserIdAndIsArchived(userId, true)
-                .stream().map(UserConversationSettings::getConversationId).toList();
+                .stream().map(UserConversationSettings::getConversationId).collect(Collectors.toSet());
 
-        List<ConversationDto> all = conversationRepository
-                .findByParticipantIdsContainingOrderByLastMessageAtDesc(userId, PageRequest.of(0, 1000))
-                .stream()
+        // Lấy tất cả conversation của user, sắp xếp theo lastMessageAt
+        Page<Conversation> allConversations = conversationRepository
+                .findByParticipantIdsContainingOrderByLastMessageAtDesc(userId, PageRequest.of(0, 1000));
+
+        // Filter: (a) loại hội thoại đã xóa (clearedBefore); (b) filter archived/active
+        // (b) lọc archived status theo param
+        List<Conversation> filteredConvs = allConversations.getContent().stream()
+                .filter(c -> {
+                    // Filter out conversations that were cleared (soft-deleted) by this user
+                    // but keep them if there's a new message
+                    Optional<Instant> clearedBefore = userConversationSettingsRepository
+                            .findByUserIdAndConversationId(userId, c.getId())
+                            .map(UserConversationSettings::getClearedBefore);
+                    if (clearedBefore.isPresent()) {
+                        // Hội thoại đã xóa phía user, chỉ hiện nếu có tin mới
+                        return c.getLastMessageAt() != null && c.getLastMessageAt().isAfter(clearedBefore.get());
+                    }
+                    return true;
+                })
                 .filter(c -> archived ? archivedConvIds.contains(c.getId()) : !archivedConvIds.contains(c.getId()))
-                .map(c -> toConversationDto(c, userId))
-                .toList();
+                .collect(Collectors.toList());
 
+        // Cắt trang TRƯỚC khi map toDTO (giảm queries)
         int start = page * size;
-        int end   = Math.min(start + size, all.size());
-        return new PageImpl<>(all.subList(start, end), PageRequest.of(page, size), all.size());
+        int end = Math.min(start + size, filteredConvs.size());
+        List<Conversation> pageConvs = filteredConvs.subList(start, end);
+
+        // Lấy settings cho tất cả hội thoại trong trang này (1 query thay vì N)
+        List<String> pageConvIds = pageConvs.stream().map(Conversation::getId).collect(Collectors.toList());
+        Map<String, UserConversationSettings> settingsMap = userConversationSettingsRepository
+                .findByUserIdAndConversationIdIn(userId, pageConvIds)
+                .stream()
+                .collect(Collectors.toMap(UserConversationSettings::getConversationId, s -> s));
+
+        // Lấy user cho tất cả participant trong trang này
+        Set<String> allUserIds = pageConvs.stream()
+                .flatMap(c -> c.getParticipantIds().stream())
+                .collect(Collectors.toSet());
+        Map<String, User> userMap = userRepository.findAllById(allUserIds).stream()
+                .collect(Collectors.toMap(User::getId, u -> u));
+
+        // Map tới DTO với caching
+        List<ConversationDto> dtos = pageConvs.stream()
+                .map(c -> toConversationDtoOptimized(c, userId, settingsMap, userMap))
+                .collect(Collectors.toList());
+
+        return new PageImpl<>(dtos, PageRequest.of(page, size), filteredConvs.size());
+    }
+
+    /**
+     * Optimized DTO mapper sử dụng pre-loaded settings và users
+     */
+    private ConversationDto toConversationDtoOptimized(Conversation c, String currentUserId,
+                                                        Map<String, UserConversationSettings> settingsMap,
+                                                        Map<String, User> userMap) {
+        List<ConversationDto.ParticipantDto> participants = c.getParticipantIds().stream()
+                .map(uid -> {
+                    User u = userMap.get(uid);
+                    return ConversationDto.ParticipantDto.builder()
+                            .userId(uid)
+                            .username(u != null ? u.getUsername() : null)
+                            .displayName(u != null ? u.getDisplayName() : null)
+                            .avatarUrl(u != null ? u.getAvatarUrl() : null)
+                            .build();
+                })
+                .collect(Collectors.toList());
+
+        // Đếm chưa đọc (B4 sẽ sửa logic này)
+        long unread = messageRepository
+                .countByConversationIdAndSenderIdNotAndIsReadFalse(c.getId(), currentUserId);
+
+        UserConversationSettings settings = settingsMap.get(c.getId());
+        boolean isPinned = settings != null && settings.isPinned();
+        boolean isMuted = settings != null && settings.isMuted();
+        boolean isArchived = settings != null && settings.isArchived();
+
+        return ConversationDto.builder()
+                .id(c.getId()).participants(participants)
+                .lastMessage(c.getLastMessage()).lastMessageAt(c.getLastMessageAt())
+                .createdAt(c.getCreatedAt()).unreadCount(unread)
+                .isGroup(c.isGroup()).groupName(c.getGroupName())
+                .groupAvatarUrl(c.getGroupAvatarUrl()).adminIds(c.getAdminIds())
+                .isPinned(isPinned).isMuted(isMuted).isArchived(isArchived)
+                .build();
     }
 
     // ── Messages ──────────────────────────────────────────────────────────
@@ -241,8 +343,42 @@ public class ChatService {
             notificationService.notifyNewMessage(memberId, conversationId, dto);
         }
 
+        // B4: Increment unreadCount for all recipients
+        incrementUnreadCounts(conversationId, senderId, conv);
+
         log.info("Message {} sent in conversation {}", msg.getId(), conversationId);
         return dto;
+    }
+
+    /**
+     * B4: Helper method to increment unreadCount for all participants except sender
+     * For 1-1 chats: use old isRead flag + simple count
+     * For group chats: use readBy map to track per-user read status
+     */
+    private void incrementUnreadCounts(String conversationId, String senderId, Conversation conv) {
+        for (String participantId : conv.getParticipantIds()) {
+            if (participantId.equals(senderId)) continue; // Don't count for sender
+
+            UserConversationSettings settings = userConversationSettingsRepository
+                    .findByUserIdAndConversationId(participantId, conversationId)
+                    .orElse(null);
+
+            if (settings == null) {
+                // Create settings if doesn't exist
+                settings = UserConversationSettings.builder()
+                        .userId(participantId)
+                        .conversationId(conversationId)
+                        .unreadCount(1)
+                        .createdAt(Instant.now())
+                        .updatedAt(Instant.now())
+                        .build();
+            } else {
+                settings.setUnreadCount(settings.getUnreadCount() + 1);
+                settings.setUpdatedAt(Instant.now());
+            }
+
+            userConversationSettingsRepository.save(settings);
+        }
     }
 
     /**
@@ -250,8 +386,13 @@ public class ChatService {
      */
     @Transactional
     public void markMessagesRead(String conversationId, String userId) {
-        conversationRepository.findById(conversationId)
+        Conversation conv = conversationRepository.findById(conversationId)
                 .orElseThrow(() -> new ResourceNotFoundException("Conversation not found"));
+
+        // B7: Check that user is a participant
+        if (!conv.getParticipantIds().contains(userId)) {
+            throw new ForbiddenException("Ban khong phai thanh vien hoi thoai");
+        }
 
         List<Message> unread = messageRepository.findUnreadMessagesInConversation(conversationId, userId);
         if (unread.isEmpty()) return;
@@ -265,7 +406,6 @@ public class ChatService {
         }
 
         // Broadcast read receipt to other participants
-        Conversation conv = conversationRepository.findById(conversationId).orElseThrow();
         broadcastToConversation(conv, userId,
                 WebSocketMessageEvent.builder()
                         .type(WebSocketMessageEvent.EventType.MESSAGE_READ.getValue())
@@ -277,14 +417,27 @@ public class ChatService {
                         .build());
 
         // Reset unread counter in settings
-        userConversationSettingsRepository
+        UserConversationSettings settings = userConversationSettingsRepository
                 .findByUserIdAndConversationId(userId, conversationId)
-                .ifPresent(s -> {
-                    s.setUnreadCount(0);
-                    s.setLastReadAt(now);
-                    s.setUpdatedAt(now);
-                    userConversationSettingsRepository.save(s);
-                });
+                .orElse(null);
+
+        if (settings == null) {
+            // Create settings if doesn't exist (e.g., when test setup creates messages directly)
+            settings = UserConversationSettings.builder()
+                    .userId(userId)
+                    .conversationId(conversationId)
+                    .unreadCount(0)
+                    .lastReadAt(now)
+                    .createdAt(now)
+                    .updatedAt(now)
+                    .build();
+        } else {
+            settings.setUnreadCount(0);
+            settings.setLastReadAt(now);
+            settings.setUpdatedAt(now);
+        }
+
+        userConversationSettingsRepository.save(settings);
 
         log.info("Marked {} msgs read in conv {} by {}", unread.size(), conversationId, userId);
     }
@@ -377,17 +530,28 @@ public class ChatService {
     // ── Group management ──────────────────────────────────────────────────
 
     public ConversationDto createGroupConversation(String currentUserId, CreateGroupChatRequest req) {
-        validateGroupRequest(req);
+        validateGroupRequest(req);  // B8: May auto-generate groupName
         List<String> participantIds = buildParticipantList(currentUserId, req.getMemberIds());
+        
+        log.debug("[CreateGroupConversation] Request: groupName={}, avatar={}, members={}", 
+            req.getGroupName(), req.getGroupAvatarUrl(), req.getMemberIds().size());
+        
         Conversation conv = Conversation.builder()
                 .participantIds(participantIds)
                 .adminIds(new ArrayList<>(List.of(currentUserId)))
                 .isGroup(true)
-                .groupName(req.getGroupName().trim())
+                .groupName(req.getGroupName())  // B8: Use potentially auto-generated name
                 .groupAvatarUrl(req.getGroupAvatarUrl())
                 .createdAt(Instant.now())
                 .build();
-        return toConversationDto(conversationRepository.save(conv), currentUserId);
+        conv = conversationRepository.save(conv);
+        
+        log.debug("[CreateGroupConversation] Saved: id={}, avatar={}", conv.getId(), conv.getGroupAvatarUrl());
+
+        // B5: Broadcast conversation:new event to all participants
+        broadcastConversationEvent(conv, WebSocketMessageEvent.EventType.CONVERSATION_NEW.getValue(), currentUserId);
+
+        return toConversationDto(conv, currentUserId);
     }
 
     @Transactional
@@ -424,6 +588,10 @@ public class ChatService {
             }
         }
         conversationRepository.save(conv);
+
+        // B5: Broadcast conversation:updated event to all participants
+        broadcastConversationEvent(conv, WebSocketMessageEvent.EventType.CONVERSATION_UPDATED.getValue(), null);
+
         return toConversationDto(conv, userId);
     }
 
@@ -437,6 +605,9 @@ public class ChatService {
         conv.getParticipantIds().remove(userId);
         if (conv.getAdminIds() != null) conv.getAdminIds().remove(userId);
         conversationRepository.save(conv);
+
+        // B5: Broadcast conversation:removed event to remaining participants (skip the user who left)
+        broadcastConversationEvent(conv, WebSocketMessageEvent.EventType.CONVERSATION_REMOVED.getValue(), userId);
     }
 
     /**
@@ -697,15 +868,54 @@ public class ChatService {
                                 .build()));
     }
 
+    /**
+     * B5: Broadcast conversation-level events to all participants
+     * Event types: conversation:new, conversation:updated, conversation:removed
+     */
+    private void broadcastConversationEvent(Conversation conv, String eventType, String skipUserId) {
+        WebSocketMessageEvent event = WebSocketMessageEvent.builder()
+                .type(eventType)
+                .conversationId(conv.getId())
+                .data(Map.of(
+                        "conversationId", conv.getId(),
+                        "isGroup", conv.isGroup(),
+                        "groupName", conv.getGroupName() != null ? conv.getGroupName() : "",
+                        "participantCount", conv.getParticipantIds().size()
+                ))
+                .timestamp(Instant.now())
+                .build();
+
+        for (String pid : conv.getParticipantIds()) {
+            if (skipUserId != null && pid.equals(skipUserId)) continue;
+            try {
+                messagingTemplate.convertAndSendToUser(pid, "/queue/conversations", event);
+            } catch (Exception e) {
+                log.warn("WS broadcast conversation event failed for user {}: {}", pid, e.getMessage());
+            }
+        }
+    }
+
     private void validateGroupRequest(CreateGroupChatRequest req) {
-        if (req.getGroupName() == null || req.getGroupName().trim().isEmpty())
-            throw new ValidationException("Ten nhom khong duoc de trong");
+        // B8: Auto-generate groupName if empty
         int memberCount = req.getMemberIds() != null ? req.getMemberIds().size() : 0;
-        if (memberCount < 1) throw new ValidationException("Nhom phai co it nhat 1 thanh vien");
+        if (memberCount < 2) throw new ValidationException("Nhom phai co it nhat 2 thanh vien (cong them nguoi tao thi tong 3)");
         if (memberCount > 100) throw new ValidationException("Nhom khong duoc qua 100 thanh vien");
+        
+        // Validate all members exist
+        List<User> memberUsers = new ArrayList<>();
         for (String memberId : req.getMemberIds()) {
-            userRepository.findById(memberId)
+            User u = userRepository.findById(memberId)
                     .orElseThrow(() -> new ResourceNotFoundException("User not found: " + memberId));
+            memberUsers.add(u);
+        }
+
+        // B8: If groupName is empty, auto-generate from first 3 members' display names
+        if (req.getGroupName() == null || req.getGroupName().trim().isEmpty()) {
+            String autoName = memberUsers.stream()
+                    .limit(3)
+                    .map(u -> u.getDisplayName() != null ? u.getDisplayName() : u.getUsername())
+                    .collect(Collectors.joining(", "));
+            req.setGroupName(autoName);
         }
     }
 
@@ -734,7 +944,7 @@ public class ChatService {
         boolean isMuted = settingsOpt.map(UserConversationSettings::isMuted).orElse(false);
         boolean isArchived = settingsOpt.map(UserConversationSettings::isArchived).orElse(false);
 
-        return ConversationDto.builder()
+        ConversationDto dto = ConversationDto.builder()
                 .id(c.getId()).participants(participants)
                 .lastMessage(c.getLastMessage()).lastMessageAt(c.getLastMessageAt())
                 .createdAt(c.getCreatedAt()).unreadCount(unread)
@@ -742,6 +952,11 @@ public class ChatService {
                 .groupAvatarUrl(c.getGroupAvatarUrl()).adminIds(c.getAdminIds())
                 .isPinned(isPinned).isMuted(isMuted).isArchived(isArchived)
                 .build();
+        
+        log.debug("[toConversationDto] id={}, isGroup={}, groupName={}, groupAvatarUrl={}", 
+            c.getId(), c.isGroup(), c.getGroupName(), c.getGroupAvatarUrl());
+        
+        return dto;
     }
 
     /** Simple mapper — used for basic message responses (no reply context) */

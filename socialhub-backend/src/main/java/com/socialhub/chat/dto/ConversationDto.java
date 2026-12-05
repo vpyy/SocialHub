@@ -1,6 +1,7 @@
 package com.socialhub.chat.dto;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -23,14 +24,18 @@ public class ConversationDto {
     private long unreadCount;
     
     // Group chat info
+    @JsonProperty("isGroup")
     private boolean isGroup;
     private String groupName;
     private String groupAvatarUrl;
     private List<String> adminIds;
 
     // Per-user settings
+    @JsonProperty("isPinned")
     private boolean isPinned;
+    @JsonProperty("isMuted")
     private boolean isMuted;
+    @JsonProperty("isArchived")
     private boolean isArchived;
 
     @Data

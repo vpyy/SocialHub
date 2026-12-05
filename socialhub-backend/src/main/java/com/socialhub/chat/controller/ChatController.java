@@ -29,7 +29,14 @@ public class ChatController {
             @AuthenticationPrincipal String userId,
             @Valid @RequestBody CreateGroupChatRequest req) {
 
+        log.debug("[createGroup] Request received: groupName={}, members={}, avatarUrl={}", 
+            req.getGroupName(), req.getMemberIds().size(), req.getGroupAvatarUrl());
+
         ConversationDto dto = chatService.createGroupConversation(userId, req);
+        
+        log.debug("[createGroup] Response: id={}, groupName={}, avatarUrl={}", 
+            dto.getId(), dto.getGroupName(), dto.getGroupAvatarUrl());
+
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponse.success(dto, "Nhóm đã được tạo"));
     }
