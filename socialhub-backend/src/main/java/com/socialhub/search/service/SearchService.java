@@ -31,37 +31,90 @@ public class SearchService {
         private final UserService userService;
 
         /**
-         * Search users by keyword (display name or username), filtering out blocked users
+         * Search users by keyword (display name or username), filtering out blocked
+         * users
+         * Results are sorted by relevance: exact match > starts with > contains
          */
         public List<UserDto> searchUsers(String keyword, String currentUserId) {
                 log.info("Searching users with keyword: {} (current user: {})", keyword, currentUserId);
-                List<User> results = userRepository.searchByKeyword(keyword);
-                
-                // If not authenticated, return all results
+
+                // Get raw results from database
+                List<User> results = userRepository.searchByKeywordSorted(keyword);
+
+                // If not authenticated, sort and return all results
                 if (currentUserId == null) {
-                        return results.stream().map(userService::toDto).collect(Collectors.toList());
+                        return sortUsersByRelevance(results, keyword).stream()
+                                        .map(userService::toDto)
+                                        .collect(Collectors.toList());
                 }
-                
+
                 // Get current user's blocked users and users who blocked current user
                 Set<String> blockedByMe = userService.getBlockedUserIds(currentUserId);
                 Set<String> blockedMeUsers = userService.getUsersWhoBlockedMeIds(currentUserId);
-                
-                // Filter out blocked users
-                return results.stream()
-                        .filter(user -> !blockedByMe.contains(user.getId()) && !blockedMeUsers.contains(user.getId()))
-                        .map(userService::toDto)
-                        .collect(Collectors.toList());
+
+                // Filter out blocked users and sort by relevance
+                return sortUsersByRelevance(results, keyword).stream()
+                                .filter(user -> !user.getId().equals(currentUserId)) // Exclude self
+                                .filter(user -> !blockedByMe.contains(user.getId())
+                                                && !blockedMeUsers.contains(user.getId()))
+                                .map(userService::toDto)
+                                .collect(Collectors.toList());
         }
 
         /**
-         * Search users by keyword (display name or username) — deprecated, use searchUsers(keyword, currentUserId)
+         * Sort users by relevance to search keyword
+         * Priority: exact match > starts with > contains
+         */
+        private List<User> sortUsersByRelevance(List<User> users, String keyword) {
+                String lowerKeyword = keyword.toLowerCase();
+
+                return users.stream().sorted((u1, u2) -> {
+                        String displayName1 = (u1.getDisplayName() != null ? u1.getDisplayName() : "").toLowerCase();
+                        String username1 = (u1.getUsername() != null ? u1.getUsername() : "").toLowerCase();
+                        String displayName2 = (u2.getDisplayName() != null ? u2.getDisplayName() : "").toLowerCase();
+                        String username2 = (u2.getUsername() != null ? u2.getUsername() : "").toLowerCase();
+
+                        // Calculate match score (higher = better match)
+                        int score1 = calculateMatchScore(displayName1, username1, lowerKeyword);
+                        int score2 = calculateMatchScore(displayName2, username2, lowerKeyword);
+
+                        return Integer.compare(score2, score1); // Descending order (best match first)
+                }).collect(Collectors.toList());
+        }
+
+        /**
+         * Calculate match score for a user
+         * Returns: 100 for exact match, 50 for starts with, 10 for contains
+         */
+        private int calculateMatchScore(String displayName, String username, String keyword) {
+                // Exact match (highest priority)
+                if (displayName.equals(keyword) || username.equals(keyword)) {
+                        return 100;
+                }
+
+                // Starts with (second priority)
+                if (displayName.startsWith(keyword) || username.startsWith(keyword)) {
+                        return 50;
+                }
+
+                // Contains (lowest priority)
+                if (displayName.contains(keyword) || username.contains(keyword)) {
+                        return 10;
+                }
+
+                return 0;
+        }
+
+        /**
+         * Search users by keyword (display name or username) — deprecated, use
+         * searchUsers(keyword, currentUserId)
          */
         @Deprecated
         public List<UserDto> searchUsers(String keyword) {
                 log.warn("searchUsers(keyword) called without currentUserId — blocked users will not be filtered");
                 return userRepository.searchByKeyword(keyword).stream()
-                        .map(userService::toDto)
-                        .collect(Collectors.toList());
+                                .map(userService::toDto)
+                                .collect(Collectors.toList());
         }
 
         /**
@@ -103,7 +156,8 @@ public class SearchService {
                 Set<String> blockedMeUsers = userService.getUsersWhoBlockedMeIds(currentUserId);
 
                 return posts.stream()
-                                .filter(post -> !blockedByMe.contains(post.getAuthorId()) && !blockedMeUsers.contains(post.getAuthorId()))
+                                .filter(post -> !blockedByMe.contains(post.getAuthorId())
+                                                && !blockedMeUsers.contains(post.getAuthorId()))
                                 .map(post -> convertPostToDto(post, currentUserId))
                                 .filter(dto -> dto != null)
                                 .collect(Collectors.toList());
@@ -148,5 +202,60 @@ public class SearchService {
                                 .createdAt(post.getCreatedAt())
                                 .updatedAt(post.getUpdatedAt())
                                 .build();
+        }
+
+        /**
+         * Get trending hashtags (most used in recent posts)
+         * Returns list of hashtags with their post count
+         */
+        public List<TrendingHashtagDto> getTrendingHashtags(int limit) {
+                log.info("Getting trending hashtags (limit: {})", limit);
+
+                // Get all public posts and extract hashtags
+                List<Post> recentPosts = postRepository.findTop1000ByVisibilityOrderByCreatedAtDesc("PUBLIC");
+
+                // Count hashtag occurrences
+                java.util.Map<String, Long> hashtagCounts = recentPosts.stream()
+                                .filter(post -> post.getHashtags() != null && !post.getHashtags().isEmpty())
+                                .flatMap(post -> post.getHashtags().stream())
+                                .collect(Collectors.groupingBy(
+                                                tag -> tag.toLowerCase(),
+                                                Collectors.counting()));
+
+                // Sort by count and return top N
+                return hashtagCounts.entrySet().stream()
+                                .sorted((e1, e2) -> Long.compare(e2.getValue(), e1.getValue()))
+                                .limit(limit)
+                                .map(entry -> new TrendingHashtagDto(entry.getKey(), entry.getValue()))
+                                .collect(Collectors.toList());
+        }
+
+        /**
+         * DTO for trending hashtag
+         */
+        public static class TrendingHashtagDto {
+                private String hashtag;
+                private Long postCount;
+
+                public TrendingHashtagDto(String hashtag, Long postCount) {
+                        this.hashtag = hashtag;
+                        this.postCount = postCount;
+                }
+
+                public String getHashtag() {
+                        return hashtag;
+                }
+
+                public void setHashtag(String hashtag) {
+                        this.hashtag = hashtag;
+                }
+
+                public Long getPostCount() {
+                        return postCount;
+                }
+
+                public void setPostCount(Long postCount) {
+                        this.postCount = postCount;
+                }
         }
 }

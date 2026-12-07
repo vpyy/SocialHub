@@ -25,18 +25,20 @@ public class PostDto {
     private String authorUsername;
     private String authorDisplayName;
     private String authorAvatarUrl;
-    
+
     private String content;
     private List<MediaItemDto> media;
     private List<String> hashtags;
     private String visibility;
-    
+
     private long likeCount;
     private long commentCount;
+    private long repostCount;
     private long shareCount;
-    
+
     private boolean likedByCurrentUser;
-    
+    private boolean repostedByCurrentUser;
+
     private Instant createdAt;
     private Instant updatedAt;
 
@@ -45,7 +47,7 @@ public class PostDto {
     @AllArgsConstructor
     @Builder
     public static class MediaItemDto {
-        private String type;  // IMAGE or VIDEO
+        private String type; // IMAGE or VIDEO
         private String url;
     }
 }

@@ -5,12 +5,12 @@ import postService from "../services/postService";
 
 export default function RepostButton({
   postId,
-  shareCount = 0,
+  repostCount = 0,
   isReposted = false,
   onRepostChange,
 }) {
   const { t } = useTranslation();
-  const [count, setCount] = useState(shareCount);
+  const [count, setCount] = useState(repostCount);
   const [isRepostedState, setIsRepostedState] = useState(isReposted);
   const [loading, setLoading] = useState(false);
 
@@ -26,7 +26,7 @@ export default function RepostButton({
 
       if (data && data.reposted !== undefined) {
         const newReposted = data.reposted;
-        const newCount = data.shareCount || count;
+        const newCount = data.repostCount || count;
 
         setIsRepostedState(newReposted);
         setCount(newCount);
@@ -47,16 +47,20 @@ export default function RepostButton({
       onClick={handleRepost}
       disabled={loading}
       className={`flex items-center justify-center gap-1.5 px-1 py-1.5 rounded-xl hover:bg-emerald-500/10 transition-colors ${
-        isRepostedState ? "text-emerald-500" : "text-slate-600 dark:text-slate-400 hover:text-emerald-500"
+        isRepostedState
+          ? "text-emerald-500"
+          : "text-slate-600 dark:text-slate-400 hover:text-emerald-500"
       }`}
-      title={isRepostedState ? t('post.unrepost') : t('post.repost')}
+      title={isRepostedState ? t("post.unrepost") : t("post.repost")}
     >
       {loading ? (
         <span className="inline-block w-5 h-5 border-2 border-current border-t-transparent rounded-full animate-spin"></span>
       ) : (
         <Repeat2 size={20} strokeWidth={1.75} />
       )}
-      <span className="text-sm font-semibold text-slate-700 dark:text-slate-200">{count}</span>
+      <span className="text-sm font-semibold text-slate-700 dark:text-slate-200">
+        {count}
+      </span>
     </button>
   );
 }

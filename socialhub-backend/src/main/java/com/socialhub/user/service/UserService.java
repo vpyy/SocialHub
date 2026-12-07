@@ -111,26 +111,28 @@ public class UserService {
             log.error("Error fetching all users", e);
             return new ArrayList<>();
         }
-    }    public Optional<User> findByEmail(String email) {
+    }
+
+    public Optional<User> findByEmail(String email) {
         return userRepository.findByEmailIgnoreCase(email);
     }
 
     public List<UserDto> searchUsers(String keyword, String currentUserId) {
         List<User> allResults = userRepository.searchByKeyword(keyword);
-        
+
         // If not authenticated, return all results
         if (currentUserId == null) {
             return allResults.stream()
                     .map(this::toDto)
                     .toList();
         }
-        
-        // Get current user's blocked users  
+
+        // Get current user's blocked users
         Set<String> blockedByMe = getBlockedUserIds(currentUserId);
-        
+
         // Get users who blocked current user
         Set<String> blockedMeUsers = getUsersWhoBlockedMeIds(currentUserId);
-        
+
         // Filter results: exclude blocked users and users who blocked current user
         return allResults.stream()
                 .filter(user -> !blockedByMe.contains(user.getId()) && !blockedMeUsers.contains(user.getId()))
@@ -433,6 +435,7 @@ public class UserService {
                 .visibility(post.getVisibility())
                 .likes(post.getLikeCount())
                 .comments(post.getCommentCount())
+                .reposts(post.getRepostCount())
                 .shares(post.getShareCount())
                 .isLiked(isLiked)
                 .isReposted(isReposted)

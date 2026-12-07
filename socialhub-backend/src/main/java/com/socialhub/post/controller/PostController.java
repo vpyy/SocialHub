@@ -95,7 +95,8 @@ public class PostController {
             @Parameter(description = "Page number (0-indexed)") @RequestParam(defaultValue = "0") int page,
             @Parameter(description = "Page size") @RequestParam(defaultValue = "20") int size) {
 
-        log.info("GET /api/posts/following - Fetching following feed for user: {} (page: {}, size: {})", currentUserId, page, size);
+        log.info("GET /api/posts/following - Fetching following feed for user: {} (page: {}, size: {})", currentUserId,
+                page, size);
 
         Page<PostDto> feed = postService.getFollowingFeed(currentUserId, page, size);
         return ResponseEntity.ok(ApiResponse.success(feed, "Following feed retrieved successfully"));
@@ -201,5 +202,22 @@ public class PostController {
 
         return ResponseEntity.ok(ApiResponse.success(result,
                 reposted ? "Post reposted successfully" : "Post unreposted successfully"));
+    }
+
+    /**
+     * Increment share count (called when post is shared via message)
+     * POST /api/posts/{id}/share
+     */
+    @PostMapping("/{id}/share")
+    @Operation(summary = "Increment share count", description = "Increment share count when post is shared via message")
+    public ResponseEntity<ApiResponse<Void>> incrementShareCount(
+            @Parameter(description = "Post ID", required = true) @PathVariable String id,
+            @AuthenticationPrincipal String userId) {
+
+        log.info("POST /api/posts/{}/share - Increment share count by user: {}", id, userId);
+
+        postService.incrementShareCount(id);
+
+        return ResponseEntity.ok(ApiResponse.success(null, "Share count incremented successfully"));
     }
 }

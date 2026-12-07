@@ -42,35 +42,36 @@ public class RecommendationService {
     public List<PopularPostDto> getPopularPosts(String currentUserId, int limit) {
         // Fetch public posts from last 30 days, sorted by engagement
         Instant thirtyDaysAgo = Instant.now().minusSeconds(30L * 24 * 60 * 60);
-        
+
         // Get posts with high engagement (limit * 3 to have enough after filtering)
         Pageable pageable = PageRequest.of(0, limit * 3);
-        
+
         boolean isAuthenticated = currentUserId != null && !currentUserId.equals("anonymous");
         final String userId = currentUserId;
-        
+
         List<Post> trendingPosts = postRepository
-            .findByVisibilityAndCreatedAtAfter("PUBLIC", thirtyDaysAgo, pageable)
-            .stream()
-            .filter(post -> !isAuthenticated || !post.getAuthorId().equals(userId)) // Exclude current user's posts only if authenticated
-            .sorted((p1, p2) -> {
-                long engagement1 = p1.getLikeCount() + p1.getCommentCount() + p1.getShareCount();
-                long engagement2 = p2.getLikeCount() + p2.getCommentCount() + p2.getShareCount();
-                return Long.compare(engagement2, engagement1); // descending
-            })
-            .limit(limit)
-            .collect(Collectors.toList());
+                .findByVisibilityAndCreatedAtAfter("PUBLIC", thirtyDaysAgo, pageable)
+                .stream()
+                .filter(post -> !isAuthenticated || !post.getAuthorId().equals(userId)) // Exclude current user's posts
+                                                                                        // only if authenticated
+                .sorted((p1, p2) -> {
+                    long engagement1 = p1.getLikeCount() + p1.getCommentCount() + p1.getShareCount();
+                    long engagement2 = p2.getLikeCount() + p2.getCommentCount() + p2.getShareCount();
+                    return Long.compare(engagement2, engagement1); // descending
+                })
+                .limit(limit)
+                .collect(Collectors.toList());
 
         return trendingPosts.stream()
-            .map(post -> {
-                PostResponseDto postDto = convertPostToResponseDto(post, currentUserId);
-                return PopularPostDto.builder()
-                    .post(postDto)
-                    .totalEngagement(post.getLikeCount() + post.getCommentCount() + post.getShareCount())
-                    .trend("trending")
-                    .build();
-            })
-            .collect(Collectors.toList());
+                .map(post -> {
+                    PostResponseDto postDto = convertPostToResponseDto(post, currentUserId);
+                    return PopularPostDto.builder()
+                            .post(postDto)
+                            .totalEngagement(post.getLikeCount() + post.getCommentCount() + post.getShareCount())
+                            .trend("trending")
+                            .build();
+                })
+                .collect(Collectors.toList());
     }
 
     // ──────────────────────────────────────────────────────
@@ -78,21 +79,21 @@ public class RecommendationService {
     // ──────────────────────────────────────────────────────
     public List<RecommendedUserDto> getRecommendedUsers(String currentUserId, int limit) {
         User currentUser = userRepository.findById(currentUserId)
-            .orElseThrow(() -> new RuntimeException("User not found: " + currentUserId));
+                .orElseThrow(() -> new RuntimeException("User not found: " + currentUserId));
 
         // Get current user's following list
         List<String> currentUserFollowing = followRepository
-            .findByFollowerId(currentUserId)
-            .stream()
-            .map(follow -> follow.getFollowingId())
-            .collect(Collectors.toList());
+                .findByFollowerId(currentUserId)
+                .stream()
+                .map(follow -> follow.getFollowingId())
+                .collect(Collectors.toList());
 
         // Get current user's followers list
         List<String> currentUserFollowers = followRepository
-            .findByFollowingId(currentUserId)
-            .stream()
-            .map(follow -> follow.getFollowerId())
-            .collect(Collectors.toList());
+                .findByFollowingId(currentUserId)
+                .stream()
+                .map(follow -> follow.getFollowerId())
+                .collect(Collectors.toList());
 
         Map<String, RecommendedUserDto> recommendedMap = new HashMap<>();
 
@@ -100,35 +101,34 @@ public class RecommendationService {
         Set<String> friendsOfFriendsIds = new HashSet<>();
         for (String followingUserId : currentUserFollowing) {
             List<String> theirFollowing = followRepository
-                .findByFollowerId(followingUserId)
-                .stream()
-                .map(follow -> follow.getFollowingId())
-                .collect(Collectors.toList());
-            
+                    .findByFollowerId(followingUserId)
+                    .stream()
+                    .map(follow -> follow.getFollowingId())
+                    .collect(Collectors.toList());
+
             for (String potentialFriendId : theirFollowing) {
                 // Skip current user and already following
-                if (!potentialFriendId.equals(currentUserId) && 
-                    !currentUserFollowing.contains(potentialFriendId)) {
+                if (!potentialFriendId.equals(currentUserId) &&
+                        !currentUserFollowing.contains(potentialFriendId)) {
                     friendsOfFriendsIds.add(potentialFriendId);
-                    
+
                     // Calculate mutual followers count
                     int mutualFollowers = calculateMutualFollowers(
-                        currentUserId, potentialFriendId, 
-                        currentUserFollowers, followRepository
-                    );
-                    
+                            currentUserId, potentialFriendId,
+                            currentUserFollowers, followRepository);
+
                     User potentialFriend = userRepository.findById(potentialFriendId).orElse(null);
                     if (potentialFriend != null && potentialFriend.getStatus().equals("ACTIVE")) {
                         recommendedMap.put(potentialFriendId, RecommendedUserDto.builder()
-                            .id(potentialFriend.getId())
-                            .username(potentialFriend.getUsername())
-                            .displayName(potentialFriend.getDisplayName())
-                            .avatarUrl(potentialFriend.getAvatarUrl())
-                            .bio(potentialFriend.getBio())
-                            .isFollowing(false)
-                            .mutualFollowersCount(mutualFollowers)
-                            .reason("mutual_followers")
-                            .build());
+                                .id(potentialFriend.getId())
+                                .username(potentialFriend.getUsername())
+                                .displayName(potentialFriend.getDisplayName())
+                                .avatarUrl(potentialFriend.getAvatarUrl())
+                                .bio(potentialFriend.getBio())
+                                .isFollowing(false)
+                                .mutualFollowersCount(mutualFollowers)
+                                .reason("mutual_followers")
+                                .build());
                     }
                 }
             }
@@ -137,34 +137,33 @@ public class RecommendationService {
         // ─── Strategy 2: Followed By Friends (followers who follow your followers) ───
         for (String followerUserId : currentUserFollowers) {
             List<String> theirFollowing = followRepository
-                .findByFollowerId(followerUserId)
-                .stream()
-                .map(follow -> follow.getFollowingId())
-                .collect(Collectors.toList());
-            
+                    .findByFollowerId(followerUserId)
+                    .stream()
+                    .map(follow -> follow.getFollowingId())
+                    .collect(Collectors.toList());
+
             for (String potentialFriendId : theirFollowing) {
                 // Skip current user and already following and already recommended
-                if (!potentialFriendId.equals(currentUserId) && 
-                    !currentUserFollowing.contains(potentialFriendId) &&
-                    !recommendedMap.containsKey(potentialFriendId)) {
-                    
+                if (!potentialFriendId.equals(currentUserId) &&
+                        !currentUserFollowing.contains(potentialFriendId) &&
+                        !recommendedMap.containsKey(potentialFriendId)) {
+
                     User potentialFriend = userRepository.findById(potentialFriendId).orElse(null);
                     if (potentialFriend != null && potentialFriend.getStatus().equals("ACTIVE")) {
                         int mutualFollowers = calculateMutualFollowers(
-                            currentUserId, potentialFriendId,
-                            currentUserFollowers, followRepository
-                        );
-                        
+                                currentUserId, potentialFriendId,
+                                currentUserFollowers, followRepository);
+
                         recommendedMap.put(potentialFriendId, RecommendedUserDto.builder()
-                            .id(potentialFriend.getId())
-                            .username(potentialFriend.getUsername())
-                            .displayName(potentialFriend.getDisplayName())
-                            .avatarUrl(potentialFriend.getAvatarUrl())
-                            .bio(potentialFriend.getBio())
-                            .isFollowing(false)
-                            .mutualFollowersCount(mutualFollowers)
-                            .reason("followed_by_friends")
-                            .build());
+                                .id(potentialFriend.getId())
+                                .username(potentialFriend.getUsername())
+                                .displayName(potentialFriend.getDisplayName())
+                                .avatarUrl(potentialFriend.getAvatarUrl())
+                                .bio(potentialFriend.getBio())
+                                .isFollowing(false)
+                                .mutualFollowersCount(mutualFollowers)
+                                .reason("followed_by_friends")
+                                .build());
                     }
                 }
             }
@@ -172,14 +171,15 @@ public class RecommendationService {
 
         // Sort by mutual followers count, then by reason priority
         return recommendedMap.values().stream()
-            .sorted((a, b) -> {
-                int cmp = Integer.compare(b.getMutualFollowersCount(), a.getMutualFollowersCount());
-                if (cmp != 0) return cmp;
-                // "mutual_followers" comes before "followed_by_friends"
-                return a.getReason().compareTo(b.getReason());
-            })
-            .limit(limit)
-            .collect(Collectors.toList());
+                .sorted((a, b) -> {
+                    int cmp = Integer.compare(b.getMutualFollowersCount(), a.getMutualFollowersCount());
+                    if (cmp != 0)
+                        return cmp;
+                    // "mutual_followers" comes before "followed_by_friends"
+                    return a.getReason().compareTo(b.getReason());
+                })
+                .limit(limit)
+                .collect(Collectors.toList());
     }
 
     // ──────────────────────────────────────────────────────
@@ -199,10 +199,10 @@ public class RecommendationService {
                 : null;
 
         // Check if current user liked or reposted
-        boolean isLiked = currentUserId != null && !currentUserId.equals("anonymous") && 
-                          likeRepository.existsByUserIdAndPostId(currentUserId, post.getId());
+        boolean isLiked = currentUserId != null && !currentUserId.equals("anonymous") &&
+                likeRepository.existsByUserIdAndPostId(currentUserId, post.getId());
         boolean isReposted = currentUserId != null && !currentUserId.equals("anonymous") &&
-                            repostRepository.existsByUserIdAndPostId(currentUserId, post.getId());
+                repostRepository.existsByUserIdAndPostId(currentUserId, post.getId());
 
         return PostResponseDto.builder()
                 .id(post.getId())
@@ -220,6 +220,7 @@ public class RecommendationService {
                 .visibility(post.getVisibility())
                 .likes(post.getLikeCount())
                 .comments(post.getCommentCount())
+                .reposts(post.getRepostCount())
                 .shares(post.getShareCount())
                 .isLiked(isLiked)
                 .isReposted(isReposted)
@@ -231,15 +232,15 @@ public class RecommendationService {
     // ──────────────────────────────────────────────────────
     // Helper: Calculate mutual followers between two users
     // ──────────────────────────────────────────────────────
-    private int calculateMutualFollowers(String userId1, String userId2, 
-                                         List<String> userId1Followers,
-                                         FollowRepository followRepository) {
+    private int calculateMutualFollowers(String userId1, String userId2,
+            List<String> userId1Followers,
+            FollowRepository followRepository) {
         List<String> userId2Followers = followRepository
-            .findByFollowingId(userId2)
-            .stream()
-            .map(follow -> follow.getFollowerId())
-            .collect(Collectors.toList());
-        
+                .findByFollowingId(userId2)
+                .stream()
+                .map(follow -> follow.getFollowerId())
+                .collect(Collectors.toList());
+
         int count = 0;
         for (String follower : userId1Followers) {
             if (userId2Followers.contains(follower)) {

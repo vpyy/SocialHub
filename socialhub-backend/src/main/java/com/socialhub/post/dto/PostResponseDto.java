@@ -26,6 +26,7 @@ public class PostResponseDto {
     private String visibility;
     private long likes;
     private long comments;
+    private long reposts;
     private long shares;
     private boolean isLiked;
     private boolean isReposted;

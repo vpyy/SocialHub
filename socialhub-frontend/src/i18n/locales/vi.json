@@ -142,7 +142,9 @@
     "remove": "Bỏ",
     "processing": "Đang xử lý...",
     "on": "Bật",
-    "off": "Tắt"
+    "off": "Tắt",
+    "user": "Người dùng",
+    "view": "Xem"
   },
   "settings": {
     "language": "Ngôn ngữ",
@@ -258,13 +260,19 @@
     "youBlockedBanner": "Bạn đã chặn người dùng này. Bỏ chặn để tiếp tục nhắn tin.",
     "blockedByBanner": "Bạn đã bị người dùng này chặn và không thể gửi tin nhắn.",
     "unblock": "Bỏ chặn",
-    "retry": "Thử lại"
+    "retry": "Thử lại",
+    "loadingPost": "Đang tải bài viết...",
+    "postUnavailable": "Bài viết không khả dụng",
+    "postDeleted": "Bài viết đã bị xóa hoặc bạn không có quyền xem",
+    "clickToView": "Nhấn để xem bài viết",
+    "deleteGroup": "Xóa nhóm"
   },
   "discover": {
     "title": "Khám phá",
     "subtitle": "Khám phá những bài viết, người dùng và nội dung mới",
     "popularPosts": "Bài viết nổi bật",
     "suggestedUsers": "Gợi ý mới",
+    "trendingHashtags": "Hashtag thịnh hành",
     "engagements": "lượt tương tác",
     "noPopularPosts": "Chưa có bài viết nổi bật",
     "noPopularPostsDesc": "Hãy quay lại sau để xem những bài viết được nhiều người tương tác",
@@ -278,7 +286,11 @@
     "noSuggestions": "Chưa có gợi ý người dùng",
     "noSuggestionsDesc": "Bạn đã theo dõi mọi người hoặc không có người dùng phù hợp để gợi ý",
     "loadPostsError": "Không thể tải bài viết",
-    "loadUsersError": "Không thể tải gợi ý người dùng"
+    "loadUsersError": "Không thể tải gợi ý người dùng",
+    "noTrendingHashtags": "Chưa có hashtag thịnh hành",
+    "noTrendingHashtagsDesc": "Những hashtag phổ biến sẽ xuất hiện ở đây",
+    "post": "bài viết",
+    "posts": "bài viết"
   },
   "search": {
     "placeholder": "Tìm kiếm người dùng, bài viết, hashtag...",

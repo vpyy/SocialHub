@@ -142,7 +142,9 @@
     "remove": "Remove",
     "processing": "Processing...",
     "on": "On",
-    "off": "Off"
+    "off": "Off",
+    "user": "User",
+    "view": "View"
   },
   "settings": {
     "language": "Language",
@@ -251,13 +253,18 @@
     "blockedByBanner": "You have been blocked by this user and cannot send messages.",
     "unblock": "Unblock",
     "retry": "Retry",
-    "messages": "Messages"
+    "messages": "Messages",
+    "loadingPost": "Loading post...",
+    "postUnavailable": "Post unavailable",
+    "postDeleted": "This post has been deleted or you don't have permission to view it",
+    "clickToView": "Click to view post"
   },
   "discover": {
     "title": "Discover",
     "subtitle": "Explore trending posts, people, and fresh content",
     "popularPosts": "Popular Posts",
     "suggestedUsers": "Suggested Users",
+    "trendingHashtags": "Trending Hashtags",
     "engagements": "engagements",
     "noPopularPosts": "No popular posts yet",
     "noPopularPostsDesc": "Check back later to see posts with high engagement",
@@ -271,7 +278,11 @@
     "noSuggestions": "No user suggestions",
     "noSuggestionsDesc": "You already follow everyone or there are no suggestions right now",
     "loadPostsError": "Could not load posts",
-    "loadUsersError": "Could not load user suggestions"
+    "loadUsersError": "Could not load user suggestions",
+    "noTrendingHashtags": "No trending hashtags",
+    "noTrendingHashtagsDesc": "Popular hashtags will appear here",
+    "post": "post",
+    "posts": "posts"
   },
   "search": {
     "placeholder": "Search users, posts, hashtags...",

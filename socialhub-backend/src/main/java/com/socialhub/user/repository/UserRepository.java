@@ -25,4 +25,11 @@ public interface UserRepository extends MongoRepository<User, String> {
     /** Search by displayName or username (for user search feature) */
     @Query("{ $or: [ { 'displayName': { $regex: ?0, $options: 'i' } }, { 'username': { $regex: ?0, $options: 'i' } } ] }")
     List<User> searchByKeyword(String keyword);
+
+    /**
+     * Search users with priority: exact match > starts with > contains
+     * Returns users sorted by relevance
+     */
+    @Query(value = "{ $or: [ { 'displayName': { $regex: ?0, $options: 'i' } }, { 'username': { $regex: ?0, $options: 'i' } } ] }", sort = "{ 'displayName': 1 }")
+    List<User> searchByKeywordSorted(String keyword);
 }

@@ -16,6 +16,7 @@ import com.socialhub.notification.service.NotificationService;
 import com.socialhub.post.document.Post;
 import com.socialhub.post.dto.PostDto;
 import com.socialhub.post.repository.PostRepository;
+import com.socialhub.post.service.PostService;
 import com.socialhub.user.document.User;
 import com.socialhub.user.repository.UserRepository;
 import com.socialhub.user.service.BlockService;
@@ -38,16 +39,17 @@ import java.util.stream.Collectors;
 public class ChatService {
 
     private final ConversationRepository conversationRepository;
-    private final MessageRepository      messageRepository;
-    private final CallRepository         callRepository;
-    private final UserRepository         userRepository;
-    private final PostRepository         postRepository;
-    private final BlockService           blockService;
+    private final MessageRepository messageRepository;
+    private final CallRepository callRepository;
+    private final UserRepository userRepository;
+    private final PostRepository postRepository;
+    private final PostService postService;
+    private final BlockService blockService;
     private final ConversationSettingsService settingsService;
     private final UserConversationSettingsRepository userConversationSettingsRepository;
-    private final NotificationService    notificationService;
-    private final SimpMessagingTemplate  messagingTemplate;
-    private final PresenceService        presenceService;
+    private final NotificationService notificationService;
+    private final SimpMessagingTemplate messagingTemplate;
+    private final PresenceService presenceService;
 
     /** Whitelist of accepted attachment MIME types */
     private static final Set<String> ALLOWED_ATTACHMENT_TYPES = Set.of(
@@ -61,8 +63,7 @@ public class ChatService {
             "application/x-zip-compressed",
             "application/x-rar-compressed",
             "application/vnd.ms-excel",
-            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-    );
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
 
     private static final int MAX_ATTACHMENTS = 10;
 
@@ -105,7 +106,7 @@ public class ChatService {
                 log.info("Race condition detected for directKey {}, using existing conversation", directKey);
                 return toConversationDto(existing, currentUserId);
             }
-            throw e;  // Re-throw if still can't find it
+            throw e; // Re-throw if still can't find it
         }
     }
 
@@ -181,8 +182,8 @@ public class ChatService {
      * Optimized DTO mapper sử dụng pre-loaded settings và users
      */
     private ConversationDto toConversationDtoOptimized(Conversation c, String currentUserId,
-                                                        Map<String, UserConversationSettings> settingsMap,
-                                                        Map<String, User> userMap) {
+            Map<String, UserConversationSettings> settingsMap,
+            Map<String, User> userMap) {
         List<ConversationDto.ParticipantDto> participants = c.getParticipantIds().stream()
                 .map(uid -> {
                     User u = userMap.get(uid);
@@ -245,7 +246,7 @@ public class ChatService {
      * Returns all messages after lastMessageId, respecting clearedBefore.
      */
     public Page<MessageDto> getMessagesAfter(String conversationId, String userId,
-                                              String lastMessageId, int size) {
+            String lastMessageId, int size) {
         Conversation conv = conversationRepository.findById(conversationId)
                 .orElseThrow(() -> new ResourceNotFoundException("Conversation not found"));
         if (!conv.getParticipantIds().contains(userId)) {
@@ -269,7 +270,8 @@ public class ChatService {
     }
 
     /**
-     * Send a message with optional multi-file attachments (max 10, whitelist validated).
+     * Send a message with optional multi-file attachments (max 10, whitelist
+     * validated).
      * Broadcasts message:new event to all conversation participants via WebSocket.
      */
     @Transactional
@@ -357,7 +359,8 @@ public class ChatService {
      */
     private void incrementUnreadCounts(String conversationId, String senderId, Conversation conv) {
         for (String participantId : conv.getParticipantIds()) {
-            if (participantId.equals(senderId)) continue; // Don't count for sender
+            if (participantId.equals(senderId))
+                continue; // Don't count for sender
 
             UserConversationSettings settings = userConversationSettingsRepository
                     .findByUserIdAndConversationId(participantId, conversationId)
@@ -382,7 +385,8 @@ public class ChatService {
     }
 
     /**
-     * Mark messages as read, store readBy{userId: timestamp}, broadcast message:read.
+     * Mark messages as read, store readBy{userId: timestamp}, broadcast
+     * message:read.
      */
     @Transactional
     public void markMessagesRead(String conversationId, String userId) {
@@ -395,12 +399,14 @@ public class ChatService {
         }
 
         List<Message> unread = messageRepository.findUnreadMessagesInConversation(conversationId, userId);
-        if (unread.isEmpty()) return;
+        if (unread.isEmpty())
+            return;
 
         Instant now = Instant.now();
         for (Message m : unread) {
             m.setRead(true);
-            if (m.getReadBy() == null) m.setReadBy(new HashMap<>());
+            if (m.getReadBy() == null)
+                m.setReadBy(new HashMap<>());
             m.getReadBy().put(userId, now);
             messageRepository.save(m);
         }
@@ -411,8 +417,8 @@ public class ChatService {
                         .type(WebSocketMessageEvent.EventType.MESSAGE_READ.getValue())
                         .conversationId(conversationId)
                         .data(Map.of("userId", userId,
-                                     "readAt", now.toString(),
-                                     "messageCount", unread.size()))
+                                "readAt", now.toString(),
+                                "messageCount", unread.size()))
                         .timestamp(now)
                         .build());
 
@@ -422,7 +428,8 @@ public class ChatService {
                 .orElse(null);
 
         if (settings == null) {
-            // Create settings if doesn't exist (e.g., when test setup creates messages directly)
+            // Create settings if doesn't exist (e.g., when test setup creates messages
+            // directly)
             settings = UserConversationSettings.builder()
                     .userId(userId)
                     .conversationId(conversationId)
@@ -471,7 +478,7 @@ public class ChatService {
     }
 
     public Page<MessageDto> searchMessages(String conversationId, String userId,
-                                            String query, int page, int size) {
+            String query, int page, int size) {
         Conversation conv = conversationRepository.findById(conversationId)
                 .orElseThrow(() -> new ResourceNotFoundException("Conversation not found"));
         if (!conv.getParticipantIds().contains(userId)) {
@@ -494,7 +501,8 @@ public class ChatService {
         if (!conv.getParticipantIds().contains(userId)) {
             throw new ForbiddenException("Access denied");
         }
-        if (msg.getReactions() == null) msg.setReactions(new HashMap<>());
+        if (msg.getReactions() == null)
+            msg.setReactions(new HashMap<>());
         msg.getReactions().put(userId, req.getReaction());
         messageRepository.save(msg);
 
@@ -530,22 +538,22 @@ public class ChatService {
     // ── Group management ──────────────────────────────────────────────────
 
     public ConversationDto createGroupConversation(String currentUserId, CreateGroupChatRequest req) {
-        validateGroupRequest(req);  // B8: May auto-generate groupName
+        validateGroupRequest(req); // B8: May auto-generate groupName
         List<String> participantIds = buildParticipantList(currentUserId, req.getMemberIds());
-        
-        log.debug("[CreateGroupConversation] Request: groupName={}, avatar={}, members={}", 
-            req.getGroupName(), req.getGroupAvatarUrl(), req.getMemberIds().size());
-        
+
+        log.debug("[CreateGroupConversation] Request: groupName={}, avatar={}, members={}",
+                req.getGroupName(), req.getGroupAvatarUrl(), req.getMemberIds().size());
+
         Conversation conv = Conversation.builder()
                 .participantIds(participantIds)
                 .adminIds(new ArrayList<>(List.of(currentUserId)))
                 .isGroup(true)
-                .groupName(req.getGroupName())  // B8: Use potentially auto-generated name
+                .groupName(req.getGroupName()) // B8: Use potentially auto-generated name
                 .groupAvatarUrl(req.getGroupAvatarUrl())
                 .createdAt(Instant.now())
                 .build();
         conv = conversationRepository.save(conv);
-        
+
         log.debug("[CreateGroupConversation] Saved: id={}, avatar={}", conv.getId(), conv.getGroupAvatarUrl());
 
         // B5: Broadcast conversation:new event to all participants
@@ -563,7 +571,8 @@ public class ChatService {
     public ConversationDto updateGroupChat(String conversationId, String userId, UpdateGroupRequest req) {
         Conversation conv = conversationRepository.findById(conversationId)
                 .orElseThrow(() -> new ResourceNotFoundException("Conversation not found"));
-        if (!conv.isGroup()) throw new ValidationException("Chi co the cap nhat nhom chat");
+        if (!conv.isGroup())
+            throw new ValidationException("Chi co the cap nhat nhom chat");
         if (!conv.getAdminIds().contains(userId))
             throw new ForbiddenException("Chi admin moi co the cap nhat nhom");
 
@@ -583,7 +592,8 @@ public class ChatService {
         if (req.getRemoveMemberIds() != null) {
             for (String memberId : req.getRemoveMemberIds()) {
                 conv.getParticipantIds().remove(memberId);
-                if (conv.getRemovedMemberIds() == null) conv.setRemovedMemberIds(new ArrayList<>());
+                if (conv.getRemovedMemberIds() == null)
+                    conv.setRemovedMemberIds(new ArrayList<>());
                 conv.getRemovedMemberIds().add(memberId);
             }
         }
@@ -599,20 +609,24 @@ public class ChatService {
     public void leaveGroup(String conversationId, String userId) {
         Conversation conv = conversationRepository.findById(conversationId)
                 .orElseThrow(() -> new ResourceNotFoundException("Conversation not found"));
-        if (!conv.isGroup()) throw new ValidationException("Chi co the thoat nhom chat");
+        if (!conv.isGroup())
+            throw new ValidationException("Chi co the thoat nhom chat");
         if (!conv.getParticipantIds().contains(userId))
             throw new ForbiddenException("Ban khong phai thanh vien nhom");
         conv.getParticipantIds().remove(userId);
-        if (conv.getAdminIds() != null) conv.getAdminIds().remove(userId);
+        if (conv.getAdminIds() != null)
+            conv.getAdminIds().remove(userId);
         conversationRepository.save(conv);
 
-        // B5: Broadcast conversation:removed event to remaining participants (skip the user who left)
+        // B5: Broadcast conversation:removed event to remaining participants (skip the
+        // user who left)
         broadcastConversationEvent(conv, WebSocketMessageEvent.EventType.CONVERSATION_REMOVED.getValue(), userId);
     }
 
     /**
      * Per-user soft delete: records clearedBefore timestamp.
-     * Does NOT delete any physical data — the other participant still sees full history.
+     * Does NOT delete any physical data — the other participant still sees full
+     * history.
      */
     @Transactional
     public void deleteConversation(String conversationId, String userId) {
@@ -637,10 +651,11 @@ public class ChatService {
 
     @Transactional
     public MessageDto replyMessage(String conversationId, String userId,
-                                    String replyToMessageId, ReplyMessageRequest req) {
+            String replyToMessageId, ReplyMessageRequest req) {
         Conversation conv = conversationRepository.findById(conversationId)
                 .orElseThrow(() -> new ResourceNotFoundException("Conversation not found"));
-        if (!conv.getParticipantIds().contains(userId)) throw new ForbiddenException("Access denied");
+        if (!conv.getParticipantIds().contains(userId))
+            throw new ForbiddenException("Access denied");
 
         Message originalMsg = messageRepository.findById(replyToMessageId)
                 .orElseThrow(() -> new ResourceNotFoundException("Original message not found"));
@@ -664,7 +679,8 @@ public class ChatService {
     public MessageDto pinMessage(String conversationId, String messageId, String userId) {
         Conversation conv = conversationRepository.findById(conversationId)
                 .orElseThrow(() -> new ResourceNotFoundException("Conversation not found"));
-        if (!conv.getParticipantIds().contains(userId)) throw new ForbiddenException("Access denied");
+        if (!conv.getParticipantIds().contains(userId))
+            throw new ForbiddenException("Access denied");
 
         Message msg = messageRepository.findById(messageId)
                 .orElseThrow(() -> new ResourceNotFoundException("Message not found"));
@@ -709,7 +725,8 @@ public class ChatService {
                 .orElseThrow(() -> new ResourceNotFoundException("Message not found"));
         for (String targetId : targetConversationIds) {
             Conversation target = conversationRepository.findById(targetId).orElse(null);
-            if (target == null || !target.getParticipantIds().contains(userId)) continue;
+            if (target == null || !target.getParticipantIds().contains(userId))
+                continue;
             messageRepository.save(Message.builder()
                     .conversationId(targetId).senderId(userId)
                     .content(orig.getContent()).messageType(orig.getMessageType())
@@ -727,7 +744,8 @@ public class ChatService {
         Conversation conv = conversationRepository.findById(conversationId)
                 .orElseThrow(() -> new ResourceNotFoundException("Conversation not found"));
         if (isTyping) {
-            if (!conv.getTypingUserIds().contains(userId)) conv.getTypingUserIds().add(userId);
+            if (!conv.getTypingUserIds().contains(userId))
+                conv.getTypingUserIds().add(userId);
         } else {
             conv.getTypingUserIds().remove(userId);
         }
@@ -738,10 +756,12 @@ public class ChatService {
     public ConversationDto promoteMember(String conversationId, String adminId, String memberId) {
         Conversation conv = conversationRepository.findById(conversationId)
                 .orElseThrow(() -> new ResourceNotFoundException("Conversation not found"));
-        if (!conv.isGroup()) throw new ValidationException("Chi ap dung cho nhom chat");
+        if (!conv.isGroup())
+            throw new ValidationException("Chi ap dung cho nhom chat");
         if (!conv.getAdminIds().contains(adminId))
             throw new ForbiddenException("Chi admin moi co the thang cap thanh vien");
-        if (!conv.getAdminIds().contains(memberId)) conv.getAdminIds().add(memberId);
+        if (!conv.getAdminIds().contains(memberId))
+            conv.getAdminIds().add(memberId);
         conversationRepository.save(conv);
         return toConversationDto(conv, adminId);
     }
@@ -750,7 +770,8 @@ public class ChatService {
     public ConversationDto demoteMember(String conversationId, String adminId, String memberId) {
         Conversation conv = conversationRepository.findById(conversationId)
                 .orElseThrow(() -> new ResourceNotFoundException("Conversation not found"));
-        if (!conv.isGroup()) throw new ValidationException("Chi ap dung cho nhom chat");
+        if (!conv.isGroup())
+            throw new ValidationException("Chi ap dung cho nhom chat");
         if (!conv.getAdminIds().contains(adminId))
             throw new ForbiddenException("Chi admin moi co the go quyen thanh vien");
         conv.getAdminIds().remove(memberId);
@@ -764,7 +785,8 @@ public class ChatService {
     public CallDto initiateCall(String conversationId, String callerId, String calleeId, String callType) {
         Conversation conv = conversationRepository.findById(conversationId)
                 .orElseThrow(() -> new ResourceNotFoundException("Conversation not found"));
-        if (!conv.getParticipantIds().contains(callerId)) throw new ForbiddenException("Access denied");
+        if (!conv.getParticipantIds().contains(callerId))
+            throw new ForbiddenException("Access denied");
 
         User caller = userRepository.findById(callerId)
                 .orElseThrow(() -> new ResourceNotFoundException("Caller not found"));
@@ -795,17 +817,24 @@ public class ChatService {
         call.setStatus(status);
         if ("ACCEPTED".equals(status)) {
             call.setAnsweredAt(Instant.now());
-            try { notificationService.notifyCallAccepted(call.getCallerId(), callId); }
-            catch (Exception e) { log.warn("notifyCallAccepted failed: {}", e.getMessage()); }
+            try {
+                notificationService.notifyCallAccepted(call.getCallerId(), callId);
+            } catch (Exception e) {
+                log.warn("notifyCallAccepted failed: {}", e.getMessage());
+            }
         } else if (List.of("ENDED", "DECLINED", "MISSED").contains(status)) {
             call.setEndedAt(Instant.now());
             if (call.getAnsweredAt() != null)
                 call.setDuration(call.getEndedAt().toEpochMilli() - call.getAnsweredAt().toEpochMilli());
             String other = call.getCallerId().equals(userId) ? call.getCalleeId() : call.getCallerId();
             try {
-                if ("DECLINED".equals(status)) notificationService.notifyCallRejected(other, callId);
-                else notificationService.notifyCallEnded(other, callId);
-            } catch (Exception e) { log.warn("notifyCall* failed: {}", e.getMessage()); }
+                if ("DECLINED".equals(status))
+                    notificationService.notifyCallRejected(other, callId);
+                else
+                    notificationService.notifyCallEnded(other, callId);
+            } catch (Exception e) {
+                log.warn("notifyCall* failed: {}", e.getMessage());
+            }
         }
         callRepository.save(call);
         return toCallDto(call);
@@ -814,7 +843,8 @@ public class ChatService {
     public Page<CallDto> getCallHistory(String conversationId, String userId, int page, int size) {
         Conversation conv = conversationRepository.findById(conversationId)
                 .orElseThrow(() -> new ResourceNotFoundException("Conversation not found"));
-        if (!conv.getParticipantIds().contains(userId)) throw new ForbiddenException("Access denied");
+        if (!conv.getParticipantIds().contains(userId))
+            throw new ForbiddenException("Access denied");
         return callRepository
                 .findByConversationIdOrderByCreatedAtDesc(conversationId, PageRequest.of(page, size))
                 .map(this::toCallDto);
@@ -836,17 +866,20 @@ public class ChatService {
         boolean ok = ALLOWED_ATTACHMENT_TYPES.stream().anyMatch(t -> t.equalsIgnoreCase(type))
                 || lower.startsWith("image/")
                 || lower.startsWith("video/");
-        if (!ok) throw new ValidationException("Loai file khong duoc ho tro: " + type);
+        if (!ok)
+            throw new ValidationException("Loai file khong duoc ho tro: " + type);
     }
 
     /**
-     * Broadcast a WebSocket event to all conversation participants except skipSenderId.
+     * Broadcast a WebSocket event to all conversation participants except
+     * skipSenderId.
      * Channel: /user/{participantId}/queue/messages
      */
     private void broadcastToConversation(Conversation conv, String skipSenderId,
-                                          WebSocketMessageEvent event) {
+            WebSocketMessageEvent event) {
         for (String pid : conv.getParticipantIds()) {
-            if (pid.equals(skipSenderId)) continue;
+            if (pid.equals(skipSenderId))
+                continue;
             try {
                 messagingTemplate.convertAndSendToUser(pid, "/queue/messages", event);
             } catch (Exception e) {
@@ -856,16 +889,15 @@ public class ChatService {
     }
 
     private void broadcastReactionEvent(String conversationId, String messageId,
-                                         String skipUserId, MessageDto dto) {
-        conversationRepository.findById(conversationId).ifPresent(conv ->
-                broadcastToConversation(conv, skipUserId,
-                        WebSocketMessageEvent.builder()
-                                .type(WebSocketMessageEvent.EventType.MESSAGE_REACTION.getValue())
-                                .conversationId(conversationId)
-                                .messageId(messageId)
-                                .message(dto)
-                                .timestamp(Instant.now())
-                                .build()));
+            String skipUserId, MessageDto dto) {
+        conversationRepository.findById(conversationId).ifPresent(conv -> broadcastToConversation(conv, skipUserId,
+                WebSocketMessageEvent.builder()
+                        .type(WebSocketMessageEvent.EventType.MESSAGE_REACTION.getValue())
+                        .conversationId(conversationId)
+                        .messageId(messageId)
+                        .message(dto)
+                        .timestamp(Instant.now())
+                        .build()));
     }
 
     /**
@@ -880,13 +912,13 @@ public class ChatService {
                         "conversationId", conv.getId(),
                         "isGroup", conv.isGroup(),
                         "groupName", conv.getGroupName() != null ? conv.getGroupName() : "",
-                        "participantCount", conv.getParticipantIds().size()
-                ))
+                        "participantCount", conv.getParticipantIds().size()))
                 .timestamp(Instant.now())
                 .build();
 
         for (String pid : conv.getParticipantIds()) {
-            if (skipUserId != null && pid.equals(skipUserId)) continue;
+            if (skipUserId != null && pid.equals(skipUserId))
+                continue;
             try {
                 messagingTemplate.convertAndSendToUser(pid, "/queue/conversations", event);
             } catch (Exception e) {
@@ -898,9 +930,11 @@ public class ChatService {
     private void validateGroupRequest(CreateGroupChatRequest req) {
         // B8: Auto-generate groupName if empty
         int memberCount = req.getMemberIds() != null ? req.getMemberIds().size() : 0;
-        if (memberCount < 2) throw new ValidationException("Nhom phai co it nhat 2 thanh vien (cong them nguoi tao thi tong 3)");
-        if (memberCount > 100) throw new ValidationException("Nhom khong duoc qua 100 thanh vien");
-        
+        if (memberCount < 2)
+            throw new ValidationException("Nhom phai co it nhat 2 thanh vien (cong them nguoi tao thi tong 3)");
+        if (memberCount > 100)
+            throw new ValidationException("Nhom khong duoc qua 100 thanh vien");
+
         // Validate all members exist
         List<User> memberUsers = new ArrayList<>();
         for (String memberId : req.getMemberIds()) {
@@ -921,7 +955,8 @@ public class ChatService {
 
     private List<String> buildParticipantList(String creatorId, List<String> memberIds) {
         List<String> ids = new ArrayList<>(memberIds != null ? memberIds : Collections.emptyList());
-        if (!ids.contains(creatorId)) ids.add(0, creatorId);
+        if (!ids.contains(creatorId))
+            ids.add(0, creatorId);
         return ids;
     }
 
@@ -952,10 +987,10 @@ public class ChatService {
                 .groupAvatarUrl(c.getGroupAvatarUrl()).adminIds(c.getAdminIds())
                 .isPinned(isPinned).isMuted(isMuted).isArchived(isArchived)
                 .build();
-        
-        log.debug("[toConversationDto] id={}, isGroup={}, groupName={}, groupAvatarUrl={}", 
-            c.getId(), c.isGroup(), c.getGroupName(), c.getGroupAvatarUrl());
-        
+
+        log.debug("[toConversationDto] id={}, isGroup={}, groupName={}, groupAvatarUrl={}",
+                c.getId(), c.isGroup(), c.getGroupName(), c.getGroupAvatarUrl());
+
         return dto;
     }
 
@@ -978,15 +1013,16 @@ public class ChatService {
         });
 
         if ("POST".equals(m.getMessageType()) && m.getSharedPostId() != null) {
-            postRepository.findById(m.getSharedPostId()).ifPresent(post ->
-                b.sharedPost(buildPostDto(post, userRepository.findById(post.getAuthorId()).orElse(null))));
+            postRepository.findById(m.getSharedPostId()).ifPresent(
+                    post -> b.sharedPost(buildPostDto(post, userRepository.findById(post.getAuthorId()).orElse(null))));
         }
         return b.build();
     }
 
     /** Full mapper — used for reply messages and all new code */
     private MessageDto mapMessageToDto(Message msg, Message replyToMsg) {
-        if (msg == null) return null;
+        if (msg == null)
+            return null;
         User sender = userRepository.findById(msg.getSenderId()).orElse(null);
 
         MessageDto.MessageDtoBuilder builder = MessageDto.builder()
@@ -996,7 +1032,9 @@ public class ChatService {
                 .senderDisplayName(sender != null ? sender.getDisplayName() : null)
                 .senderAvatarUrl(sender != null ? sender.getAvatarUrl() : null)
                 .content(msg.getContent()).messageType(msg.getMessageType())
-                .mediaUrl(msg.getMediaUrl()).isRead(msg.isRead())
+                .mediaUrl(msg.getMediaUrl())
+                .sharedPostId(msg.getSharedPostId())
+                .isRead(msg.isRead())
                 .createdAt(msg.getCreatedAt()).editedAt(msg.getEditedAt())
                 .reactions(msg.getReactions()).readBy(msg.getReadBy())
                 .voiceUrl(msg.getVoiceUrl()).voiceDuration(msg.getVoiceDuration())
@@ -1007,6 +1045,18 @@ public class ChatService {
                 .linkPreviewUrl(msg.getLinkPreviewUrl()).linkPreviewTitle(msg.getLinkPreviewTitle())
                 .linkPreviewDescription(msg.getLinkPreviewDescription())
                 .linkPreviewImage(msg.getLinkPreviewImage());
+
+        // Populate shared post data if messageType is POST
+        if ("POST".equals(msg.getMessageType()) && msg.getSharedPostId() != null) {
+            try {
+                PostDto sharedPost = postService.getPostById(msg.getSharedPostId(), msg.getSenderId());
+                builder.sharedPost(sharedPost);
+            } catch (Exception e) {
+                log.warn("Failed to load shared post {}: {}", msg.getSharedPostId(), e.getMessage());
+                // Keep sharedPostId for reference, but sharedPost will be null (post deleted or
+                // access denied)
+            }
+        }
 
         if (replyToMsg != null) {
             User rSender = userRepository.findById(replyToMsg.getSenderId()).orElse(null);
@@ -1026,7 +1076,8 @@ public class ChatService {
 
     /** Map Message.AttachmentItem list to MessageDto.AttachmentItem list */
     private List<MessageDto.AttachmentItem> mapAttachments(Message m) {
-        if (m.getAttachments() == null || m.getAttachments().isEmpty()) return null;
+        if (m.getAttachments() == null || m.getAttachments().isEmpty())
+            return null;
         return m.getAttachments().stream()
                 .map(a -> MessageDto.AttachmentItem.builder()
                         .id(a.getId()).type(a.getType()).url(a.getUrl())
@@ -1042,8 +1093,8 @@ public class ChatService {
                 .commentCount(post.getCommentCount()).createdAt(post.getCreatedAt());
         if (author != null) {
             pb.authorUsername(author.getUsername())
-              .authorDisplayName(author.getDisplayName())
-              .authorAvatarUrl(author.getAvatarUrl());
+                    .authorDisplayName(author.getDisplayName())
+                    .authorAvatarUrl(author.getAvatarUrl());
         }
         return pb.build();
     }
@@ -1055,7 +1106,7 @@ public class ChatService {
         return switch (m.getMessageType()) {
             case "IMAGE" -> "📷 Hinh anh";
             case "VIDEO" -> "🎬 Video";
-            case "POST"  -> "📄 Da chia se bai viet";
+            case "POST" -> "📄 Da chia se bai viet";
             default -> m.getContent() != null && m.getContent().length() > 60
                     ? m.getContent().substring(0, 60) + "…"
                     : m.getContent();
@@ -1070,12 +1121,12 @@ public class ChatService {
                 .startedAt(call.getStartedAt()).answeredAt(call.getAnsweredAt())
                 .endedAt(call.getEndedAt()).duration(call.getDuration())
                 .createdAt(call.getCreatedAt());
-        userRepository.findById(call.getCallerId()).ifPresent(u ->
-                b.callerUsername(u.getUsername()).callerDisplayName(u.getDisplayName())
-                 .callerAvatarUrl(u.getAvatarUrl()));
-        userRepository.findById(call.getCalleeId()).ifPresent(u ->
-                b.calleeUsername(u.getUsername()).calleeDisplayName(u.getDisplayName())
-                 .calleeAvatarUrl(u.getAvatarUrl()));
+        userRepository.findById(call.getCallerId())
+                .ifPresent(u -> b.callerUsername(u.getUsername()).callerDisplayName(u.getDisplayName())
+                        .callerAvatarUrl(u.getAvatarUrl()));
+        userRepository.findById(call.getCalleeId())
+                .ifPresent(u -> b.calleeUsername(u.getUsername()).calleeDisplayName(u.getDisplayName())
+                        .calleeAvatarUrl(u.getAvatarUrl()));
         return b.build();
     }
 }

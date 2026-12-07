@@ -30,7 +30,7 @@ export default function CreatePostBar({ onPostCreated }) {
   // ─── submit ────────────────────────────────────────────────
   const handleSubmit = async () => {
     if (!content.trim() && mediaUrls.length === 0 && !videoUrl) {
-      alert(t('post.writeComment'));
+      alert(t("post.writeComment"));
       return;
     }
 
@@ -59,7 +59,7 @@ export default function CreatePostBar({ onPostCreated }) {
       if (onPostCreated) onPostCreated();
     } catch (error) {
       console.error("Error creating post:", error);
-      alert(t('post.deleteConfirm')); // Reuse as generic error
+      alert(t("post.deleteConfirm")); // Reuse as generic error
     } finally {
       setIsSubmitting(false);
     }
@@ -78,10 +78,10 @@ export default function CreatePostBar({ onPostCreated }) {
 
     try {
       // Filter for image files only
-      const imageFiles = files.filter(f => f.type.startsWith('image/'));
-      
+      const imageFiles = files.filter((f) => f.type.startsWith("image/"));
+
       if (imageFiles.length === 0) {
-        alert('Vui lòng chọn file hình ảnh');
+        alert("Vui lòng chọn file hình ảnh");
         setUploading(false);
         return;
       }
@@ -101,7 +101,7 @@ export default function CreatePostBar({ onPostCreated }) {
           const response = await postService.uploadMedia(imageFiles[i]);
           const uploadedData = response?.data || response;
           if (uploadedData.url) {
-            uploadedMediaList.push({ type: 'IMAGE', url: uploadedData.url });
+            uploadedMediaList.push({ type: "IMAGE", url: uploadedData.url });
           }
           setUploadProgress(Math.round(((i + 1) / imageFiles.length) * 100));
         } catch (err) {
@@ -110,10 +110,10 @@ export default function CreatePostBar({ onPostCreated }) {
         }
       }
 
-      setMediaUrls(prev => [...prev, ...uploadedMediaList]);
+      setMediaUrls((prev) => [...prev, ...uploadedMediaList]);
     } catch (error) {
       console.error("Upload error:", error);
-      alert('Lỗi tải lên. Vui lòng thử lại.');
+      alert("Lỗi tải lên. Vui lòng thử lại.");
     } finally {
       setUploading(false);
       setUploadProgress(0);
@@ -136,7 +136,11 @@ export default function CreatePostBar({ onPostCreated }) {
 
   // ─── hashtag helpers ───────────────────────────────────────
   const addHashtag = (raw) => {
-    const tag = raw.replace(/^#+/, "").trim().toLowerCase().replace(/\s+/g, "_");
+    const tag = raw
+      .replace(/^#+/, "")
+      .trim()
+      .toLowerCase()
+      .replace(/\s+/g, "_");
     if (tag && !hashtags.includes(tag)) {
       setHashtags((prev) => [...prev, tag]);
     }
@@ -174,7 +178,7 @@ export default function CreatePostBar({ onPostCreated }) {
             onClick={() => setShowModal(true)}
             className="flex-1 py-2.5 px-4 bg-white/50 dark:bg-white/5 hover:bg-white/70 dark:hover:bg-white/10 text-slate-600 dark:text-slate-300 text-left rounded-full transition-colors text-sm"
           >
-            {t('post.whatsOnMind')}
+            {t("post.whatsOnMind")}
           </button>
         </div>
       </div>
@@ -186,7 +190,7 @@ export default function CreatePostBar({ onPostCreated }) {
             {/* Header */}
             <div className="p-4 border-b border-white/20 dark:border-white/5 flex items-center justify-between shrink-0">
               <h2 className="text-xl font-bold text-slate-900 dark:text-white">
-                {t('feed.createPost')}
+                {t("feed.createPost")}
               </h2>
               <button
                 onClick={handleClose}
@@ -218,9 +222,9 @@ export default function CreatePostBar({ onPostCreated }) {
                     disabled={isSubmitting}
                     className="text-xs text-slate-600 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded px-2 py-0.5 mt-0.5 border-none focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-colors dark:text-slate-200"
                   >
-                    <option value="PUBLIC">🌍 {t('post.public')}</option>
-                    <option value="FOLLOWERS">👥 {t('post.followers')}</option>
-                    <option value="PRIVATE">🔒 {t('post.onlyMe')}</option>
+                    <option value="PUBLIC">🌍 {t("post.public")}</option>
+                    <option value="FOLLOWERS">👥 {t("post.followers")}</option>
+                    <option value="PRIVATE">🔒 {t("post.onlyMe")}</option>
                   </select>
                 </div>
               </div>
@@ -229,7 +233,7 @@ export default function CreatePostBar({ onPostCreated }) {
               <textarea
                 value={content}
                 onChange={(e) => setContent(e.target.value)}
-                placeholder={t('post.whatsOnMind')}
+                placeholder={t("post.whatsOnMind")}
                 disabled={isSubmitting}
                 className="w-full min-h-[120px] p-2 bg-transparent text-slate-800 dark:text-white text-base resize-none focus:outline-none placeholder:text-slate-400 dark:placeholder:text-slate-500"
               />
@@ -264,7 +268,7 @@ export default function CreatePostBar({ onPostCreated }) {
               <div className="p-3 bg-white/50 dark:bg-white/5 rounded-lg border border-white/20 dark:border-white/10 mb-3">
                 <div className="flex items-center justify-between mb-2">
                   <p className="text-xs font-semibold text-slate-600 dark:text-slate-400">
-                    {t('post.addPhoto')}
+                    {t("post.addPhoto")}
                   </p>
                 </div>
 
@@ -278,7 +282,7 @@ export default function CreatePostBar({ onPostCreated }) {
                     >
                       <path d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z" />
                     </svg>
-                    {uploading ? `${uploadProgress}%` : t('post.addPhoto')}
+                    {uploading ? `${uploadProgress}%` : t("post.addPhoto")}
                     <input
                       ref={fileInputRef}
                       type="file"
@@ -293,7 +297,7 @@ export default function CreatePostBar({ onPostCreated }) {
                   {uploading && (
                     <div className="flex items-center gap-1.5 text-sm text-indigo-600 dark:text-indigo-400">
                       <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-current" />
-                      {t('post.uploading')}
+                      {t("post.uploading")}
                     </div>
                   )}
                 </div>
@@ -312,7 +316,9 @@ export default function CreatePostBar({ onPostCreated }) {
               {/* Hashtag input */}
               <div className="mt-3">
                 <div className="flex items-center gap-1.5 flex-wrap min-h-[40px] px-3 py-2 bg-white/50 dark:bg-white/5 rounded-xl border border-white/20 dark:border-white/10 focus-within:border-indigo-400/60 dark:focus-within:border-indigo-500 focus-within:ring-1 focus-within:ring-indigo-300 dark:focus-within:ring-indigo-400 transition-all">
-                  <span className="text-indigo-400 text-sm font-bold select-none">#</span>
+                  <span className="text-indigo-400 text-sm font-bold select-none">
+                    #
+                  </span>
                   {hashtags.map((tag) => (
                     <span
                       key={tag}
@@ -333,8 +339,12 @@ export default function CreatePostBar({ onPostCreated }) {
                     value={hashtagInput}
                     onChange={(e) => setHashtagInput(e.target.value)}
                     onKeyDown={handleHashtagKeyDown}
-                    onBlur={() => hashtagInput.trim() && addHashtag(hashtagInput)}
-                    placeholder={hashtags.length === 0 ? "Add hashtag (Enter)" : ""}
+                    onBlur={() =>
+                      hashtagInput.trim() && addHashtag(hashtagInput)
+                    }
+                    placeholder={
+                      hashtags.length === 0 ? "Add hashtag (Enter)" : ""
+                    }
                     disabled={isSubmitting}
                     className="flex-1 min-w-[120px] bg-transparent text-sm outline-none placeholder:text-slate-400 dark:placeholder:text-slate-500 disabled:opacity-50 dark:text-white"
                   />
@@ -349,7 +359,7 @@ export default function CreatePostBar({ onPostCreated }) {
                 disabled={isSubmitting || uploading}
                 className="px-6 py-2 text-slate-700 dark:text-slate-300 hover:bg-white/50 dark:hover:bg-white/10 rounded-full transition-colors disabled:opacity-50 font-medium"
               >
-                {t('common.cancel')}
+                {t("common.cancel")}
               </button>
               <button
                 onClick={handleSubmit}
@@ -360,7 +370,7 @@ export default function CreatePostBar({ onPostCreated }) {
                 }
                 className="px-6 py-2 bg-indigo-600 dark:bg-indigo-600 text-white rounded-full hover:bg-indigo-700 dark:hover:bg-indigo-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors font-medium"
               >
-                {isSubmitting ? t('post.posting') : t('post.post')}
+                {isSubmitting ? t("post.posting") : t("post.post")}
               </button>
             </div>
           </div>

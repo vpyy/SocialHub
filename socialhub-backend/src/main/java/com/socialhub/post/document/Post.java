@@ -18,17 +18,17 @@ import java.util.List;
  * posts collection
  *
  * Fields: _id, authorId, content, media[], hashtags[],
- *         visibility, likeCount, commentCount, shareCount,
- *         createdAt, updatedAt
+ * visibility, likeCount, commentCount, repostCount, shareCount,
+ * createdAt, updatedAt
  *
  * Indexes:
- *   authorId + createdAt (compound)
- *   createdAt
- *   hashtags
+ * authorId + createdAt (compound)
+ * createdAt
+ * hashtags
  */
 @Document(collection = "posts")
 @CompoundIndexes({
-    @CompoundIndex(name = "author_created_idx", def = "{'authorId': 1, 'createdAt': -1}")
+        @CompoundIndex(name = "author_created_idx", def = "{'authorId': 1, 'createdAt': -1}")
 })
 @Data
 @NoArgsConstructor
@@ -40,7 +40,7 @@ public class Post {
     private String id;
 
     @Indexed
-    private String authorId;   // → users._id
+    private String authorId; // → users._id
 
     private String content;
 
@@ -60,6 +60,9 @@ public class Post {
 
     @Builder.Default
     private long commentCount = 0;
+
+    @Builder.Default
+    private long repostCount = 0;
 
     @Builder.Default
     private long shareCount = 0;

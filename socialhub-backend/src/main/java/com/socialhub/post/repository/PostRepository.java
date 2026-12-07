@@ -37,7 +37,11 @@ public interface PostRepository extends MongoRepository<Post, String> {
 
     // Get popular posts from specific date range (for discovery/trending)
     @Query("{ 'visibility': ?0, 'createdAt': { $gte: ?1 } }")
-    Page<Post> findByVisibilityAndCreatedAtAfter(String visibility, java.time.Instant createdAtAfter, Pageable pageable);
+    Page<Post> findByVisibilityAndCreatedAtAfter(String visibility, java.time.Instant createdAtAfter,
+            Pageable pageable);
+
+    // Get top N recent posts for trending hashtags analysis
+    List<Post> findTop1000ByVisibilityOrderByCreatedAtDesc(String visibility);
 
     long countByAuthorId(String authorId);
 }

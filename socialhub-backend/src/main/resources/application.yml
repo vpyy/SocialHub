@@ -1,13 +1,13 @@
 spring:
   application:
     name: socialhub-backend
-  
+
   # MongoDB Configuration
   data:
     mongodb:
       uri: ${MONGODB_URI:mongodb://localhost:27017/socialhub}
       auto-index-creation: true
-  
+
   # Security
   security:
     user:
@@ -74,7 +74,6 @@ server:
     include-binding-errors: always
     include-stacktrace: never
     include-exception: false
-
 
 # Logging
 logging:

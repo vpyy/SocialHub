@@ -1,85 +1,111 @@
-import { useState, useEffect } from 'react'
-import { useSearchParams, Link } from 'react-router-dom'
-import { useTranslation } from 'react-i18next'
-import { motion, useReducedMotion } from 'framer-motion'
+import { useState, useEffect, useRef } from "react";
+import { useSearchParams, Link } from "react-router-dom";
+import { useTranslation } from "react-i18next";
+import { motion, useReducedMotion } from "framer-motion";
 import {
-  Search as SearchIcon, Users, FileText, Hash,
-  ArrowRight, AlertCircle, Loader2
-} from 'lucide-react'
-import PostCard from '../components/PostCard'
-import searchService from '../services/searchService'
+  Search as SearchIcon,
+  Users,
+  FileText,
+  Hash,
+  ArrowRight,
+  AlertCircle,
+  Loader2,
+} from "lucide-react";
+import PostCard from "../components/PostCard";
+import searchService from "../services/searchService";
 
 export default function Search() {
-  const { t } = useTranslation()
-  const [searchParams, setSearchParams] = useSearchParams()
-  const shouldReduceMotion = useReducedMotion()
-  const query = searchParams.get('q') || ''
+  const { t } = useTranslation();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const shouldReduceMotion = useReducedMotion();
+  const query = searchParams.get("q") || "";
+  const debounceTimeout = useRef(null);
 
   // Active tab state: 'users' | 'posts' | 'hashtags'
-  const [activeTab, setActiveTab] = useState('users')
+  const [activeTab, setActiveTab] = useState("users");
 
   // Search states
-  const [results, setResults] = useState([])
-  const [loading, setLoading] = useState(false)
-  const [error, setError] = useState('')
+  const [results, setResults] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
 
   useEffect(() => {
     if (!query.trim()) {
-      setResults([])
-      setError('')
-      return
+      setResults([]);
+      setError("");
+      return;
     }
 
-    let cancelled = false
-    const fetchResults = async () => {
-      setLoading(true)
-      setError('')
+    // Clear previous timeout
+    if (debounceTimeout.current) {
+      clearTimeout(debounceTimeout.current);
+    }
 
-      try {
-        let data = []
-        if (activeTab === 'users') {
-          data = await searchService.searchUsers(query)
-        } else if (activeTab === 'posts') {
-          data = await searchService.searchPosts(query)
-        } else if (activeTab === 'hashtags') {
-          data = await searchService.searchHashtags(query)
-        }
-        if (!cancelled) {
-          setResults(Array.isArray(data) ? data : (data?.content ?? []))
-        }
-      } catch (err) {
-        if (!cancelled) {
-          console.error('Search error:', err)
-          setError(err?.response?.data?.message || t('search.failed'))
-          setResults([])
-        }
-      } finally {
-        if (!cancelled) {
-          setLoading(false)
-        }
+    // Debounce search - wait 300ms after user stops typing
+    debounceTimeout.current = setTimeout(() => {
+      fetchResults();
+    }, 300);
+
+    return () => {
+      if (debounceTimeout.current) {
+        clearTimeout(debounceTimeout.current);
+      }
+    };
+  }, [query, activeTab]);
+
+  const fetchResults = async () => {
+    let cancelled = false;
+    setLoading(true);
+    setError("");
+
+    try {
+      let data = [];
+      if (activeTab === "users") {
+        data = await searchService.searchUsers(query);
+      } else if (activeTab === "posts") {
+        data = await searchService.searchPosts(query);
+      } else if (activeTab === "hashtags") {
+        data = await searchService.searchHashtags(query);
+      }
+      if (!cancelled) {
+        setResults(Array.isArray(data) ? data : (data?.content ?? []));
+      }
+    } catch (err) {
+      if (!cancelled) {
+        console.error("Search error:", err);
+        setError(err?.response?.data?.message || t("search.failed"));
+        setResults([]);
+      }
+    } finally {
+      if (!cancelled) {
+        setLoading(false);
       }
     }
 
-    fetchResults()
-    return () => { cancelled = true }
-  }, [query, activeTab, t])
+    return () => {
+      cancelled = true;
+    };
+  };
 
   const handleSearchChange = (e) => {
-    const value = e.target.value
-    setSearchParams({ q: value }, { replace: true })
-  }
+    const value = e.target.value;
+    setSearchParams({ q: value }, { replace: true });
+  };
 
   return (
     <section className="w-full max-w-4xl mx-auto min-h-screen pb-24 px-3 sm:px-4 flex flex-col">
       {/* Sticky Glass Header + Search Input + Tabs */}
       <header className="sticky top-0 z-20 mb-5 rounded-2xl bg-white/60 dark:bg-white/5 backdrop-blur-xl border border-white/40 dark:border-white/10 shadow-lg shadow-black/5 px-4 sm:px-6 py-4 space-y-3">
         <div className="relative">
-          <SearchIcon size={20} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
+          <SearchIcon
+            size={20}
+            className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400"
+          />
           <input
             type="text"
             value={query}
             onChange={handleSearchChange}
-            placeholder={t('search.placeholder')}
+            placeholder={t("search.placeholder")}
             className="w-full pl-11 pr-4 py-2.5 rounded-xl bg-white/50 dark:bg-white/5 text-slate-900 dark:text-slate-100 placeholder-slate-500 dark:placeholder-slate-400 text-sm outline-none focus:ring-2 focus:ring-indigo-400/60 border border-white/30 dark:border-white/10 transition-all"
           />
         </div>
@@ -87,46 +113,46 @@ export default function Search() {
         {/* Glass Pill Tabs */}
         <div className="flex gap-2 p-1 rounded-2xl bg-white/40 dark:bg-white/5 border border-white/30 dark:border-white/10">
           <button
-            onClick={() => setActiveTab('users')}
+            onClick={() => setActiveTab("users")}
             className={`flex-1 py-2 px-3 rounded-xl text-sm font-semibold transition-all flex items-center justify-center gap-1.5 whitespace-nowrap ${
-              activeTab === 'users'
-                ? 'bg-gradient-to-r from-indigo-600 to-purple-600 text-white shadow-md'
-                : 'text-slate-700 dark:text-slate-300 hover:bg-white/40 dark:hover:bg-white/10'
+              activeTab === "users"
+                ? "bg-gradient-to-r from-indigo-600 to-purple-600 text-white shadow-md"
+                : "text-slate-700 dark:text-slate-300 hover:bg-white/40 dark:hover:bg-white/10"
             }`}
           >
             <Users size={16} />
-            <span>{t('search.usersTab')}</span>
+            <span>{t("search.usersTab")}</span>
           </button>
 
           <button
-            onClick={() => setActiveTab('posts')}
+            onClick={() => setActiveTab("posts")}
             className={`flex-1 py-2 px-3 rounded-xl text-sm font-semibold transition-all flex items-center justify-center gap-1.5 whitespace-nowrap ${
-              activeTab === 'posts'
-                ? 'bg-gradient-to-r from-indigo-600 to-purple-600 text-white shadow-md'
-                : 'text-slate-700 dark:text-slate-300 hover:bg-white/40 dark:hover:bg-white/10'
+              activeTab === "posts"
+                ? "bg-gradient-to-r from-indigo-600 to-purple-600 text-white shadow-md"
+                : "text-slate-700 dark:text-slate-300 hover:bg-white/40 dark:hover:bg-white/10"
             }`}
           >
             <FileText size={16} />
-            <span>{t('search.postsTab')}</span>
+            <span>{t("search.postsTab")}</span>
           </button>
 
           <button
-            onClick={() => setActiveTab('hashtags')}
+            onClick={() => setActiveTab("hashtags")}
             className={`flex-1 py-2 px-3 rounded-xl text-sm font-semibold transition-all flex items-center justify-center gap-1.5 whitespace-nowrap ${
-              activeTab === 'hashtags'
-                ? 'bg-gradient-to-r from-indigo-600 to-purple-600 text-white shadow-md'
-                : 'text-slate-700 dark:text-slate-300 hover:bg-white/40 dark:hover:bg-white/10'
+              activeTab === "hashtags"
+                ? "bg-gradient-to-r from-indigo-600 to-purple-600 text-white shadow-md"
+                : "text-slate-700 dark:text-slate-300 hover:bg-white/40 dark:hover:bg-white/10"
             }`}
           >
             <Hash size={16} />
-            <span>{t('search.hashtagsTab')}</span>
+            <span>{t("search.hashtagsTab")}</span>
           </button>
         </div>
       </header>
 
       {/* Content */}
       <motion.div
-        key={`${activeTab}-${query ? 'hasq' : 'noq'}`}
+        key={`${activeTab}-${query ? "hasq" : "noq"}`}
         initial={shouldReduceMotion ? false : { opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.22 }}
@@ -135,8 +161,13 @@ export default function Search() {
         {/* Loading state */}
         {loading && (
           <div className="glass p-10 text-center flex flex-col items-center gap-3">
-            <Loader2 size={28} className="animate-spin text-indigo-600 dark:text-indigo-400" />
-            <p className="text-sm text-slate-700 dark:text-slate-300">{t('search.searching')}</p>
+            <Loader2
+              size={28}
+              className="animate-spin text-indigo-600 dark:text-indigo-400"
+            />
+            <p className="text-sm text-slate-700 dark:text-slate-300">
+              {t("search.searching")}
+            </p>
           </div>
         )}
 
@@ -155,10 +186,10 @@ export default function Search() {
               <SearchIcon size={28} />
             </div>
             <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
-              {t('search.noResults')}
+              {t("search.noResults")}
             </h3>
             <p className="text-slate-600 dark:text-slate-300 text-sm mt-1 max-w-xs mx-auto">
-              {t('search.noResultsDesc', { query })}
+              {t("search.noResultsDesc", { query })}
             </p>
           </div>
         )}
@@ -170,19 +201,21 @@ export default function Search() {
               <SearchIcon size={28} />
             </div>
             <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
-              {t('search.emptyTitle')}
+              {t("search.emptyTitle")}
             </h3>
             <p className="text-slate-600 dark:text-slate-300 text-sm mt-1 max-w-xs mx-auto">
-              {t('search.emptyDesc')}
+              {t("search.emptyDesc")}
             </p>
           </div>
         )}
 
         {/* Users results */}
-        {activeTab === 'users' && !loading && results.length > 0 && (
+        {activeTab === "users" && !loading && results.length > 0 && (
           <div className="space-y-2.5">
             {results.map((user) => {
-              const initial = (user.displayName || user.username || 'U').charAt(0).toUpperCase()
+              const initial = (user.displayName || user.username || "U")
+                .charAt(0)
+                .toUpperCase();
               return (
                 <Link
                   key={user.id}
@@ -210,15 +243,18 @@ export default function Search() {
                       </p>
                     </div>
                   </div>
-                  <ArrowRight size={20} className="text-slate-500 dark:text-slate-400 shrink-0" />
+                  <ArrowRight
+                    size={20}
+                    className="text-slate-500 dark:text-slate-400 shrink-0"
+                  />
                 </Link>
-              )
+              );
             })}
           </div>
         )}
 
         {/* Posts results */}
-        {activeTab === 'posts' && !loading && results.length > 0 && (
+        {activeTab === "posts" && !loading && results.length > 0 && (
           <div className="space-y-4">
             {results.map((post) => (
               <PostCard
@@ -232,11 +268,11 @@ export default function Search() {
                     avatarUrl: post.authorAvatarUrl,
                   },
                   createdAt: post.createdAt
-                    ? new Date(post.createdAt).toLocaleDateString('vi-VN', {
-                        day: 'numeric',
-                        month: 'short',
+                    ? new Date(post.createdAt).toLocaleDateString("vi-VN", {
+                        day: "numeric",
+                        month: "short",
                       })
-                    : t('notifications.justNow'),
+                    : t("notifications.justNow"),
                 }}
                 onLike={() => {}}
                 onBookmark={() => {}}
@@ -246,7 +282,7 @@ export default function Search() {
         )}
 
         {/* Hashtags results */}
-        {activeTab === 'hashtags' && !loading && results.length > 0 && (
+        {activeTab === "hashtags" && !loading && results.length > 0 && (
           <div className="space-y-4">
             {results.map((post) => (
               <PostCard
@@ -260,11 +296,11 @@ export default function Search() {
                     avatarUrl: post.authorAvatarUrl,
                   },
                   createdAt: post.createdAt
-                    ? new Date(post.createdAt).toLocaleDateString('vi-VN', {
-                        day: 'numeric',
-                        month: 'short',
+                    ? new Date(post.createdAt).toLocaleDateString("vi-VN", {
+                        day: "numeric",
+                        month: "short",
                       })
-                    : t('notifications.justNow'),
+                    : t("notifications.justNow"),
                 }}
                 onLike={() => {}}
                 onBookmark={() => {}}
@@ -274,5 +310,5 @@ export default function Search() {
         )}
       </motion.div>
     </section>
-  )
+  );
 }

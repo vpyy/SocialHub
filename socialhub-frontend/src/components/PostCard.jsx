@@ -27,19 +27,26 @@ export default function PostCard({
   const [isLiking, setIsLiking] = useState(false);
 
   // Engagement modal state
-  const [engagementModal, setEngagementModal] = useState({ type: null, open: false });
+  const [engagementModal, setEngagementModal] = useState({
+    type: null,
+    open: false,
+  });
 
   // Local state for optimistic updates
   const [localLiked, setLocalLiked] = useState(post.isLiked);
   const [localLikeCount, setLocalLikeCount] = useState(post.likes);
   const [localCommentCount, setLocalCommentCount] = useState(post.comments);
-  const [localBookmarked, setLocalBookmarked] = useState(post.isBookmarked ?? false);
+  const [localBookmarked, setLocalBookmarked] = useState(
+    post.isBookmarked ?? false,
+  );
 
   // Edit/Delete menu state
   const [showMenu, setShowMenu] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
   const [editContent, setEditContent] = useState(post.content);
-  const [editVisibility, setEditVisibility] = useState(post.visibility || "PUBLIC");
+  const [editVisibility, setEditVisibility] = useState(
+    post.visibility || "PUBLIC",
+  );
   const [editImages, setEditImages] = useState(post.media || []);
   const [isUploadingImage, setIsUploadingImage] = useState(false);
   const [isUpdating, setIsUpdating] = useState(false);
@@ -58,24 +65,24 @@ export default function PostCard({
   // Navigate to post detail
   const handlePostClick = (e) => {
     e.stopPropagation();
-    
+
     // Don't navigate if clicking on interactive elements
     if (
-      e.target.closest('button') ||
-      e.target.closest('a') ||
-      e.target.closest('input') ||
-      e.target.closest('textarea')
+      e.target.closest("button") ||
+      e.target.closest("a") ||
+      e.target.closest("input") ||
+      e.target.closest("textarea")
     ) {
       return;
     }
-    
+
     // Check if post is viewable (not PRIVATE from another user)
     const currentUser = JSON.parse(localStorage.getItem("user") || "{}");
     if (post.visibility === "PRIVATE" && post.author?.id !== currentUser.id) {
       // Don't navigate to posts user can't view
       return;
     }
-    
+
     navigate(`/post/${post.id}`);
   };
 
@@ -131,15 +138,15 @@ export default function PostCard({
 
   const handleBookmark = async () => {
     const wasBookmarked = localBookmarked;
-    setLocalBookmarked(!wasBookmarked);    // optimistic
+    setLocalBookmarked(!wasBookmarked); // optimistic
     try {
       const res = await bookmarkService.toggleBookmark(post.id);
       const data = res?.data ?? res;
       if (data?.bookmarked != null) setLocalBookmarked(data.bookmarked);
       if (onBookmark) onBookmark(post.id);
     } catch (err) {
-      console.error('Bookmark error:', err);
-      setLocalBookmarked(wasBookmarked);   // rollback
+      console.error("Bookmark error:", err);
+      setLocalBookmarked(wasBookmarked); // rollback
     }
   };
 
@@ -298,10 +305,10 @@ export default function PostCard({
         visibility: editVisibility,
         media: editImages,
       };
-      
+
       console.log("Update payload:", updatePayload);
       console.log("Post object:", post);
-      
+
       await postService.updatePost(post.id, updatePayload);
 
       setShowEditModal(false);
@@ -349,23 +356,25 @@ export default function PostCard({
   };
 
   return (
-    <article className={`bg-white/70 dark:bg-white/10 rounded-2xl ${noBorder ? 'p-3 md:p-4' : 'p-4 md:p-5'}`}>
+    <article
+      className={`bg-white/70 dark:bg-white/10 rounded-2xl ${noBorder ? "p-3 md:p-4" : "p-4 md:p-5"}`}
+    >
       {/* Header */}
       <div className="flex items-start justify-between mb-2">
         <div className="flex items-center gap-2.5">
           <img
-            src={post.author?.avatarUrl || ''}
-            alt={post.author?.displayName || 'User'}
+            src={post.author?.avatarUrl || ""}
+            alt={post.author?.displayName || "User"}
             className="w-11 h-11 rounded-full object-cover cursor-pointer hover:opacity-80 transition-opacity bg-gradient-to-br from-indigo-500 to-purple-500"
             onClick={handleProfileClick}
           />
           <div>
             <div className="flex items-center gap-1.5">
-              <span 
+              <span
                 className="text-base font-semibold text-gray-900 dark:text-white cursor-pointer hover:underline"
                 onClick={handleProfileClick}
               >
-                {post.author?.displayName || 'Unknown User'}
+                {post.author?.displayName || "Unknown User"}
               </span>
               {post.author?.isVerified && (
                 <span className="material-symbols-outlined fill-icon text-indigo-600 dark:text-indigo-400 text-[18px]">
@@ -374,11 +383,11 @@ export default function PostCard({
               )}
             </div>
             <div className="flex items-center gap-2 text-xs text-gray-600 dark:text-gray-400">
-              <span 
+              <span
                 className="cursor-pointer hover:underline"
                 onClick={handleProfileClick}
               >
-                @{post.author?.username || 'unknown'}
+                @{post.author?.username || "unknown"}
               </span>
               <span>•</span>
               <span>{post.createdAt}</span>
@@ -446,7 +455,7 @@ export default function PostCard({
       </div>
 
       {/* Content */}
-      <div 
+      <div
         className="mb-2 text-[15px] text-gray-900 dark:text-slate-100 leading-relaxed whitespace-pre-wrap cursor-pointer"
         onClick={handlePostClick}
       >
@@ -455,7 +464,7 @@ export default function PostCard({
 
       {/* Media */}
       {post.imageUrl && (
-        <div 
+        <div
           className="mb-2 rounded-lg overflow-hidden cursor-pointer bg-gray-100 dark:bg-slate-900"
           onClick={handlePostClick}
         >
@@ -483,8 +492,8 @@ export default function PostCard({
           />
           <span
             onClick={(e) => {
-              e.stopPropagation()
-              setEngagementModal({ type: 'likes', open: true })
+              e.stopPropagation();
+              setEngagementModal({ type: "likes", open: true });
             }}
             className="text-sm font-semibold text-slate-700 dark:text-slate-200 hover:underline cursor-pointer"
           >
@@ -504,8 +513,8 @@ export default function PostCard({
           />
           <span
             onClick={(e) => {
-              e.stopPropagation()
-              setEngagementModal({ type: 'comments', open: true })
+              e.stopPropagation();
+              setEngagementModal({ type: "comments", open: true });
             }}
             className="text-sm font-semibold text-slate-700 dark:text-slate-200 hover:underline cursor-pointer"
           >
@@ -517,7 +526,7 @@ export default function PostCard({
         <div className="flex justify-center">
           <RepostButton
             postId={post.id}
-            shareCount={post.shares || 0}
+            repostCount={post.reposts || 0}
             isReposted={post.isReposted || false}
           />
         </div>
@@ -527,6 +536,7 @@ export default function PostCard({
           <ShareButton
             postId={post.id}
             post={post}
+            shareCount={post.shares || 0}
           />
         </div>
 
@@ -575,7 +585,11 @@ export default function PostCard({
                   disabled={isSubmittingComment || !newComment.trim()}
                   className="absolute right-3 bottom-2.5 text-blue-500 dark:text-blue-400 hover:text-blue-600 dark:hover:text-blue-500 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
                 >
-                  <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
+                  <svg
+                    className="w-5 h-5"
+                    fill="currentColor"
+                    viewBox="0 0 20 20"
+                  >
                     <path d="M10.894 2.553a1 1 0 00-1.788 0l-7 14a1 1 0 001.169 1.409l5-1.429A1 1 0 009 15.571V11a1 1 0 112 0v4.571a1 1 0 00.725.962l5 1.428a1 1 0 001.17-1.408l-7-14z" />
                   </svg>
                 </button>
@@ -675,8 +689,12 @@ export default function PostCard({
                   disabled={isUpdating}
                   className="w-full p-3 bg-gray-50 text-gray-800 text-base focus:outline-none focus:ring-2 focus:ring-blue-500 rounded-lg border border-gray-200 disabled:opacity-50"
                 >
-                  <option value="PUBLIC">Công khai - Mọi người có thể xem</option>
-                  <option value="FOLLOWERS">Người theo dõi - Chỉ người theo dõi tôi</option>
+                  <option value="PUBLIC">
+                    Công khai - Mọi người có thể xem
+                  </option>
+                  <option value="FOLLOWERS">
+                    Người theo dõi - Chỉ người theo dõi tôi
+                  </option>
                   <option value="PRIVATE">Chỉ mình tôi</option>
                 </select>
               </div>
@@ -700,7 +718,11 @@ export default function PostCard({
                           disabled={isUpdating}
                           className="absolute top-2 right-2 bg-red-500 text-white p-1.5 rounded-full opacity-0 group-hover:opacity-100 transition-opacity disabled:opacity-50"
                         >
-                          <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
+                          <svg
+                            className="w-4 h-4"
+                            fill="currentColor"
+                            viewBox="0 0 24 24"
+                          >
                             <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z" />
                           </svg>
                         </button>
@@ -723,11 +745,23 @@ export default function PostCard({
                 <label
                   htmlFor="edit-image-upload"
                   className={`inline-flex items-center gap-2 px-4 py-2 border-2 border-dashed border-gray-300 rounded-lg hover:border-blue-500 hover:bg-blue-50 transition-colors cursor-pointer ${
-                    (isUpdating || isUploadingImage) ? "opacity-50 cursor-not-allowed" : ""
+                    isUpdating || isUploadingImage
+                      ? "opacity-50 cursor-not-allowed"
+                      : ""
                   }`}
                 >
-                  <svg className="w-5 h-5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                  <svg
+                    className="w-5 h-5 text-gray-500"
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth={2}
+                      d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"
+                    />
                   </svg>
                   <span className="text-sm font-medium text-gray-700">
                     {isUploadingImage ? "Đang tải lên..." : "Thêm hình ảnh"}
@@ -746,7 +780,11 @@ export default function PostCard({
               </button>
               <button
                 onClick={handleUpdatePost}
-                disabled={isUpdating || isUploadingImage || (!editContent.trim() && editImages.length === 0)}
+                disabled={
+                  isUpdating ||
+                  isUploadingImage ||
+                  (!editContent.trim() && editImages.length === 0)
+                }
                 className="px-6 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 disabled:opacity-50 disabled:cursor-not-allowed transition-colors font-medium"
               >
                 {isUpdating ? "Đang lưu..." : "Lưu thay đổi"}
@@ -761,7 +799,11 @@ export default function PostCard({
         <EngagementModal
           postId={post.id}
           type={engagementModal.type}
-          count={engagementModal.type === 'likes' ? localLikeCount : localCommentCount}
+          count={
+            engagementModal.type === "likes"
+              ? localLikeCount
+              : localCommentCount
+          }
           onClose={() => setEngagementModal({ type: null, open: false })}
         />
       )}

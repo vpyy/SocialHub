@@ -1,4 +1,4 @@
-import apiClient from './api';
+import apiClient from "./api";
 
 /**
  * Post API Service
@@ -12,7 +12,7 @@ const postService = {
    */
   createPost: async (postData) => {
     try {
-      const response = await apiClient.post('/posts', postData);
+      const response = await apiClient.post("/posts", postData);
       return response.data;
     } catch (error) {
       throw error;
@@ -27,8 +27,8 @@ const postService = {
    */
   getFeed: async (page = 0, size = 20) => {
     try {
-      const response = await apiClient.get('/posts/feed', {
-        params: { page, size }
+      const response = await apiClient.get("/posts/feed", {
+        params: { page, size },
       });
       return response.data;
     } catch (error) {
@@ -44,8 +44,8 @@ const postService = {
    */
   getFollowingFeed: async (page = 0, size = 20) => {
     try {
-      const response = await apiClient.get('/posts/following', {
-        params: { page, size }
+      const response = await apiClient.get("/posts/following", {
+        params: { page, size },
       });
       return response.data;
     } catch (error) {
@@ -105,7 +105,7 @@ const postService = {
   getUserPosts: async (userId, page = 0, size = 20) => {
     try {
       const response = await apiClient.get(`/posts/user/${userId}`, {
-        params: { page, size }
+        params: { page, size },
       });
       return response.data;
     } catch (error) {
@@ -121,11 +121,11 @@ const postService = {
   uploadMedia: async (file) => {
     try {
       const formData = new FormData();
-      formData.append('file', file);
-      const response = await apiClient.post('/media/upload', formData, {
+      formData.append("file", file);
+      const response = await apiClient.post("/media/upload", formData, {
         headers: {
-          'Content-Type': 'multipart/form-data'
-        }
+          "Content-Type": "multipart/form-data",
+        },
       });
       return response.data;
     } catch (error) {
@@ -142,12 +142,12 @@ const postService = {
     try {
       const formData = new FormData();
       files.forEach((file, index) => {
-        formData.append('files', file);
+        formData.append("files", file);
       });
-      const response = await apiClient.post('/media/upload/batch', formData, {
+      const response = await apiClient.post("/media/upload/batch", formData, {
         headers: {
-          'Content-Type': 'multipart/form-data'
-        }
+          "Content-Type": "multipart/form-data",
+        },
       });
       return response.data;
     } catch (error) {
@@ -167,7 +167,7 @@ const postService = {
     } catch (error) {
       throw error;
     }
-  }
+  },
 };
 
 export default postService;

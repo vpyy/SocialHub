@@ -50,13 +50,13 @@ public class RepostService {
             log.info("Post {} reposted by user {}", postId, userId);
         }
 
-        // Update share count
+        // Update repost count (not shareCount)
         long trueCount = repostRepository.countByPostId(postId);
-        post.setShareCount(trueCount);
+        post.setRepostCount(trueCount);
         postRepository.save(post);
-        log.info("Post {} shareCount synced to {}", postId, trueCount);
+        log.info("Post {} repostCount synced to {}", postId, trueCount);
 
-        return Map.of("reposted", nowReposted, "shareCount", trueCount);
+        return Map.of("reposted", nowReposted, "repostCount", trueCount);
     }
 
     /**

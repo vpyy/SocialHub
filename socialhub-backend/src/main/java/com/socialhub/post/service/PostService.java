@@ -40,7 +40,7 @@ public class PostService {
     private final UserRepository userRepository;
     private final FollowRepository followRepository;
     private final BlockService blockService;
-    
+
     private static final List<String> VALID_VISIBILITIES = Arrays.asList("PUBLIC", "FOLLOWERS", "PRIVATE");
     private static final int MAX_MEDIA_COUNT = 10;
 
@@ -114,7 +114,8 @@ public class PostService {
         // Check if post author is blocked (bidirectional check)
         if (currentUserId != null && author != null && !currentUserId.equals(author.getId())) {
             if (blockService.isBlockedBidirectional(currentUserId, author.getId())) {
-                log.warn("Access denied: user {} blocked by or has blocked post author {}", currentUserId, author.getId());
+                log.warn("Access denied: user {} blocked by or has blocked post author {}", currentUserId,
+                        author.getId());
                 throw new ResourceNotFoundException("Post not found with id: " + postId);
             }
         }
@@ -234,7 +235,8 @@ public class PostService {
 
     /**
      * Get personalized feed for user
-     * Shows posts from followed users and public posts, excluding posts from blocked users
+     * Shows posts from followed users and public posts, excluding posts from
+     * blocked users
      */
     public Page<PostDto> getFeed(String currentUserId, int page, int size) {
         log.info("Fetching feed for user: {} (page: {}, size: {})", currentUserId, page, size);
@@ -259,7 +261,7 @@ public class PostService {
         List<PostDto> filteredPosts = allPosts.getContent().stream()
                 .map(post -> {
                     User author = userRepository.findById(post.getAuthorId()).orElse(null);
-                    
+
                     // Skip if author not found
                     if (author == null) {
                         return null;
@@ -286,7 +288,8 @@ public class PostService {
                     }
 
                     // Rule 4: FOLLOWERS posts - TODO: check if current user follows the author
-                    // For now, show FOLLOWERS posts to everyone (will be fixed when Follow feature is implemented)
+                    // For now, show FOLLOWERS posts to everyone (will be fixed when Follow feature
+                    // is implemented)
                     if ("FOLLOWERS".equals(post.getVisibility())) {
                         return convertToDto(post, author);
                     }
@@ -335,7 +338,8 @@ public class PostService {
 
     /**
      * Get following feed - posts from users that current user follows
-     * Shows PUBLIC and FOLLOWERS posts from followed users only, excluding blocked users
+     * Shows PUBLIC and FOLLOWERS posts from followed users only, excluding blocked
+     * users
      */
     public Page<PostDto> getFollowingFeed(String currentUserId, int page, int size) {
         log.info("Fetching following feed for user: {} (page: {}, size: {})", currentUserId, page, size);
@@ -358,7 +362,7 @@ public class PostService {
                 .map(follow -> follow.getFollowingId())
                 .filter(id -> !blockedByMe.contains(id) && !blockedMeUsers.contains(id))
                 .collect(Collectors.toList());
-        
+
         if (followingIds.isEmpty()) {
             // User doesn't follow anyone, return empty feed
             return Page.empty(pageable);
@@ -368,10 +372,14 @@ public class PostService {
         Pageable fetchPageable = PageRequest.of(0, size * 3, Sort.by("createdAt").descending());
         Page<Post> allPosts = postRepository.findAll(fetchPageable);
 
-        // Filter posts: only from followed users (and not blocked), and PUBLIC or FOLLOWERS visibility
+        // Filter posts: only from followed users (and not blocked), and PUBLIC or
+        // FOLLOWERS visibility
         List<PostDto> filteredPosts = allPosts.getContent().stream()
                 .filter(post -> followingIds.contains(post.getAuthorId())) // Only posts from followed users
-                .filter(post -> "PUBLIC".equals(post.getVisibility()) || "FOLLOWERS".equals(post.getVisibility())) // PUBLIC or FOLLOWERS only
+                .filter(post -> "PUBLIC".equals(post.getVisibility()) || "FOLLOWERS".equals(post.getVisibility())) // PUBLIC
+                                                                                                                   // or
+                                                                                                                   // FOLLOWERS
+                                                                                                                   // only
                 .map(post -> {
                     User author = userRepository.findById(post.getAuthorId()).orElse(null);
                     return convertToDto(post, author);
@@ -405,7 +413,8 @@ public class PostService {
         }
 
         if ("FOLLOWERS".equals(post.getVisibility())) {
-            // TODO: Check if current user follows the author when Social feature is implemented
+            // TODO: Check if current user follows the author when Social feature is
+            // implemented
             // For now, allow viewing FOLLOWERS posts
             return true;
         }
@@ -458,6 +467,7 @@ public class PostService {
                 .visibility(post.getVisibility())
                 .likeCount(post.getLikeCount())
                 .commentCount(post.getCommentCount())
+                .repostCount(post.getRepostCount())
                 .shareCount(post.getShareCount())
                 .createdAt(post.getCreatedAt())
                 .updatedAt(post.getUpdatedAt());
@@ -481,5 +491,18 @@ public class PostService {
         }
 
         return builder.build();
+    }
+
+    /**
+     * Increment share count when post is shared via message
+     */
+    @Transactional
+    public void incrementShareCount(String postId) {
+        Post post = postRepository.findById(postId)
+                .orElseThrow(() -> new ResourceNotFoundException("Post not found"));
+
+        post.setShareCount(post.getShareCount() + 1);
+        postRepository.save(post);
+        log.info("Post {} shareCount incremented to {}", postId, post.getShareCount());
     }
 }
