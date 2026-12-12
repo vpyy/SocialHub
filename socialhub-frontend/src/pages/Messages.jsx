@@ -3071,10 +3071,10 @@ export default function Messages() {
   // ── Render ────────────────────────────────────────────────────────────
 
   return (
-    <div className="flex h-full min-h-0 gap-4 pl-4 overflow-hidden">
+    <div className="flex h-full max-h-full min-h-0 gap-4 pl-4 overflow-hidden">
       {/* Sidebar - Floating Glass Card */}
-      <div className="w-72 lg:w-80 flex-col backdrop-blur-xl rounded-3xl overflow-hidden hidden md:flex shrink-0 border border-white/30 dark:border-white/10 shadow-lg shadow-black/5">
-        <div className="p-4 border-b border-white/30 dark:border-white/10">
+      <div className="w-72 lg:w-80 flex flex-col backdrop-blur-xl rounded-3xl overflow-hidden hidden md:flex shrink-0 border border-white/30 dark:border-white/10 shadow-lg shadow-black/5">
+        <div className="p-4 border-b border-white/30 dark:border-white/10 shrink-0">
           <div className="flex items-center justify-between mb-4">
             <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
               {t("nav.messages")}
@@ -3158,7 +3158,7 @@ export default function Messages() {
           </div>
         )}
 
-        <div className="flex-1 overflow-y-auto p-2 space-y-1">
+        <div className="flex-1 overflow-y-auto p-2 space-y-1 min-h-0">
           {loadingConvs && (
             <div className="flex justify-center py-8">
               <Loader2 size={24} className="animate-spin text-indigo-600" />
@@ -3207,7 +3207,7 @@ export default function Messages() {
       </div>
 
       {/* Chat area - Floating Glass Card */}
-      <div className="flex-1 flex flex-col backdrop-blur-xl rounded-3xl overflow-hidden border border-white/30 dark:border-white/10 shadow-lg shadow-black/5">
+      <div className="flex-1 flex flex-col backdrop-blur-xl rounded-3xl overflow-hidden border border-white/30 dark:border-white/10 shadow-lg shadow-black/5 min-h-0">
         {!activeConvId ? (
           <div className="flex-1 flex flex-col items-center justify-center text-center px-6">
             <MessageCircle

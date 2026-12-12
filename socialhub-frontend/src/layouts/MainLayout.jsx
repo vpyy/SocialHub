@@ -9,6 +9,9 @@ export default function MainLayout() {
   const location = useLocation();
   const { user, isAuthenticated, isLoading } = useAuth();
 
+  // Check if current route is Messages page
+  const isMessagesPage = location.pathname === "/messages";
+
   if (isLoading) {
     return (
       <div className="w-full h-dvh flex items-center justify-center">
@@ -33,11 +36,13 @@ export default function MainLayout() {
       </div>
 
       {/* Main layout: Sidebar + Content */}
-      <div className="flex-1 flex flex-col md:flex-row min-w-0 md:gap-0 md:p-3 md:ml-[calc(16rem+1.5rem)] md:mr-3">
+      <div className="flex-1 flex flex-col md:flex-row min-w-0 md:gap-0 md:p-3 md:ml-[calc(16rem+1.5rem)] md:mr-3 min-h-0 overflow-hidden">
         <Sidebar user={user} navigate={navigate} location={location} />
 
         {/* Main content region: single scrollable area */}
-        <main className="flex-1 min-w-0 h-full overflow-y-auto">
+        <main
+          className={`flex-1 min-w-0 ${isMessagesPage ? "h-full overflow-hidden" : "h-full overflow-y-auto"}`}
+        >
           <Outlet />
         </main>
       </div>
