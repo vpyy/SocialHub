@@ -3,8 +3,9 @@ package com.socialhub.user.service;
 import com.socialhub.common.exception.ResourceNotFoundException;
 import com.socialhub.common.exception.ValidationException;
 import com.socialhub.post.document.Post;
-import com.socialhub.post.dto.PostResponseDto;
+import com.socialhub.post.dto.PostDto;
 import com.socialhub.post.repository.PostRepository;
+import com.socialhub.post.service.PostService;
 import com.socialhub.social.document.Like;
 import com.socialhub.social.document.Repost;
 import com.socialhub.social.repository.FollowRepository;
@@ -47,6 +48,7 @@ public class UserService {
     private final LikeRepository likeRepository;
     private final RepostRepository repostRepository;
     private final PasswordEncoder passwordEncoder;
+    private final PostService postService;
 
     // ──────────────────────────────────────────────────────
     // Registration
@@ -346,7 +348,7 @@ public class UserService {
      * Get posts that user has reposted
      * GET /api/users/{id}/reposts
      */
-    public List<PostResponseDto> getUserReposts(String userId, String currentUserId) {
+    public List<PostDto> getUserReposts(String userId, String currentUserId) {
         log.info("Fetching reposts for user: {}", userId);
 
         // Get all reposts by user (ordered by most recent)
@@ -364,9 +366,16 @@ public class UserService {
         // Fetch all posts
         List<Post> posts = postRepository.findAllById(postIds);
 
-        // Convert to DTOs and maintain order
+        log.info("Found {} reposted posts for user {}", posts.size(), userId);
+
+        // Use PostService to convert posts with proper user context
         return posts.stream()
-                .map(post -> convertPostToResponseDto(post, currentUserId))
+                .map(post -> {
+                    log.debug("Converting reposted post: id={}, createdAt={}, authorId={}",
+                            post.getId(), post.getCreatedAt(), post.getAuthorId());
+                    return postService.convertPostToDto(post, currentUserId);
+                })
+                .filter(dto -> dto != null) // Filter out null values (e.g., deleted posts)
                 .collect(Collectors.toList());
     }
 
@@ -374,7 +383,7 @@ public class UserService {
      * Get posts that user has liked
      * GET /api/users/{id}/liked-posts
      */
-    public List<PostResponseDto> getUserLikedPosts(String userId, String currentUserId) {
+    public List<PostDto> getUserLikedPosts(String userId, String currentUserId) {
         log.info("Fetching liked posts for user: {}", userId);
 
         // Get all likes by user (ordered by most recent)
@@ -392,56 +401,17 @@ public class UserService {
         // Fetch all posts
         List<Post> posts = postRepository.findAllById(postIds);
 
-        // Convert to DTOs and maintain order
+        log.info("Found {} liked posts for user {}", posts.size(), userId);
+
+        // Use PostService to convert posts with proper user context
         return posts.stream()
-                .map(post -> convertPostToResponseDto(post, currentUserId))
+                .map(post -> {
+                    log.debug("Converting liked post: id={}, createdAt={}, authorId={}",
+                            post.getId(), post.getCreatedAt(), post.getAuthorId());
+                    return postService.convertPostToDto(post, currentUserId);
+                })
+                .filter(dto -> dto != null) // Filter out null values (e.g., deleted posts)
                 .collect(Collectors.toList());
-    }
-
-    /**
-     * Helper method to convert Post to PostResponseDto
-     */
-    private PostResponseDto convertPostToResponseDto(Post post, String currentUserId) {
-        // Fetch author info
-        User author = userRepository.findById(post.getAuthorId()).orElse(null);
-
-        if (author == null) {
-            log.warn("Author not found for post: {}", post.getId());
-            return null;
-        }
-
-        String imageUrl = (post.getMedia() != null && !post.getMedia().isEmpty())
-                ? post.getMedia().get(0).getUrl()
-                : null;
-
-        // Check if current user liked, reposted, or bookmarked
-        boolean isLiked = currentUserId != null && likeRepository.existsByUserIdAndPostId(currentUserId, post.getId());
-        boolean isReposted = currentUserId != null
-                && repostRepository.existsByUserIdAndPostId(currentUserId, post.getId());
-
-        return PostResponseDto.builder()
-                .id(post.getId())
-                .author(PostResponseDto.AuthorDto.builder()
-                        .id(author.getId())
-                        .username(author.getUsername())
-                        .displayName(author.getDisplayName())
-                        .avatarUrl(author.getAvatarUrl())
-                        .isVerified(false)
-                        .build())
-                .content(post.getContent())
-                .media(post.getMedia())
-                .imageUrl(imageUrl)
-                .hashtags(post.getHashtags())
-                .visibility(post.getVisibility())
-                .likes(post.getLikeCount())
-                .comments(post.getCommentCount())
-                .reposts(post.getRepostCount())
-                .shares(post.getShareCount())
-                .isLiked(isLiked)
-                .isReposted(isReposted)
-                .createdAt(post.getCreatedAt())
-                .updatedAt(post.getUpdatedAt())
-                .build();
     }
 
     // ──────────────────────────────────────────────────────

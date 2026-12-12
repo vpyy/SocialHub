@@ -1,5 +1,6 @@
 package com.socialhub.post.dto;
 
+import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.socialhub.post.document.Post;
 import lombok.AllArgsConstructor;
@@ -31,7 +32,11 @@ public class PostResponseDto {
     private boolean isLiked;
     private boolean isReposted;
     private boolean isBookmarked;
+
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", timezone = "UTC")
     private Instant createdAt;
+
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", timezone = "UTC")
     private Instant updatedAt;
 
     @Data

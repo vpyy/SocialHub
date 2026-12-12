@@ -462,7 +462,7 @@ export default function PostCard({
         {post.content}
       </div>
 
-      {/* Media */}
+      {/* Media - Images */}
       {post.imageUrl && (
         <div
           className="mb-2 rounded-lg overflow-hidden cursor-pointer bg-gray-100 dark:bg-slate-900"
@@ -473,6 +473,23 @@ export default function PostCard({
             alt={post.imageCaption || "Post image"}
             className="w-full h-auto object-contain max-h-[600px]"
           />
+        </div>
+      )}
+
+      {/* Media - Video */}
+      {post.videoUrl && (
+        <div
+          className="mb-2 rounded-lg overflow-hidden bg-black"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <video
+            src={post.videoUrl}
+            controls
+            className="w-full h-auto object-contain max-h-[600px]"
+            preload="metadata"
+          >
+            Trình duyệt không hỗ trợ video.
+          </video>
         </div>
       )}
 
@@ -526,8 +543,8 @@ export default function PostCard({
         <div className="flex justify-center">
           <RepostButton
             postId={post.id}
-            repostCount={post.reposts || 0}
-            isReposted={post.isReposted || false}
+            repostCount={post.repostCount || 0}
+            isReposted={post.repostedByCurrentUser || false}
           />
         </div>
 
@@ -536,7 +553,7 @@ export default function PostCard({
           <ShareButton
             postId={post.id}
             post={post}
-            shareCount={post.shares || 0}
+            shareCount={post.shareCount || 0}
           />
         </div>
 

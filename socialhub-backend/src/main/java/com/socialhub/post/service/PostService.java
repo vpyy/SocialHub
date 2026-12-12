@@ -8,6 +8,8 @@ import com.socialhub.post.dto.PostDto;
 import com.socialhub.post.dto.UpdatePostRequest;
 import com.socialhub.post.repository.PostRepository;
 import com.socialhub.social.repository.FollowRepository;
+import com.socialhub.social.repository.LikeRepository;
+import com.socialhub.social.repository.RepostRepository;
 import com.socialhub.user.document.User;
 import com.socialhub.user.repository.UserRepository;
 import com.socialhub.user.service.BlockService;
@@ -40,6 +42,8 @@ public class PostService {
     private final UserRepository userRepository;
     private final FollowRepository followRepository;
     private final BlockService blockService;
+    private final LikeRepository likeRepository;
+    private final RepostRepository repostRepository;
 
     private static final List<String> VALID_VISIBILITIES = Arrays.asList("PUBLIC", "FOLLOWERS", "PRIVATE");
     private static final int MAX_MEDIA_COUNT = 10;
@@ -125,7 +129,7 @@ public class PostService {
             throw new ValidationException("You don't have permission to view this post");
         }
 
-        return convertToDto(post, author);
+        return convertToDtoWithUserContext(post, author, currentUserId);
     }
 
     /**
@@ -183,7 +187,7 @@ public class PostService {
         }
 
         User author = userRepository.findById(authorId).orElse(null);
-        return convertToDto(post, author);
+        return convertToDtoWithUserContext(post, author, authorId);
     }
 
     /**
@@ -227,7 +231,7 @@ public class PostService {
         return posts.map(post -> {
             // Filter by visibility
             if (canViewPost(post, currentUserId)) {
-                return convertToDto(post, author);
+                return convertToDtoWithUserContext(post, author, currentUserId);
             }
             return null;
         }).map(dto -> dto); // Remove nulls handled by Spring
@@ -274,12 +278,12 @@ public class PostService {
 
                     // Rule 1: User can see all their own posts
                     if (post.getAuthorId().equals(currentUserId)) {
-                        return convertToDto(post, author);
+                        return convertToDtoWithUserContext(post, author, currentUserId);
                     }
 
                     // Rule 2: Everyone can see PUBLIC posts
                     if ("PUBLIC".equals(post.getVisibility())) {
-                        return convertToDto(post, author);
+                        return convertToDtoWithUserContext(post, author, currentUserId);
                     }
 
                     // Rule 3: ONLY_ME posts are only visible to the author
@@ -291,7 +295,7 @@ public class PostService {
                     // For now, show FOLLOWERS posts to everyone (will be fixed when Follow feature
                     // is implemented)
                     if ("FOLLOWERS".equals(post.getVisibility())) {
-                        return convertToDto(post, author);
+                        return convertToDtoWithUserContext(post, author, currentUserId);
                     }
 
                     // Default: hide the post
@@ -317,7 +321,7 @@ public class PostService {
 
         return posts.map(post -> {
             User author = userRepository.findById(post.getAuthorId()).orElse(null);
-            return convertToDto(post, author);
+            return convertToDtoWithUserContext(post, author, null); // Public search, no user context
         });
     }
 
@@ -332,7 +336,7 @@ public class PostService {
 
         return posts.map(post -> {
             User author = userRepository.findById(post.getAuthorId()).orElse(null);
-            return convertToDto(post, author);
+            return convertToDtoWithUserContext(post, author, null); // Public feed, no user context
         });
     }
 
@@ -382,7 +386,7 @@ public class PostService {
                                                                                                                    // only
                 .map(post -> {
                     User author = userRepository.findById(post.getAuthorId()).orElse(null);
-                    return convertToDto(post, author);
+                    return convertToDtoWithUserContext(post, author, currentUserId);
                 })
                 .filter(postDto -> postDto != null)
                 .limit(size)
@@ -457,6 +461,8 @@ public class PostService {
 
     /**
      * Convert Post entity to PostDto
+     * Note: This method does NOT set likedByCurrentUser or repostedByCurrentUser
+     * Those fields should be set by the caller when currentUserId is available
      */
     private PostDto convertToDto(Post post, User author) {
         PostDto.PostDtoBuilder builder = PostDto.builder()
@@ -491,6 +497,46 @@ public class PostService {
         }
 
         return builder.build();
+    }
+
+    /**
+     * Convert Post entity to PostDto with current user context
+     * Sets likedByCurrentUser and repostedByCurrentUser flags
+     */
+    /**
+     * Public method to convert Post to PostDto with user context
+     * Used by other services that need to convert posts
+     */
+    public PostDto convertPostToDto(Post post, String currentUserId) {
+        if (post == null) {
+            return null;
+        }
+
+        // Fetch author info
+        User author = userRepository.findById(post.getAuthorId()).orElse(null);
+
+        if (author == null) {
+            log.warn("Author not found for post: {}", post.getId());
+            return null;
+        }
+
+        return convertToDtoWithUserContext(post, author, currentUserId);
+    }
+
+    /**
+     * Convert Post to PostDto with user context (internal)
+     * Sets likedByCurrentUser and repostedByCurrentUser flags
+     */
+    private PostDto convertToDtoWithUserContext(Post post, User author, String currentUserId) {
+        PostDto dto = convertToDto(post, author);
+
+        // Set user interaction flags if currentUserId is provided
+        if (currentUserId != null && !currentUserId.isEmpty()) {
+            dto.setLikedByCurrentUser(likeRepository.existsByUserIdAndPostId(currentUserId, post.getId()));
+            dto.setRepostedByCurrentUser(repostRepository.existsByUserIdAndPostId(currentUserId, post.getId()));
+        }
+
+        return dto;
     }
 
     /**

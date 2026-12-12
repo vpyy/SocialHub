@@ -12,6 +12,7 @@ import {
   Loader2,
   RefreshCw,
   Hash,
+  Flame,
 } from "lucide-react";
 import PostCard from "../components/PostCard";
 import discoverService from "../services/discoverService";
@@ -275,24 +276,48 @@ export default function Discover() {
 
             {!postsLoading && !postsError && popularPosts.length > 0 && (
               <div className="space-y-4">
-                {popularPosts.map((item) => (
-                  <div key={item.post.id} className="space-y-2">
-                    <PostCard
-                      post={item.post}
-                      onLike={() => fetchPopularPosts()}
-                      onBookmark={() => {}}
-                    />
-                    <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-white/50 dark:bg-white/10 border border-white/30 dark:border-white/10 text-xs font-medium text-slate-700 dark:text-slate-200 ml-2">
-                      <TrendingUp
-                        size={14}
-                        className="text-indigo-600 dark:text-indigo-400"
+                {popularPosts.map((item, index) => {
+                  // Top 3 posts are considered "hot"
+                  const isHot = index < 3;
+                  const hasHighEngagement = item.engagementScore >= 20;
+
+                  return (
+                    <div key={item.post.id} className="relative">
+                      {/* Hot Badge - positioned absolutely on top */}
+                      {isHot && (
+                        <div className="absolute top-3 right-3 z-10 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-gradient-to-r from-orange-500 to-red-500 text-white text-xs font-bold shadow-lg animate-pulse">
+                          <Flame size={14} className="animate-bounce" />
+                          <span>HOT</span>
+                        </div>
+                      )}
+
+                      <PostCard
+                        post={item.post}
+                        onLike={() => fetchPopularPosts()}
+                        onBookmark={() => {}}
                       />
-                      <span>
-                        {item.totalEngagement} {t("discover.engagements")}
-                      </span>
+
+                      {/* Engagement Stats Bar */}
+                      <div className="flex items-center gap-2 mt-2 ml-2">
+                        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-white/50 dark:bg-white/10 border border-white/30 dark:border-white/10 text-xs font-medium text-slate-700 dark:text-slate-200">
+                          <TrendingUp
+                            size={14}
+                            className="text-indigo-600 dark:text-indigo-400"
+                          />
+                          <span>
+                            {item.totalEngagement} {t("discover.engagements")}
+                          </span>
+                        </div>
+
+                        {hasHighEngagement && (
+                          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-gradient-to-r from-purple-500/20 to-pink-500/20 dark:from-purple-500/30 dark:to-pink-500/30 border border-purple-300/40 dark:border-purple-400/30 text-xs font-semibold text-purple-700 dark:text-purple-300">
+                            <span>🔥 Trending</span>
+                          </div>
+                        )}
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
 

@@ -2,7 +2,7 @@ package com.socialhub.user.controller;
 
 import com.socialhub.common.exception.ApiException;
 import com.socialhub.common.response.ApiResponse;
-import com.socialhub.post.dto.PostResponseDto;
+import com.socialhub.post.dto.PostDto;
 import com.socialhub.social.dto.FollowResponseDto;
 import com.socialhub.social.dto.FollowUserDto;
 import com.socialhub.social.service.FollowService;
@@ -112,12 +112,12 @@ public class UserController {
     // 6. GET /api/users/{id}/reposts — User Reposts
     // ──────────────────────────────────────────────────────
     @GetMapping("/{id}/reposts")
-    public ResponseEntity<ApiResponse<List<PostResponseDto>>> getReposts(
+    public ResponseEntity<ApiResponse<List<PostDto>>> getReposts(
             @PathVariable String id,
             Authentication authentication) {
         log.info("GET /api/users/{}/reposts", id);
         String currentUserId = extractCurrentUserId(authentication);
-        List<PostResponseDto> reposts = userService.getUserReposts(id, currentUserId);
+        List<PostDto> reposts = userService.getUserReposts(id, currentUserId);
         return ResponseEntity.ok(ApiResponse.success(reposts, "Reposts retrieved successfully"));
     }
 
@@ -125,12 +125,12 @@ public class UserController {
     // 7. GET /api/users/{id}/liked-posts — User Liked Posts
     // ──────────────────────────────────────────────────────
     @GetMapping("/{id}/liked-posts")
-    public ResponseEntity<ApiResponse<List<PostResponseDto>>> getLikedPosts(
+    public ResponseEntity<ApiResponse<List<PostDto>>> getLikedPosts(
             @PathVariable String id,
             Authentication authentication) {
         log.info("GET /api/users/{}/liked-posts", id);
         String currentUserId = extractCurrentUserId(authentication);
-        List<PostResponseDto> likedPosts = userService.getUserLikedPosts(id, currentUserId);
+        List<PostDto> likedPosts = userService.getUserLikedPosts(id, currentUserId);
         return ResponseEntity.ok(ApiResponse.success(likedPosts, "Liked posts retrieved successfully"));
     }
 
@@ -187,7 +187,10 @@ public class UserController {
     // Existing API compatibility
     // ──────────────────────────────────────────────────────
 
-    /** Deprecated: Use GET /api/users/{username} instead - which returns UserProfileDto with stats, follow status, and recent posts */
+    /**
+     * Deprecated: Use GET /api/users/{username} instead - which returns
+     * UserProfileDto with stats, follow status, and recent posts
+     */
 
     /** GET /api/users/search?q=keyword */
     @GetMapping("/search")

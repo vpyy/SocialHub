@@ -16,6 +16,7 @@ import lombok.NoArgsConstructor;
 @Builder
 public class PopularPostDto {
     private PostResponseDto post;
-    private long totalEngagement; // likeCount + commentCount + shareCount
+    private long totalEngagement; // likeCount + commentCount + repostCount + shareCount
+    private double engagementScore; // Weighted score: (likes×1) + (comments×2) + (reposts×3) + (shares×3)
     private String trend; // "trending" or "popular"
 }

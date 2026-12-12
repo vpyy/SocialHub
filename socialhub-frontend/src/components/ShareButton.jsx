@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Share2 } from "lucide-react";
 import chatService from "../services/chatService";
+import postService from "../services/postService";
 
 export default function ShareButton({
   postId,
@@ -87,16 +88,10 @@ export default function ShareButton({
       }
 
       if (successCount > 0) {
-        // Increment share count on backend
+        // Increment share count on backend (only once per share action, not per recipient)
         try {
-          await fetch(`/api/posts/${postId}/share`, {
-            method: "POST",
-            headers: {
-              Authorization: `Bearer ${localStorage.getItem("token")}`,
-              "Content-Type": "application/json",
-            },
-          });
-          const newShareCount = localShareCount + successCount;
+          await postService.incrementShareCount(postId);
+          const newShareCount = localShareCount + 1; // Increment by 1, not by successCount
           setLocalShareCount(newShareCount);
           if (onShareCountChange) {
             onShareCountChange(newShareCount);

@@ -35,6 +35,15 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             HttpServletResponse response,
             FilterChain filterChain) throws ServletException, IOException {
 
+        String path = request.getRequestURI();
+
+        // Skip JWT validation for public auth endpoints
+        if (isPublicAuthEndpoint(path)) {
+            log.debug("Skipping JWT validation for public endpoint: {}", path);
+            filterChain.doFilter(request, response);
+            return;
+        }
+
         try {
             String token = extractTokenFromRequest(request);
 
@@ -73,6 +82,21 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         }
 
         filterChain.doFilter(request, response);
+    }
+
+    /**
+     * Check if the request path is a public auth endpoint that should skip JWT
+     * validation
+     */
+    private boolean isPublicAuthEndpoint(String path) {
+        return path.equals("/api/auth/login") ||
+                path.equals("/api/auth/register") ||
+                path.equals("/api/auth/refresh") ||
+                path.equals("/api/auth/verify-email") ||
+                path.equals("/api/auth/resend-verification") ||
+                path.equals("/api/auth/forgot-password") ||
+                path.equals("/api/auth/reset-password") ||
+                path.equals("/api/auth/oauth/google");
     }
 
     /**

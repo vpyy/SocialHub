@@ -168,6 +168,20 @@ const postService = {
       throw error;
     }
   },
+
+  /**
+   * Increment share count when post is shared via message
+   * @param {string} postId - Post ID
+   * @returns {Promise<Object>} Response
+   */
+  incrementShareCount: async (postId) => {
+    try {
+      const response = await apiClient.post(`/posts/${postId}/share`);
+      return response.data;
+    } catch (error) {
+      throw error;
+    }
+  },
 };
 
 export default postService;
