@@ -3383,7 +3383,7 @@ export default function Messages() {
 
             {/* Messages scroll area */}
             <div
-              className="h-[500px] overflow-y-auto px-4 lg:px-8 py-4 space-y-1"
+              className="flex-1 overflow-y-auto px-4 lg:px-8 py-4 space-y-1 min-h-0"
               onScroll={(e) => {
                 const el = e.target;
                 isUserAtBottom.current =
