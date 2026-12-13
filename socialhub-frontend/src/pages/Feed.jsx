@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
-import { RefreshCw } from 'lucide-react'
+import { AlertCircle, RefreshCw } from 'lucide-react'
 import PostCard from '../components/PostCard'
 import CreatePostBar from '../components/CreatePostBar'
 import postService from '../services/postService'
@@ -38,7 +38,7 @@ export default function Feed() {
         id: 'temp-user-id',
         displayName: 'Test User',
         username: 'testuser',
-        avatarUrl: 'https://via.placeholder.com/40'
+        avatarUrl: ''
       }
       localStorage.setItem('user', JSON.stringify(tempUser))
       setUser(tempUser)
@@ -105,7 +105,7 @@ export default function Feed() {
         id: backendPost.authorId,
         displayName: backendPost.authorDisplayName || backendPost.authorUsername || 'Unknown User',
         username: backendPost.authorUsername || 'unknown',
-        avatarUrl: backendPost.authorAvatarUrl || 'https://via.placeholder.com/40',
+        avatarUrl: backendPost.authorAvatarUrl || '',
         isVerified: false
       },
       content: backendPost.content,
@@ -245,7 +245,7 @@ export default function Feed() {
               </div>
             ) : error ? (
               <div className="flex flex-col items-center justify-center py-12 px-4">
-                <span className="text-6xl mb-4">⚠️</span>
+                <AlertCircle size={48} className="mb-4 text-red-500" />
                 <p className="text-red-600 dark:text-red-400 text-center mb-4">{error}</p>
                 <button
                   onClick={() => fetchFeed()}

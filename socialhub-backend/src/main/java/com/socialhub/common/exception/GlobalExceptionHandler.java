@@ -2,10 +2,13 @@ package com.socialhub.common.exception;
 
 import com.socialhub.common.response.ErrorResponse;
 import com.socialhub.common.response.ErrorResponse.FieldError;
+import com.socialhub.common.response.ApiResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.web.multipart.MultipartException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -26,6 +29,19 @@ import java.util.List;
 @Slf4j
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+
+    @ExceptionHandler({MaxUploadSizeExceededException.class, MultipartException.class})
+    public ResponseEntity<ApiResponse<Void>> handleMultipartException(
+            MultipartException ex,
+            WebRequest request) {
+        log.warn("Multipart upload exceeded limits: {}", ex.getMessage());
+
+        String path = request.getDescription(false).replace("uri=", "");
+        return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE)
+                .body(ApiResponse.error(
+                        "Tệp quá lớn. Ảnh tối đa 10 MB, video tối đa 50 MB, tài liệu tối đa 5 MB.",
+                        path));
+    }
 
     /**
      * Handle Token exceptions (refresh token, session errors)

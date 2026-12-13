@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { ChevronLeft, AlertCircle } from 'lucide-react'
+import { AlertCircle, ChevronLeft } from 'lucide-react'
 import postService from '../services/postService'
 import PostCard from '../components/PostCard'
 
@@ -57,7 +57,7 @@ export default function PostDetail() {
         id: backendPost.authorId,
         displayName: backendPost.authorDisplayName || backendPost.authorUsername || 'Unknown User',
         username: backendPost.authorUsername || 'unknown',
-        avatarUrl: backendPost.authorAvatarUrl || 'https://via.placeholder.com/40',
+        avatarUrl: backendPost.authorAvatarUrl || '',
         isVerified: false
       },
       content: backendPost.content,
@@ -94,7 +94,7 @@ export default function PostDetail() {
   }
 
   return (
-    <section className="flex-1 w-full max-w-3xl mx-auto border-x border-white/20 dark:border-white/5 min-h-screen pb-20">
+    <section className="flex-1 w-full h-full min-h-0 max-w-3xl mx-auto pb-20">
       {/* Header — sticky glass */}
       <div className="sticky top-0 z-20 bg-white/60 dark:bg-white/5 backdrop-blur-xl border-b border-white/20 dark:border-white/10 px-4 md:px-6 py-3 flex items-center gap-3 shrink-0">
         <button
@@ -151,7 +151,7 @@ export default function PostDetail() {
         {!loading && !error && !post && (
           <div className="flex flex-col items-center justify-center py-16 gap-4">
             <div className="card-glass p-6 rounded-2xl flex flex-col items-center gap-3 max-w-sm">
-              <div className="text-5xl">📰</div>
+              <AlertCircle size={40} className="text-slate-400" />
               <p className="text-center text-slate-600 dark:text-slate-300">
                 {t('post.notFound')}
               </p>

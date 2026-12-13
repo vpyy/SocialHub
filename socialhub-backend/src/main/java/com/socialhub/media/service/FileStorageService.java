@@ -27,7 +27,7 @@ public class FileStorageService {
     @Value("${file.upload.dir:uploads}")
     private String uploadDir;
 
-    @Value("${file.upload.base-url:http://localhost:8080/uploads}")
+    @Value("${file.upload.base-url:/uploads}")
     private String baseUrl;
 
     private final FileValidationService fileValidationService;

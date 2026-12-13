@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import { Heart, MessageCircle, Bookmark } from "lucide-react";
 import likeService from "../services/likeService";
 import commentService from "../services/commentService";
@@ -9,6 +10,9 @@ import CommentItem from "./CommentItem";
 import RepostButton from "./RepostButton";
 import ShareButton from "./ShareButton";
 import EngagementModal from "./EngagementModal";
+import Avatar from "./ui/Avatar";
+import ImageWithFallback from "./ui/ImageWithFallback";
+import { getImageUploadErrorMessage, validateImageUpload } from "../utils/imageUpload";
 
 export default function PostCard({
   post,
@@ -42,12 +46,14 @@ export default function PostCard({
   const [editVisibility, setEditVisibility] = useState(post.visibility || "PUBLIC");
   const [editImages, setEditImages] = useState(post.media || []);
   const [isUploadingImage, setIsUploadingImage] = useState(false);
+  const [imageUploadError, setImageUploadError] = useState("");
   const [isUpdating, setIsUpdating] = useState(false);
 
   // Get current user
   const currentUser = JSON.parse(localStorage.getItem("user") || "{}");
   const isAuthor = currentUser.id === post.author?.id;
   const navigate = useNavigate();
+  const { t } = useTranslation();
 
   // Navigate to user profile
   const handleProfileClick = (e) => {
@@ -254,11 +260,14 @@ export default function PostCard({
     const file = e.target.files?.[0];
     if (!file) return;
 
-    if (!file.type.startsWith("image/")) {
-      alert("Vui lòng chọn file hình ảnh");
+    const validation = validateImageUpload(file, t);
+    if (!validation.valid) {
+      setImageUploadError(validation.message);
+      e.target.value = "";
       return;
     }
 
+    setImageUploadError("");
     setIsUploadingImage(true);
     try {
       const data = await postService.uploadMedia(file);
@@ -269,13 +278,14 @@ export default function PostCard({
         };
         setEditImages([...editImages, newImage]);
       } else {
-        alert("Upload hình ảnh thất bại");
+        setImageUploadError(t('imageUpload.failed'));
       }
     } catch (error) {
       console.error("Upload error:", error);
-      alert("Lỗi khi upload hình ảnh");
+      setImageUploadError(getImageUploadErrorMessage(error, t));
     } finally {
       setIsUploadingImage(false);
+      e.target.value = "";
     }
   };
 
@@ -353,10 +363,11 @@ export default function PostCard({
       {/* Header */}
       <div className="flex items-start justify-between mb-2">
         <div className="flex items-center gap-2.5">
-          <img
-            src={post.author?.avatarUrl || ''}
-            alt={post.author?.displayName || 'User'}
-            className="w-11 h-11 rounded-full object-cover cursor-pointer hover:opacity-80 transition-opacity bg-gradient-to-br from-indigo-500 to-purple-500"
+          <Avatar
+            src={post.author?.avatarUrl}
+            name={post.author?.displayName || 'User'}
+            size="md"
+            className="w-11 h-11 cursor-pointer hover:opacity-80 transition-opacity"
             onClick={handleProfileClick}
           />
           <div>
@@ -459,10 +470,10 @@ export default function PostCard({
           className="mb-2 rounded-lg overflow-hidden cursor-pointer bg-gray-100 dark:bg-slate-900"
           onClick={handlePostClick}
         >
-          <img
+          <ImageWithFallback
             src={post.imageUrl}
             alt={post.imageCaption || "Post image"}
-            className="w-full h-auto object-contain max-h-[600px]"
+            className="w-full min-h-48 h-auto object-contain max-h-[600px]"
           />
         </div>
       )}
@@ -549,11 +560,7 @@ export default function PostCard({
         <div className="mt-3 pt-3 border-t border-white/50 dark:border-white/10">
           {/* Comment Input */}
           <div className="flex items-start gap-2.5 mb-3">
-            <img
-              src={currentUser.avatarUrl || ""}
-              alt="You"
-              className="w-8 h-8 rounded-full object-cover bg-gradient-to-br from-indigo-500 to-purple-500"
-            />
+            <Avatar src={currentUser.avatarUrl} name={currentUser.displayName || 'User'} size="sm" />
             <div className="flex-1">
               <div className="relative">
                 <textarea
@@ -690,7 +697,7 @@ export default function PostCard({
                   <div className="grid grid-cols-2 gap-2">
                     {editImages.map((img, index) => (
                       <div key={index} className="relative group">
-                        <img
+                        <ImageWithFallback
                           src={img.url}
                           alt={`Image ${index + 1}`}
                           className="w-full h-48 object-cover rounded-lg"
@@ -714,7 +721,7 @@ export default function PostCard({
               <div>
                 <input
                   type="file"
-                  accept="image/*"
+                  accept="image/jpeg,image/png,image/webp,image/gif"
                   onChange={handleEditImageUpload}
                   id="edit-image-upload"
                   className="hidden"
@@ -733,6 +740,11 @@ export default function PostCard({
                     {isUploadingImage ? "Đang tải lên..." : "Thêm hình ảnh"}
                   </span>
                 </label>
+                {imageUploadError && (
+                  <p role="alert" className="mt-2 text-sm text-red-600">
+                    {imageUploadError}
+                  </p>
+                )}
               </div>
             </div>
 

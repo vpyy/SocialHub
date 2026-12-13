@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { cn } from '../../utils/cn'
 
 /**
@@ -19,8 +20,16 @@ export default function Avatar({
   name = '',
   size = 'md',
   className,
+  online = false,
+  onError,
   ...props
 }) {
+  const [failed, setFailed] = useState(false)
+
+  useEffect(() => {
+    setFailed(false)
+  }, [src])
+
   const initials = (name || alt || '?')
     .trim()
     .split(/\s+/)
@@ -43,15 +52,21 @@ export default function Avatar({
       title={name || alt}
       {...props}
     >
-      {src ? (
+      {src && !failed ? (
         <img
           src={src}
           alt={alt || name}
           className="w-full h-full object-cover"
-          onError={(e) => { e.currentTarget.style.display = 'none' }}
+          onError={(event) => {
+            setFailed(true)
+            onError?.(event)
+          }}
         />
       ) : (
         <span>{initials}</span>
+      )}
+      {online && size !== 'xs' && (
+        <span className="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-green-500 border-2 border-white dark:border-slate-900" />
       )}
     </div>
   )

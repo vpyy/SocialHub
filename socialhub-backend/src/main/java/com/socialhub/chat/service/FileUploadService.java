@@ -7,6 +7,8 @@ import com.socialhub.chat.repository.ConversationRepository;
 import com.socialhub.chat.repository.MessageRepository;
 import com.socialhub.common.exception.ResourceNotFoundException;
 import com.socialhub.common.exception.ValidationException;
+import com.socialhub.media.dto.FileUploadResponse;
+import com.socialhub.media.service.FileStorageService;
 import com.socialhub.user.document.User;
 import com.socialhub.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
@@ -32,11 +34,12 @@ public class FileUploadService {
     private final ConversationRepository conversationRepository;
     private final MessageRepository messageRepository;
     private final UserRepository userRepository;
+    private final FileStorageService fileStorageService;
 
     @Value("${file.upload.dir:uploads}")
     private String uploadDir;
 
-    @Value("${file.upload.base-url:http://localhost:8080/uploads}")
+    @Value("${file.upload.base-url:/uploads}")
     private String baseUrl;
 
     /**
@@ -117,14 +120,14 @@ public class FileUploadService {
             throw new ValidationException("Avatar file is empty");
         }
 
-        // Max 5MB for avatar
-        if (avatar.getSize() > 5 * 1024 * 1024) {
-            throw new ValidationException("Avatar size must be less than 5MB");
+        FileUploadResponse uploaded;
+        try {
+            uploaded = fileStorageService.saveImageFile(avatar);
+        } catch (IOException e) {
+            log.error("Failed to save group avatar", e);
+            throw new ValidationException("Failed to upload group avatar", e);
         }
-
-        // Save avatar
-        String savedFilename = saveFile(avatar);
-        String avatarUrl = baseUrl + "/" + savedFilename;
+        String avatarUrl = uploaded.getUrl();
 
         // Update conversation
         conv.setGroupAvatarUrl(avatarUrl);

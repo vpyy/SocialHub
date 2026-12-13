@@ -1,6 +1,8 @@
 import { useState } from 'react'
-import { Share2 } from 'lucide-react'
+import { Share2, X } from 'lucide-react'
 import chatService from '../services/chatService'
+import Avatar from './ui/Avatar'
+import GroupAvatar from './GroupAvatar'
 
 export default function ShareButton({ postId, post, onShareClick }) {
   const [showModal, setShowModal] = useState(false)
@@ -111,7 +113,7 @@ export default function ShareButton({ postId, post, onShareClick }) {
                 }}
                 className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
               >
-                ✕
+                <X size={20} />
               </button>
             </div>
 
@@ -168,15 +170,9 @@ export default function ShareButton({ postId, post, onShareClick }) {
                           />
                           <div className="flex-1 min-w-0">
                             {conv.isGroup ? (
-                              <div className="w-10 h-10 rounded-full bg-indigo-100 dark:bg-indigo-900 flex items-center justify-center text-indigo-600 dark:text-indigo-400 font-bold shrink-0">
-                                👥
-                              </div>
+                              <GroupAvatar conversation={conv} size="md" />
                             ) : (
-                              <img
-                                src={other?.avatarUrl || 'https://via.placeholder.com/40'}
-                                alt={displayName}
-                                className="w-10 h-10 rounded-full object-cover shrink-0"
-                              />
+                              <Avatar src={other?.avatarUrl} name={displayName} size="md" />
                             )}
                             <p className="text-sm font-medium text-gray-900 dark:text-white truncate">{displayName}</p>
                             {!conv.isGroup && (
@@ -213,15 +209,9 @@ export default function ShareButton({ postId, post, onShareClick }) {
                             className="flex items-center gap-2 p-2 bg-indigo-50 dark:bg-indigo-900/30 rounded-lg border border-indigo-200 dark:border-indigo-700"
                           >
                             {conv.isGroup ? (
-                              <div className="w-8 h-8 rounded-full bg-indigo-200 dark:bg-indigo-800 flex items-center justify-center text-indigo-600 dark:text-indigo-300 font-bold text-xs shrink-0">
-                                👥
-                              </div>
+                              <GroupAvatar conversation={conv} size="sm" />
                             ) : (
-                              <img
-                                src={other?.avatarUrl || 'https://via.placeholder.com/32'}
-                                alt={displayName}
-                                className="w-8 h-8 rounded-full object-cover shrink-0"
-                              />
+                              <Avatar src={other?.avatarUrl} name={displayName} size="sm" />
                             )}
                             <p className="text-sm font-medium text-gray-900 dark:text-white truncate flex-1">{displayName}</p>
                             <button
@@ -229,7 +219,7 @@ export default function ShareButton({ postId, post, onShareClick }) {
                               className="text-gray-400 hover:text-red-600 dark:hover:text-red-400 shrink-0"
                               title="Xóa"
                             >
-                              ✕
+                              <X size={14} />
                             </button>
                           </div>
                         )

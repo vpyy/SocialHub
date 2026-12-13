@@ -5,13 +5,16 @@ import com.socialhub.chat.document.Conversation;
 import com.socialhub.chat.document.Message;
 import com.socialhub.chat.repository.ConversationRepository;
 import com.socialhub.chat.repository.MessageRepository;
+import com.socialhub.media.service.FileStorageService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
 
+import java.io.IOException;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -35,6 +38,7 @@ class ChatControllerTest extends AbstractApiTest {
 
     @Autowired private ConversationRepository conversationRepository;
     @Autowired private MessageRepository messageRepository;
+    @Autowired private FileStorageService fileStorageService;
 
     private UserTokenPair pairA;
     private UserTokenPair pairB;
@@ -42,6 +46,7 @@ class ChatControllerTest extends AbstractApiTest {
 
     private Conversation conv; // conversation between A and B
     private Message msg;       // message from A in conv
+    private String uploadedGroupAvatarFilename;
 
     @BeforeEach
     @Override
@@ -73,9 +78,28 @@ class ChatControllerTest extends AbstractApiTest {
 
     @AfterEach
     void tearDown() {
+        if (uploadedGroupAvatarFilename != null) {
+            try {
+                fileStorageService.deleteFile(uploadedGroupAvatarFilename, "images");
+            } catch (IOException e) {
+                throw new RuntimeException("Failed to clean up group avatar test upload", e);
+            }
+        }
         messageRepository.deleteAll();
         conversationRepository.deleteAll();
         userRepository.deleteAll();
+    }
+
+    private byte[] validPngBytes() {
+        return new byte[]{
+                (byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A,
+                0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52,
+                0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
+                0x08, 0x02, 0x00, 0x00, 0x00, (byte) 0x90, 0x77, 0x53, (byte) 0xDE,
+                0x00, 0x00, 0x00, 0x0C, 0x49, 0x44, 0x41, 0x54,
+                0x08, (byte) 0xD7, 0x63, (byte) 0xF8, 0x0F, 0x00, 0x00, 0x01, 0x01, 0x00, 0x05, 0x18,
+                0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4E, 0x44, (byte) 0xAE, 0x42, 0x60, (byte) 0x82
+        };
     }
 
     // ══════════════════════════════════════════════════════════════════════════
@@ -104,6 +128,49 @@ class ChatControllerTest extends AbstractApiTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(body)))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @DisplayName("POST /conversations/{id}/avatar — valid image is saved under /uploads/images")
+    void uploadGroupAvatar_validImage_200() throws Exception {
+        Conversation group = conversationRepository.save(Conversation.builder()
+                .participantIds(List.of(pairA.user().getId(), pairB.user().getId(), pairC.user().getId()))
+                .adminIds(List.of(pairA.user().getId()))
+                .isGroup(true)
+                .groupName("Avatar Test")
+                .createdAt(Instant.now())
+                .build());
+        MockMultipartFile avatar = new MockMultipartFile(
+                "avatar", "avatar.png", "image/png", validPngBytes());
+
+        mockMvc.perform(multipart("/api/conversations/" + group.getId() + "/avatar")
+                        .file(avatar)
+                        .header("Authorization", "Bearer " + pairA.token()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data", startsWith("/uploads/images/")));
+
+        uploadedGroupAvatarFilename = conversationRepository.findById(group.getId()).orElseThrow()
+                .getGroupAvatarUrl().substring("/uploads/images/".length());
+    }
+
+    @Test
+    @DisplayName("POST /conversations/{id}/avatar — SVG renamed to JPG is rejected")
+    void uploadGroupAvatar_svgRenamedJpg_400() throws Exception {
+        Conversation group = conversationRepository.save(Conversation.builder()
+                .participantIds(List.of(pairA.user().getId(), pairB.user().getId(), pairC.user().getId()))
+                .adminIds(List.of(pairA.user().getId()))
+                .isGroup(true)
+                .groupName("Avatar Test")
+                .createdAt(Instant.now())
+                .build());
+        MockMultipartFile avatar = new MockMultipartFile(
+                "avatar", "avatar.jpg", "image/jpeg",
+                "<svg xmlns=\"http://www.w3.org/2000/svg\"></svg>".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+
+        mockMvc.perform(multipart("/api/conversations/" + group.getId() + "/avatar")
+                        .file(avatar)
+                        .header("Authorization", "Bearer " + pairA.token()))
+                .andExpect(status().isBadRequest());
     }
 
     @Test

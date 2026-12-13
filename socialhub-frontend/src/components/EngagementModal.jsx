@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import likeService from '../services/likeService'
+import Avatar from './ui/Avatar'
 
 export default function EngagementModal({ postId, type, count, onClose }) {
   const [users, setUsers] = useState([])
@@ -33,9 +34,9 @@ export default function EngagementModal({ postId, type, count, onClose }) {
 
   const getTitle = () => {
     const titleMap = {
-      likes: '❤️ Người thích',
-      comments: '💬 Bình luận',
-      shares: '↗️ Chia sẻ'
+      likes: 'Người thích',
+      comments: 'Bình luận',
+      shares: 'Chia sẻ'
     }
     return titleMap[type] || 'Engagement'
   }
@@ -71,11 +72,7 @@ export default function EngagementModal({ postId, type, count, onClose }) {
                   key={user.userId || user.id}
                   className="flex items-center gap-3 p-2 rounded-lg hover:bg-gray-50 transition-colors"
                 >
-                  <img
-                    src={user.avatarUrl || 'https://via.placeholder.com/32'}
-                    alt={user.displayName}
-                    className="w-8 h-8 rounded-full object-cover"
-                  />
+                  <Avatar src={user.avatarUrl} name={user.displayName} size="sm" />
                   <div className="flex-1 min-w-0">
                     <p className="text-sm font-semibold text-gray-900 truncate">
                       {user.displayName}

@@ -4,6 +4,7 @@ import webrtcService from '../services/webrtcService'
 import websocketService from '../services/websocketService'
 import callApi from '../services/callApi'
 import api from '../services/api'
+import Avatar from '../components/ui/Avatar'
 
 /**
  * WebRTC Call Test Page
@@ -45,7 +46,7 @@ export default function CallTest() {
     
     // Setup WebSocket listener
     const handleCallMessage = (message) => {
-      log(`📩 Received: ${message.type}`, message)
+      log(`Received: ${message.type}`, message)
       handleIncomingSignal(message)
     }
     
@@ -69,9 +70,9 @@ export default function CallTest() {
       const allUsers = response.data.content || []
       // Filter out current user
       setUsers(allUsers.filter(u => u.id !== user?.id))
-      log('✅ Loaded users', allUsers.length)
+      log('Loaded users', allUsers.length)
     } catch (error) {
-      log('❌ Failed to load users', error.message)
+      log('Failed to load users', error.message)
     }
   }
 
@@ -79,25 +80,25 @@ export default function CallTest() {
     try {
       await webrtcService.initialize()
       setIceServers(webrtcService.iceServers)
-      log('✅ WebRTC initialized with ICE servers', webrtcService.iceServers)
+      log('WebRTC initialized with ICE servers', webrtcService.iceServers)
       
       // Setup callbacks
       webrtcService.onRemoteStream = handleRemoteStream
       webrtcService.onIceConnectionStateChange = handleIceStateChange
     } catch (error) {
-      log('❌ Failed to initialize WebRTC', error.message)
+      log('Failed to initialize WebRTC', error.message)
     }
   }
 
   const handleRemoteStream = (stream) => {
-    log('📺 Received remote stream')
+    log('Received remote stream')
     if (remoteVideoRef.current) {
       remoteVideoRef.current.srcObject = stream
     }
   }
 
   const handleIceStateChange = (state) => {
-    log(`🧊 ICE state: ${state}`)
+    log(`ICE state: ${state}`)
     setIceConnectionState(state)
     
     // Map ICE states to call states
@@ -115,27 +116,27 @@ export default function CallTest() {
     
     if (type === 'incoming') {
       // Incoming call notification
-      log('📞 Incoming call', message)
+      log('Incoming call', message)
       setCallId(message.callData?.id)
       setCallState('RINGING')
       setIsInitiator(false)
     } else if (type === 'accepted') {
-      log('✅ Call accepted')
+      log('Call accepted')
       setCallState('ACCEPTED')
     } else if (type === 'rejected') {
-      log('❌ Call rejected')
+      log('Call rejected')
       setCallState('REJECTED')
       cleanup()
     } else if (type === 'ended') {
-      log('🔚 Call ended')
+      log('Call ended')
       setCallState('ENDED')
       cleanup()
     } else if (type === 'busy') {
-      log('📵 User busy')
+      log('User busy')
       setCallState('BUSY')
       cleanup()
     } else if (type === 'missed') {
-      log('📵 Call missed')
+      log('Call missed')
       setCallState('MISSED')
       cleanup()
     } else if (type === 'offer' || type === 'answer' || type === 'ice-candidate') {
@@ -151,7 +152,7 @@ export default function CallTest() {
     }
 
     try {
-      log(`📞 Starting ${callType} call to ${selectedUser.username}`)
+      log(`Starting ${callType} call to ${selectedUser.username}`)
       setCallState('CALLING')
       setIsInitiator(true)
 
@@ -159,11 +160,11 @@ export default function CallTest() {
       const response = await callApi.initiateCall(conversationId, selectedUser.id, callType)
       const call = response.data
       setCallId(call.id)
-      log('✅ Call initiated', call)
+      log('Call initiated', call)
 
       // 2. Get media stream
       const stream = await webrtcService.getMediaStream(callType)
-      log('🎤 Got local stream')
+      log('Got local stream')
       
       if (localVideoRef.current) {
         localVideoRef.current.srcObject = stream
@@ -171,10 +172,10 @@ export default function CallTest() {
 
       // 3. Start WebRTC connection
       await webrtcService.startCall(call.id, callType, stream)
-      log('🔗 WebRTC connection started')
+      log('WebRTC connection started')
       
     } catch (error) {
-      log('❌ Failed to start call', error.message)
+      log('Failed to start call', error.message)
       setCallState('FAILED')
     }
   }
@@ -183,16 +184,16 @@ export default function CallTest() {
     if (!callId) return
 
     try {
-      log('📞 Answering call')
+      log('Answering call')
       setCallState('ANSWERING')
 
       // 1. Accept call via API
       await callApi.acceptCall(callId)
-      log('✅ Call accepted via API')
+      log('Call accepted via API')
 
       // 2. Get media stream
       const stream = await webrtcService.getMediaStream(callType)
-      log('🎤 Got local stream')
+      log('Got local stream')
       
       if (localVideoRef.current) {
         localVideoRef.current.srcObject = stream
@@ -200,11 +201,11 @@ export default function CallTest() {
 
       // 3. Answer WebRTC call
       await webrtcService.answerCall(callId, callType, stream)
-      log('🔗 WebRTC answer initiated')
+      log('WebRTC answer initiated')
       
       setCallState('CONNECTING')
     } catch (error) {
-      log('❌ Failed to answer call', error.message)
+      log('Failed to answer call', error.message)
       setCallState('FAILED')
     }
   }
@@ -213,12 +214,12 @@ export default function CallTest() {
     if (!callId) return
 
     try {
-      log('❌ Declining call')
+      log('Declining call')
       await callApi.declineCall(callId)
       setCallState('DECLINED')
       cleanup()
     } catch (error) {
-      log('❌ Failed to decline call', error.message)
+      log('Failed to decline call', error.message)
     }
   }
 
@@ -226,30 +227,30 @@ export default function CallTest() {
     if (!callId) return
 
     try {
-      log('🔚 Ending call')
+      log('Ending call')
       await callApi.endCall(callId)
       setCallState('ENDED')
       cleanup()
     } catch (error) {
-      log('❌ Failed to end call', error.message)
+      log('Failed to end call', error.message)
     }
   }
 
   const toggleMute = () => {
     const muted = webrtcService.toggleMute()
     setIsMuted(muted)
-    log(muted ? '🔇 Muted' : '🔊 Unmuted')
+    log(muted ? 'Muted' : 'Unmuted')
   }
 
   const toggleVideo = () => {
     const enabled = webrtcService.toggleVideo()
     setIsVideoEnabled(enabled)
-    log(enabled ? '📹 Video enabled' : '📷 Video disabled')
+    log(enabled ? 'Video enabled' : 'Video disabled')
   }
 
   const switchCamera = async () => {
     await webrtcService.switchCamera()
-    log('📸 Camera switched')
+    log('Camera switched')
   }
 
   const cleanup = () => {
@@ -271,18 +272,14 @@ export default function CallTest() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 p-6">
+    <div className="h-full min-h-0 bg-gray-50 p-6">
       <div className="max-w-7xl mx-auto">
         <h1 className="text-3xl font-bold mb-6">WebRTC Call Test</h1>
 
         {/* User Info */}
         <div className="bg-white rounded-lg shadow p-4 mb-4">
           <div className="flex items-center gap-3">
-            <img
-              src={user?.avatarUrl || 'https://via.placeholder.com/40'}
-              alt={user?.displayName}
-              className="w-10 h-10 rounded-full"
-            />
+            <Avatar src={user?.avatarUrl} name={user?.displayName || user?.username} size="md" />
             <div>
               <p className="font-semibold">{user?.displayName}</p>
               <p className="text-sm text-gray-500">@{user?.username}</p>
@@ -293,7 +290,7 @@ export default function CallTest() {
                   ? 'bg-green-100 text-green-800' 
                   : 'bg-red-100 text-red-800'
               }`}>
-                {websocketService.isConnected() ? '🟢 Connected' : '🔴 Disconnected'}
+                {websocketService.isConnected() ? 'Connected' : 'Disconnected'}
               </span>
             </div>
           </div>
@@ -380,7 +377,7 @@ export default function CallTest() {
                       }`}
                       disabled={callState !== 'IDLE'}
                     >
-                      🎤 Voice
+                      Voice
                     </button>
                     <button
                       onClick={() => setCallType('VIDEO')}
@@ -391,7 +388,7 @@ export default function CallTest() {
                       }`}
                       disabled={callState !== 'IDLE'}
                     >
-                      📹 Video
+                      Video
                     </button>
                   </div>
                 </div>
@@ -401,7 +398,7 @@ export default function CallTest() {
                   disabled={callState !== 'IDLE' || !selectedUser || !conversationId}
                   className="w-full py-3 bg-green-600 text-white rounded-lg font-semibold hover:bg-green-700 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  📞 Start Call
+                  Start Call
                 </button>
               </div>
             </div>
@@ -442,13 +439,13 @@ export default function CallTest() {
                       onClick={answerCall}
                       className="flex-1 py-3 bg-green-600 text-white rounded-lg font-semibold hover:bg-green-700"
                     >
-                      ✅ Answer
+                      Answer
                     </button>
                     <button
                       onClick={declineCall}
                       className="flex-1 py-3 bg-red-600 text-white rounded-lg font-semibold hover:bg-red-700"
                     >
-                      ❌ Decline
+                      Decline
                     </button>
                   </div>
                 )}
@@ -464,7 +461,7 @@ export default function CallTest() {
                             : 'bg-gray-100 text-gray-700'
                         }`}
                       >
-                        {isMuted ? '🔇 Unmute' : '🔊 Mute'}
+                        {isMuted ? 'Unmute' : 'Mute'}
                       </button>
                       
                       {callType === 'VIDEO' && (
@@ -477,13 +474,13 @@ export default function CallTest() {
                                 : 'bg-red-100 text-red-700'
                             }`}
                           >
-                            {isVideoEnabled ? '📹 Video Off' : '📷 Video On'}
+                            {isVideoEnabled ? 'Video Off' : 'Video On'}
                           </button>
                           <button
                             onClick={switchCamera}
                             className="py-2 rounded-lg font-medium bg-gray-100 text-gray-700"
                           >
-                            🔄 Switch Camera
+                            Switch Camera
                           </button>
                         </>
                       )}
@@ -493,7 +490,7 @@ export default function CallTest() {
                       onClick={endCall}
                       className="w-full py-3 bg-red-600 text-white rounded-lg font-semibold hover:bg-red-700"
                     >
-                      🔚 End Call
+                      End Call
                     </button>
                   </div>
                 )}

@@ -7,6 +7,7 @@ import {
   AtSign, Mail, CheckCheck, RefreshCw, AlertCircle
 } from 'lucide-react'
 import notificationService from '../services/notificationService'
+import Avatar from '../components/ui/Avatar'
 
 function isToday(ts) {
   if (!ts) return false
@@ -16,23 +17,6 @@ function isToday(ts) {
     d.getFullYear() === now.getFullYear() &&
     d.getMonth() === now.getMonth() &&
     d.getDate() === now.getDate()
-  )
-}
-
-function Avatar({ src, name }) {
-  const initials = (name || 'U')
-    .split(' ')
-    .map(w => w[0])
-    .join('')
-    .slice(0, 2)
-    .toUpperCase()
-
-  return src ? (
-    <img src={src} alt={name} className="w-10 h-10 rounded-full object-cover shrink-0 border border-white/40 dark:border-white/10" />
-  ) : (
-    <div className="w-10 h-10 rounded-full bg-gradient-to-br from-indigo-500 to-purple-600 text-white flex items-center justify-center font-bold text-sm shrink-0">
-      {initials}
-    </div>
   )
 }
 
@@ -110,7 +94,7 @@ function NotificationItem({ notif, onRead, navigate, t }) {
     >
       {/* Actor avatar + type icon */}
       <div className="relative shrink-0 mt-0.5">
-        <Avatar src={notif.actorAvatarUrl} name={notif.actorDisplayName} />
+        <Avatar src={notif.actorAvatarUrl} name={notif.actorDisplayName} size="md" />
         <span className={`absolute -bottom-1 -right-1 w-5 h-5 rounded-full ${meta.bg} flex items-center justify-center ring-2 ring-white/70 dark:ring-slate-900`}>
           <TypeIcon size={11} className={meta.color} />
         </span>
@@ -228,7 +212,7 @@ export default function Notifications() {
   }, [displayed])
 
   return (
-    <section className="w-full max-w-4xl mx-auto min-h-screen pb-24 px-3 sm:px-4 flex flex-col">
+    <section className="w-full h-full min-h-0 max-w-4xl mx-auto pb-24 px-3 sm:px-4 flex flex-col">
       {/* Sticky Glass Header */}
       <header className="sticky top-0 z-20 mb-5 rounded-2xl bg-white/60 dark:bg-white/5 backdrop-blur-xl border border-white/40 dark:border-white/10 shadow-lg shadow-black/5 px-4 md:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { MessageCircle, Trash2 } from 'lucide-react'
+import { ChevronDown, ChevronRight, MessageCircle, Trash2 } from 'lucide-react'
+import Avatar from './ui/Avatar'
 
 export default function CommentItem({ comment, onDelete, onReply, currentUserId, level = 0 }) {
   const { t } = useTranslation()
@@ -57,10 +58,11 @@ export default function CommentItem({ comment, onDelete, onReply, currentUserId,
       )}
 
       {/* Avatar */}
-      <img
-        src={comment.authorAvatarUrl || 'https://via.placeholder.com/32'}
-        alt={comment.authorDisplayName}
-        className="w-8 h-8 rounded-full object-cover flex-shrink-0 border border-white/40 dark:border-white/10 shadow-sm"
+      <Avatar
+        src={comment.authorAvatarUrl}
+        name={comment.authorDisplayName || comment.authorUsername}
+        size="sm"
+        className="shadow-sm"
       />
 
       <div className="flex-1 min-w-0">
@@ -108,7 +110,8 @@ export default function CommentItem({ comment, onDelete, onReply, currentUserId,
               onClick={() => setShowReplies(!showReplies)}
               className="text-slate-600 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-300 font-semibold transition-colors"
             >
-              {showReplies ? '▼' : '▶'} {comment.replies.length} phản hồi
+              {showReplies ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+              {comment.replies.length} phản hồi
             </button>
           )}
         </div>
@@ -116,11 +119,7 @@ export default function CommentItem({ comment, onDelete, onReply, currentUserId,
         {/* Reply input box — inline */}
         {showReplyInput && (
           <div className="mt-3 flex items-start gap-2 p-2 bg-white/30 dark:bg-white/5 rounded-lg">
-            <img
-              src="https://via.placeholder.com/32"
-              alt="Current user"
-              className="w-8 h-8 rounded-full object-cover border border-white/40 dark:border-white/10 shadow-sm flex-shrink-0"
-            />
+            <Avatar name="User" size="sm" className="shadow-sm" />
             <div className="flex-1 relative flex items-center gap-1">
               <input
                 type="text"

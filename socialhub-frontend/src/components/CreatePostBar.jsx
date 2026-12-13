@@ -2,6 +2,9 @@ import { useState, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import postService from "../services/postService";
 import { X } from "lucide-react";
+import Avatar from './ui/Avatar'
+import ImageWithFallback from './ui/ImageWithFallback'
+import { getImageUploadErrorMessage, validateImageUpload } from '../utils/imageUpload'
 
 export default function CreatePostBar({ onPostCreated }) {
   const { t } = useTranslation();
@@ -13,6 +16,7 @@ export default function CreatePostBar({ onPostCreated }) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
+  const [mediaError, setMediaError] = useState('');
   // ── Hashtag state ──
   const [hashtagInput, setHashtagInput] = useState("");
   const [hashtags, setHashtags] = useState([]);
@@ -70,50 +74,45 @@ export default function CreatePostBar({ onPostCreated }) {
   };
 
   const handleFileUpload = async (event) => {
-    const files = Array.from(event.target.files);
+    const files = Array.from(event.target.files || []);
     if (!files.length) return;
+
+    setMediaError('');
+    const invalidFile = files
+      .map((file) => validateImageUpload(file, t))
+      .find((validation) => !validation.valid);
+    if (invalidFile) {
+      setMediaError(invalidFile.message);
+      event.target.value = '';
+      return;
+    }
 
     setUploading(true);
     setUploadProgress(0);
 
     try {
-      // Filter for image files only
-      const imageFiles = files.filter(f => f.type.startsWith('image/'));
-      
-      if (imageFiles.length === 0) {
-        alert('Vui lòng chọn file hình ảnh');
-        setUploading(false);
-        return;
-      }
-
-      // Validate file size (max 10MB per file)
-      for (const file of imageFiles) {
-        if (file.size > 10 * 1024 * 1024) {
-          alert(`"${file.name}" quá lớn (tối đa 10 MB)`);
-          return;
-        }
-      }
-
       // Upload multiple files
       const uploadedMediaList = [];
-      for (let i = 0; i < imageFiles.length; i++) {
+      for (let i = 0; i < files.length; i++) {
         try {
-          const response = await postService.uploadMedia(imageFiles[i]);
+          const response = await postService.uploadMedia(files[i]);
           const uploadedData = response?.data || response;
           if (uploadedData.url) {
             uploadedMediaList.push({ type: 'IMAGE', url: uploadedData.url });
+          } else {
+            setMediaError(t('imageUpload.failed'));
           }
-          setUploadProgress(Math.round(((i + 1) / imageFiles.length) * 100));
+          setUploadProgress(Math.round(((i + 1) / files.length) * 100));
         } catch (err) {
-          console.error(`Failed to upload ${imageFiles[i].name}:`, err);
-          alert(`Không thể tải lên "${imageFiles[i].name}"`);
+          console.error(`Failed to upload ${files[i].name}:`, err);
+          setMediaError(getImageUploadErrorMessage(err, t));
         }
       }
 
       setMediaUrls(prev => [...prev, ...uploadedMediaList]);
     } catch (error) {
       console.error("Upload error:", error);
-      alert('Lỗi tải lên. Vui lòng thử lại.');
+      setMediaError(getImageUploadErrorMessage(error, t));
     } finally {
       setUploading(false);
       setUploadProgress(0);
@@ -132,6 +131,7 @@ export default function CreatePostBar({ onPostCreated }) {
     setVisibility("PUBLIC");
     setShowModal(false);
     setUploadProgress(0);
+    setMediaError('');
   };
 
   // ─── hashtag helpers ───────────────────────────────────────
@@ -162,14 +162,7 @@ export default function CreatePostBar({ onPostCreated }) {
       {/* Trigger bar — glass */}
       <div className="card-glass p-4 mb-4">
         <div className="flex items-center gap-3">
-          <img
-            src={
-              currentUser.avatarUrl ||
-              "https://ui-avatars.com/api/?name=U&background=4648d4&color=fff"
-            }
-            alt="avatar"
-            className="w-10 h-10 rounded-full object-cover border-2 border-white/70 dark:border-white/20 shadow-sm"
-          />
+          <Avatar src={currentUser.avatarUrl} name={currentUser.displayName || currentUser.username} size="md" className="shadow-sm" />
           <button
             onClick={() => setShowModal(true)}
             className="flex-1 py-2.5 px-4 bg-white/50 dark:bg-white/5 hover:bg-white/70 dark:hover:bg-white/10 text-slate-600 dark:text-slate-300 text-left rounded-full transition-colors text-sm"
@@ -200,14 +193,7 @@ export default function CreatePostBar({ onPostCreated }) {
             <div className="p-4 overflow-y-auto flex-1">
               {/* User info row */}
               <div className="flex items-center gap-3 mb-4">
-                <img
-                  src={
-                    currentUser.avatarUrl ||
-                    "https://ui-avatars.com/api/?name=U&background=4648d4&color=fff"
-                  }
-                  alt="avatar"
-                  className="w-10 h-10 rounded-full object-cover border-2 border-white dark:border-slate-700 shadow-sm"
-                />
+                <Avatar src={currentUser.avatarUrl} name={currentUser.displayName || currentUser.username} size="md" className="shadow-sm" />
                 <div>
                   <p className="font-semibold text-slate-900 dark:text-white text-sm">
                     {currentUser.displayName || currentUser.username || "User"}
@@ -218,9 +204,9 @@ export default function CreatePostBar({ onPostCreated }) {
                     disabled={isSubmitting}
                     className="text-xs text-slate-600 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded px-2 py-0.5 mt-0.5 border-none focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-colors dark:text-slate-200"
                   >
-                    <option value="PUBLIC">🌍 {t('post.public')}</option>
-                    <option value="FOLLOWERS">👥 {t('post.followers')}</option>
-                    <option value="PRIVATE">🔒 {t('post.onlyMe')}</option>
+                    <option value="PUBLIC">{t('post.public')}</option>
+                    <option value="FOLLOWERS">{t('post.followers')}</option>
+                    <option value="PRIVATE">{t('post.onlyMe')}</option>
                   </select>
                 </div>
               </div>
@@ -242,7 +228,7 @@ export default function CreatePostBar({ onPostCreated }) {
                       key={i}
                       className="relative group rounded-lg overflow-hidden border border-white/20 dark:border-white/10"
                     >
-                      <img
+                      <ImageWithFallback
                         src={media.url}
                         alt={`Preview ${i + 1}`}
                         className="w-full h-32 object-cover"
@@ -282,13 +268,19 @@ export default function CreatePostBar({ onPostCreated }) {
                     <input
                       ref={fileInputRef}
                       type="file"
-                      accept="image/*"
+                      accept="image/jpeg,image/png,image/webp,image/gif"
                       multiple
                       onChange={handleFileUpload}
                       disabled={isSubmitting || uploading}
                       className="hidden"
                     />
                   </label>
+
+                  {mediaError && (
+                    <p role="alert" className="w-full text-sm text-red-600 dark:text-red-400">
+                      {mediaError}
+                    </p>
+                  )}
 
                   {uploading && (
                     <div className="flex items-center gap-1.5 text-sm text-indigo-600 dark:text-indigo-400">

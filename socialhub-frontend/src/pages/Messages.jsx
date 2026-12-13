@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { motion, useReducedMotion } from 'framer-motion'
 import {
-  Search, Send, Plus, Trash2, Edit, Undo2, Pin, Share2, Reply, Settings,
+  Search, Send, Plus, Trash2, Edit, Undo2, Pin, Share2, Reply, Settings, Smile,
   Users, Phone, Video, Loader2, X, ChevronDown, MoreVertical, Heart, MessageCircle,
   Archive, ArchiveRestore, ShieldCheck, ShieldOff, Camera, Tag, History,
   PhoneIncoming, PhoneOutgoing, PhoneMissed, Ban, AlertTriangle, RefreshCw,
@@ -16,6 +16,9 @@ import websocketService from '../services/websocketService'
 import CallStateManager, { CALL_STATES, CALL_EVENTS } from '../utils/callStateMachine'
 import { CallControls, PermissionsHandler, NetworkRecovery, AudioFocusManager } from '../utils/callControls'
 import AdvancedCallModal from '../components/AdvancedCallModal'
+import Avatar from '../components/ui/Avatar'
+import GroupAvatar from '../components/GroupAvatar'
+import { getImageUploadErrorMessage, validateImageUpload } from '../utils/imageUpload'
 
 const EMOJI_LIST = ['👍', '❤️', '😂', '😮', '😢', '😡', '🎉', '🔥', '💯', '✨']
 
@@ -233,6 +236,7 @@ function CreateGroupModal({ onClose, onCreated, allUsers, currentUserId, convers
   const [groupName, setGroupName] = useState('')
   const [groupAvatarUrl, setGroupAvatarUrl] = useState('')
   const [uploadingAvatar, setUploadingAvatar] = useState(false)
+  const [groupAvatarError, setGroupAvatarError] = useState('')
   const [selectedMembers, setSelectedMembers] = useState([])
   const [searchTerm, setSearchTerm] = useState('')
   const [loading, setLoading] = useState(false)
@@ -297,6 +301,13 @@ function CreateGroupModal({ onClose, onCreated, allUsers, currentUserId, convers
   const handleAvatarUpload = async (e) => {
     const file = e.target.files?.[0]
     if (!file) return
+    const validation = validateImageUpload(file, t)
+    if (!validation.valid) {
+      setGroupAvatarError(validation.message)
+      e.target.value = ''
+      return
+    }
+    setGroupAvatarError('')
     setUploadingAvatar(true)
     try {
       const res = await chatService.uploadAttachment(file)
@@ -307,10 +318,12 @@ function CreateGroupModal({ onClose, onCreated, allUsers, currentUserId, convers
       if (data?.url) {
         setGroupAvatarUrl(data.url)
         console.log('[Avatar Upload] Set URL:', data.url)
+      } else {
+        setGroupAvatarError(t('imageUpload.failed'))
       }
     } catch (err) {
       console.error('Failed to upload group avatar:', err)
-      alert(t('common.error'))
+      setGroupAvatarError(getImageUploadErrorMessage(err, t))
     } finally {
       setUploadingAvatar(false)
       if (avatarInputRef.current) avatarInputRef.current.value = ''
@@ -385,7 +398,7 @@ function CreateGroupModal({ onClose, onCreated, allUsers, currentUserId, convers
               >
                 {uploadingAvatar ? <Loader2 size={14} className="animate-spin" /> : <Camera size={14} />}
               </button>
-              <input ref={avatarInputRef} type="file" accept="image/*" className="hidden" onChange={handleAvatarUpload} />
+              <input ref={avatarInputRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif" className="hidden" onChange={handleAvatarUpload} />
             </div>
             <div className="flex-1 min-w-0">
               <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5 block">{t('messages.groupName')}</label>
@@ -495,6 +508,7 @@ function GroupManagementModal({ conversation, currentUserId, nicknames = {}, onO
   const [tab, setTab] = useState('members')
   const [loading, setLoading] = useState(false)
   const [uploadingAvatar, setUploadingAvatar] = useState(false)
+  const [groupAvatarError, setGroupAvatarError] = useState('')
   const [convData, setConvData] = useState(conversation)
   const [groupName, setGroupName] = useState(conversation?.groupName || '')
   const [members, setMembers] = useState(conversation?.participants || [])
@@ -597,20 +611,27 @@ function GroupManagementModal({ conversation, currentUserId, nicknames = {}, onO
   const handleUploadGroupAvatar = async (e) => {
     const file = e.target.files?.[0]
     if (!file) return
+    const validation = validateImageUpload(file, t)
+    if (!validation.valid) {
+      setGroupAvatarError(validation.message)
+      e.target.value = ''
+      return
+    }
+    setGroupAvatarError('')
     setUploadingAvatar(true)
     try {
-      // 1) Upload qua /api/media/upload trước
-      const mediaRes = await chatService.uploadAttachment(file)
-      const mediaData = mediaRes?.data ?? mediaRes
-      // 2) Cập nhật avatar nhóm qua POST /api/conversations/{id}/avatar
       const avatarRes = await chatService.uploadGroupAvatar(conversation.id, file)
-      const newAvatarUrl = avatarRes?.data ?? avatarRes ?? mediaData?.url
+      const newAvatarUrl = avatarRes?.data ?? avatarRes
+      if (!newAvatarUrl) {
+        setGroupAvatarError(t('imageUpload.failed'))
+        return
+      }
       const updated = { ...convData, groupAvatarUrl: newAvatarUrl }
       setConvData(updated)
       onUpdate?.(updated)
     } catch (e) {
       console.error(e)
-      alert(e?.response?.data?.message || t('common.error'))
+      setGroupAvatarError(getImageUploadErrorMessage(e, t))
     } finally {
       setUploadingAvatar(false)
       if (avatarInputRef.current) avatarInputRef.current.value = ''
@@ -690,13 +711,18 @@ function GroupManagementModal({ conversation, currentUserId, nicknames = {}, onO
                   >
                     {uploadingAvatar ? <Loader2 size={12} className="animate-spin" /> : <Camera size={12} />}
                   </button>
-                  <input ref={avatarInputRef} type="file" accept="image/*" className="hidden" onChange={handleUploadGroupAvatar} />
+                  <input ref={avatarInputRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif" className="hidden" onChange={handleUploadGroupAvatar} />
                 </>
               )}
             </div>
             <div className="min-w-0">
               <h2 className="font-bold text-slate-900 dark:text-slate-100 truncate">{convData?.groupName}</h2>
               <p className="text-xs text-slate-600 dark:text-slate-400">{members.length} {t('messages.members')}</p>
+              {groupAvatarError && (
+                <p role="alert" className="mt-1 text-xs text-red-600 dark:text-red-400">
+                  {groupAvatarError}
+                </p>
+              )}
             </div>
           </div>
           <button onClick={onClose} className="p-1.5 rounded-xl hover:bg-white/40 dark:hover:bg-white/10 transition-colors shrink-0">
@@ -840,6 +866,11 @@ function GroupManagementModal({ conversation, currentUserId, nicknames = {}, onO
                       {uploadingAvatar ? <Loader2 size={16} className="animate-spin" /> : <Camera size={16} />}
                       <span>{uploadingAvatar ? t('messages.uploadingAvatar') : t('messages.changeGroupAvatar')}</span>
                     </button>
+                    {groupAvatarError && (
+                      <p role="alert" className="mt-2 text-sm text-red-600 dark:text-red-400">
+                        {groupAvatarError}
+                      </p>
+                    )}
                   </div>
 
                   <div>
@@ -1160,36 +1191,13 @@ function formatTime(ts, i18n) {
   }
 }
 
-// Avatar component
-function Avatar({ src, name, size = 'md', online = false }) {
-  const initials = (name || 'U').split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase()
-  const sizeMap = { xs: 'w-6 h-6', sm: 'w-8 h-8', md: 'w-10 h-10', lg: 'w-12 h-12', xl: 'w-14 h-14', '2xl': 'w-20 h-20' }
-  const sizeClass = sizeMap[size] || 'w-10 h-10'
-  
-  return (
-    <div className="relative">
-      {src ? (
-        <img src={src} alt={name} className={`${sizeClass} rounded-full object-cover`} />
-      ) : (
-        <div className={`${sizeClass} rounded-full bg-gradient-to-br from-indigo-400 to-indigo-600 text-white flex items-center justify-center font-bold text-sm`}>
-          {initials}
-        </div>
-      )}
-      {online && size !== 'xs' && (
-        <div className="absolute bottom-0 right-0 w-3 h-3 bg-green-500 rounded-full border-2 border-white" />
-      )}
-    </div>
-  )
-}
-
 // Conversation Item - WITH MENU
 function ConversationItem({ conv, currentUserId, isActive, onClick, online, onAction, nicknames = {}, isArchivedView = false }) {
   const { t, i18n } = useTranslation()
   const other = conv.participants?.find(p => p.userId !== currentUserId)
   const nickname = !conv.isGroup && other?.userId ? nicknames[other.userId] : null
   const displayName = conv.isGroup ? conv.groupName : (nickname || other?.displayName || 'User')
-  // For group, prefer groupAvatarUrl, fallback to first participant avatar
-  const avatar = conv.isGroup ? (conv.groupAvatarUrl || conv.participants?.[0]?.avatarUrl) : other?.avatarUrl
+  const avatar = other?.avatarUrl
   const [showMenu, setShowMenu] = useState(false)
   const menuRef = useRef(null)
 
@@ -1209,7 +1217,9 @@ function ConversationItem({ conv, currentUserId, isActive, onClick, online, onAc
     <div className={`relative flex items-center gap-3 px-3 py-2.5 rounded-2xl bg-white/50 dark:bg-white/8 hover:bg-white/70 dark:hover:bg-white/12 transition-all border border-white/40 dark:border-white/15 group cursor-pointer ${isActive ? 'bg-white/70 dark:bg-indigo-900/25 ring-1 ring-indigo-400/50' : ''}`}>
       <button onClick={onClick} className="flex-1 flex items-center gap-3 min-w-0">
         <div className="relative shrink-0">
-          <Avatar src={avatar} name={displayName} size="md" online={online && !conv.isGroup} />
+          {conv.isGroup
+            ? <GroupAvatar conversation={conv} size="md" />
+            : <Avatar src={avatar} name={displayName} size="md" online={online} />}
           {conv.unreadCount > 0 && (
             <span className="absolute -top-1 -right-1 w-5 h-5 bg-indigo-600 text-white text-xs font-bold rounded-full flex items-center justify-center">
               {conv.unreadCount > 99 ? '99+' : conv.unreadCount}
@@ -1341,6 +1351,7 @@ export default function Messages() {
   // Attachments (multi-file, max 10)
   const [attachments, setAttachments] = useState([])
   const [uploadingFile, setUploadingFile] = useState(false)
+  const [attachmentError, setAttachmentError] = useState('')
   const fileInputRef = useRef(null)
 
   // Typing indicator
@@ -1416,7 +1427,7 @@ export default function Messages() {
         setConversations(prev => {
           const updated = prev.map(c =>
             c.id === relevantConvId
-              ? { ...c, lastMessage: message.content || '📎', lastMessageAt: message.createdAt,
+              ? { ...c, lastMessage: message.content || t('messages.attachmentLabel', { defaultValue: 'File' }), lastMessageAt: message.createdAt,
                   unreadCount: relevantConvId === activeConvIdRef.current ? 0 : (c.unreadCount || 0) + 1 }
               : c
           )
@@ -1541,7 +1552,7 @@ export default function Messages() {
             if (!conv) return prev
             const updated = {
               ...conv,
-              lastMessage: message.content || '📎',
+              lastMessage: message.content || t('messages.attachmentLabel', { defaultValue: 'File' }),
               lastMessageAt: message.createdAt,
               unreadCount: isActive || isMe ? 0 : (conv.unreadCount || 0) + 1,
             }
@@ -1753,6 +1764,19 @@ export default function Messages() {
   const handleFileSelect = async (e) => {
     const files = Array.from(e.target.files || [])
     if (!files.length) return
+    setAttachmentError('')
+    const selectedImages = files.filter(file =>
+      file.type?.toLowerCase().startsWith('image/') ||
+      /\.(jpe?g|png|webp|gif|svg)$/i.test(file.name)
+    )
+    const invalidImage = selectedImages
+      .map(file => validateImageUpload(file, t))
+      .find(validation => !validation.valid)
+    if (invalidImage) {
+      setAttachmentError(invalidImage.message)
+      e.target.value = ''
+      return
+    }
     const remaining = 10 - attachments.filter(a => !a.uploading).length
     if (remaining <= 0) { alert(t('messages.maxAttachments')); return }
     const toUpload = files.slice(0, remaining)
@@ -1766,6 +1790,10 @@ export default function Messages() {
         return { ...placeholders[i], ...data, uploading: false }
       })
     )
+    const failedUpload = results.find(result => result.status === 'rejected')
+    if (failedUpload) {
+      setAttachmentError(getImageUploadErrorMessage(failedUpload.reason, t))
+    }
     setAttachments(prev => {
       const tempIds = new Set(placeholders.map(p => p._tempId))
       const without = prev.filter(a => !tempIds.has(a._tempId))
@@ -2286,7 +2314,9 @@ export default function Messages() {
             {/* Header */}
             <div className="bg-white/60 dark:bg-white/5 backdrop-blur-xl border-b border-white/20 dark:border-white/10 px-4 lg:px-8 py-3 flex items-center justify-between sticky top-0 z-10 shrink-0">
               <div className="flex items-center gap-3 flex-1 min-w-0">
-                <Avatar src={activeConv?.isGroup ? (activeConv?.groupAvatarUrl || activeConv?.participants?.[0]?.avatarUrl) : otherUser?.avatarUrl} name={activeConv?.isGroup ? activeConv?.groupName : (otherNickname || otherUser?.displayName)} size="md" online={isOnline && !activeConv?.isGroup} />
+                {activeConv?.isGroup
+                  ? <GroupAvatar conversation={activeConv} size="md" />
+                  : <Avatar src={otherUser?.avatarUrl} name={otherNickname || otherUser?.displayName} size="md" online={isOnline} />}
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
                     <p className="font-semibold text-slate-900 dark:text-slate-100 truncate">
@@ -2397,7 +2427,7 @@ export default function Messages() {
                           {/* Hover actions */}
                           {!isDeleted && (
                             <div className={'absolute ' + (isMe ? 'right-full mr-1.5' : 'left-full ml-1.5') + ' top-0 hidden group-hover:flex gap-0.5 items-center bg-white/80 dark:bg-gray-800/80 backdrop-blur-md px-1.5 py-1 rounded-xl border border-white/30 dark:border-white/10 shadow-lg shadow-black/10'}>
-                              <button onClick={() => setReactionsModal({ show: true, messageId: msg.id })} className="p-1 rounded hover:bg-white/50 dark:hover:bg-white/10 transition-colors" title={t('messages.addReaction')}>😊</button>
+                              <button onClick={() => setReactionsModal({ show: true, messageId: msg.id })} className="p-1 rounded hover:bg-white/50 dark:hover:bg-white/10 transition-colors" title={t('messages.addReaction')}><Smile size={14} /></button>
                               <button onClick={() => setReplyingTo({ id: msg.id, senderName: senderInfo?.displayName || otherUser?.displayName, content: msg.content })} className="p-1 rounded hover:bg-white/50 dark:hover:bg-white/10 transition-colors" title={t('messages.reply')}>
                                 <Reply size={14} className="text-gray-600 dark:text-gray-300" />
                               </button>
@@ -2498,12 +2528,17 @@ export default function Messages() {
 
             {/* Input bar */}
             <div className="bg-white/60 dark:bg-white/5 backdrop-blur-xl border-t border-white/20 dark:border-white/10 px-4 lg:px-8 py-3 shrink-0">
+              {attachmentError && (
+                <p role="alert" className="mb-2 text-sm text-red-600 dark:text-red-400">
+                  {attachmentError}
+                </p>
+              )}
               <form onSubmit={handleSend} className="flex gap-2 items-center">
                 <button type="button" onClick={() => fileInputRef.current?.click()} disabled={isChatBlocked || uploadingFile || attachments.length >= 10}
                   className="p-2.5 rounded-full hover:bg-white/50 dark:hover:bg-white/20 text-slate-600 dark:text-slate-400 disabled:opacity-40 shrink-0 transition-colors" title={t('messages.attach')}>
                   <Plus size={20} />
                 </button>
-                <input ref={fileInputRef} type="file" multiple accept="image/*,video/*,.pdf,.docx,.doc,.zip,.rar" className="hidden" onChange={handleFileSelect} />
+                <input ref={fileInputRef} type="file" multiple accept="image/jpeg,image/png,image/webp,image/gif,video/*,.pdf,.docx,.doc,.zip,.rar" className="hidden" onChange={handleFileSelect} />
 
                 <input value={input} onChange={handleInputChange} placeholder={isChatBlocked ? (blockStatus.isBlocked ? t('messages.youBlockedBanner') : t('messages.blockedByBanner')) : 'Aa'} disabled={isChatBlocked || sending}
                   className="flex-1 px-4 py-2.5 bg-white/50 dark:bg-white/5 rounded-full text-sm outline-none focus:ring-2 focus:ring-indigo-400/60 text-slate-900 dark:text-slate-100 border border-white/20 dark:border-white/10 transition-all disabled:opacity-50"

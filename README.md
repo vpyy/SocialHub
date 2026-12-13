@@ -3,6 +3,7 @@
 SocialHub là một ứng dụng mạng xã hội full-stack gồm backend (Spring Boot + MongoDB) và frontend (React + Vite + Tailwind CSS), hỗ trợ đăng bài, theo dõi, nhắn tin realtime, gọi thoại/video, thông báo WebSocket, và nhiều tính năng khác.
 
 ---
+.\mvnw.cmd spring-boot:run
 
 ## 📑 Mục Lục
 

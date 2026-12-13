@@ -1,6 +1,7 @@
 ﻿import { useState, useEffect, useCallback, useRef } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import { useAuth } from "../context/AuthContext";
 import { 
   ChevronLeft, MessageCircle, MoreVertical, Camera, AlertCircle, Loader2, Users, Heart, Share2, Bookmark,
   Calendar, Check, X, Plus, Pencil
@@ -11,20 +12,9 @@ import postService from "../services/postService";
 import chatService from "../services/chatService";
 import blockService from "../services/blockService";
 import bookmarkService from "../services/bookmarkService";
-
-// Hàm tạo avatar chữ cái đầu
-function getInitialAvatar(displayName, username) {
-  const name = displayName || username || "";
-  const initial = name.charAt(0).toUpperCase();
-  const bgColors = ["bg-indigo-500", "bg-purple-500", "bg-pink-500", "bg-blue-500", "bg-green-500"];
-  const bgColor = bgColors[name.charCodeAt(0) % bgColors.length];
-  
-  return (
-    <div className={`w-full h-full ${bgColor} flex items-center justify-center text-white font-bold text-lg`}>
-      {initial}
-    </div>
-  );
-}
+import Avatar from "../components/ui/Avatar";
+import ImageWithFallback from "../components/ui/ImageWithFallback";
+import { getImageUploadErrorMessage, validateImageUpload } from "../utils/imageUpload";
 
 // CSS to hide scrollbar
 const scrollbarHideStyle = `
@@ -41,6 +31,7 @@ export default function Profile() {
   const { username } = useParams();
   const navigate = useNavigate();
   const { t } = useTranslation();
+  const { setUser: setAuthUser } = useAuth();
 
   // File input refs
   const avatarFileInputRef = useRef(null);
@@ -126,8 +117,10 @@ export default function Profile() {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    if (!file.type.startsWith("image/")) {
-      setEditError(t('profile.invalidImageType', { defaultValue: 'Vui lòng chọn một tệp hình ảnh hợp lệ' }));
+    const validation = validateImageUpload(file, t);
+    if (!validation.valid) {
+      setEditError(validation.message);
+      e.target.value = "";
       return;
     }
 
@@ -145,7 +138,7 @@ export default function Profile() {
       }
     } catch (err) {
       console.error("Avatar upload error:", err);
-      setEditError("Lỗi upload: " + (err.message || "unknown"));
+      setEditError(getImageUploadErrorMessage(err, t));
     } finally {
       setUploadingMedia(false);
       if (avatarFileInputRef.current) avatarFileInputRef.current.value = "";
@@ -156,8 +149,10 @@ export default function Profile() {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    if (!file.type.startsWith("image/")) {
-      setEditError(t('profile.invalidImageType', { defaultValue: 'Vui lòng chọn một tệp hình ảnh hợp lệ' }));
+    const validation = validateImageUpload(file, t);
+    if (!validation.valid) {
+      setEditError(validation.message);
+      e.target.value = "";
       return;
     }
 
@@ -175,7 +170,7 @@ export default function Profile() {
       }
     } catch (err) {
       console.error("Cover upload error:", err);
-      setEditError("Lỗi upload: " + (err.message || "unknown"));
+      setEditError(getImageUploadErrorMessage(err, t));
     } finally {
       setUploadingMedia(false);
       if (coverFileInputRef.current) coverFileInputRef.current.value = "";
@@ -507,12 +502,12 @@ export default function Profile() {
       await userService.updateProfile(editForm.displayName, editForm.bio);
 
       // Update avatar if changed
-      if (editForm.avatarUrl && editForm.avatarUrl !== profile.avatarUrl) {
+      if (editForm.avatarUrl !== (profile.avatarUrl || profile.avatar || "")) {
         await userService.updateAvatar(editForm.avatarUrl);
       }
 
       // Update cover if changed
-      if (editForm.coverUrl && editForm.coverUrl !== profile.coverUrl) {
+      if (editForm.coverUrl !== (profile.coverUrl || profile.cover || "")) {
         await userService.updateCover(editForm.coverUrl);
       }
 
@@ -528,6 +523,7 @@ export default function Profile() {
         bio: editForm.bio,
       };
       localStorage.setItem("user", JSON.stringify(updatedUser));
+      setAuthUser(updatedUser);
       setCurrentUser(updatedUser);
 
       setIsEditOpen(false);
@@ -618,17 +614,11 @@ export default function Profile() {
             </div>
         {/* ─── COVER BANNER CARD ─── */}
         <div className="mt-4 rounded-3xl overflow-hidden relative h-48 md:h-56 bg-gray-200 dark:bg-gray-800 select-none shadow-md">
-          {profile.coverUrl ? (
-            <img
-              src={profile.coverUrl}
-              alt="Cover"
-              className="w-full h-full object-cover"
-            />
-          ) : (
-            <div className="w-full h-full bg-gradient-to-br from-indigo-100 dark:from-indigo-900/30 via-purple-50 dark:via-purple-900/20 to-pink-50 dark:to-pink-900/10 flex items-center justify-center">
-              <Camera className="text-gray-300 dark:text-gray-700" size={64} />
-            </div>
-          )}
+          <ImageWithFallback
+            src={profile.coverUrl}
+            alt="Cover"
+            className="w-full h-full object-cover"
+          />
           <div className="absolute inset-0 bg-gradient-to-t from-black/30 via-transparent to-transparent pointer-events-none"></div>
         </div>
 
@@ -637,17 +627,12 @@ export default function Profile() {
           {/* Avatar & Action Buttons Row */}
           <div className="flex items-end justify-between -mt-20 md:-mt-24 mb-4">
             <div className="relative group">
-              {profile.avatarUrl || profile.avatar ? (
-                <img
-                  src={profile.avatarUrl || profile.avatar}
-                  alt={profile.displayName || profile.username}
-                  className="w-28 h-28 md:w-32 md:h-32 rounded-full object-cover border-4 border-white/70 dark:border-white/20 shadow-lg shadow-black/20 bg-gray-100 dark:bg-gray-800"
-                />
-              ) : (
-                <div className="w-28 h-28 md:w-32 md:h-32 rounded-full border-4 border-white/70 dark:border-white/20 shadow-lg shadow-black/20 bg-gradient-to-br from-indigo-500 to-purple-500 overflow-hidden">
-                  {getInitialAvatar(profile.displayName, profile.username)}
-                </div>
-              )}
+              <Avatar
+                src={profile.avatarUrl || profile.avatar}
+                name={profile.displayName || profile.username}
+                size="2xl"
+                className="w-28 h-28 md:w-32 md:h-32 border-4 border-white/70 dark:border-white/20 shadow-lg shadow-black/20"
+              />
               {isSelf && (
                 <button
                   type="button"
@@ -1274,20 +1259,13 @@ export default function Profile() {
                 />
 
                 <div className="p-3.5 rounded-2xl bg-white/50 dark:bg-white/10 backdrop-blur-sm border border-gray-300/50 dark:border-white/20 flex items-center gap-4">
-                  <div className="relative w-16 h-16 rounded-full overflow-hidden border-2 border-indigo-600/30 flex-shrink-0 bg-white/60 dark:bg-white/10 flex items-center justify-center shadow-sm">
-                    {editForm.avatarUrl ? (
-                      <img
-                        src={editForm.avatarUrl}
-                        alt="Avatar preview"
-                        className="w-full h-full object-cover"
-                        onError={(e) => {
-                          e.target.style.display = "none";
-                        }}
-                      />
-                    ) : (
-                      <div>{getInitialAvatar(editForm.displayName || 'U', editForm.displayName || '')}</div>
-                    )}
-                  </div>
+                  <Avatar
+                    src={editForm.avatarUrl}
+                    name={editForm.displayName || 'User'}
+                    alt="Avatar preview"
+                    size="lg"
+                    className="w-16 h-16 border-2 border-indigo-600/30 shadow-sm"
+                  />
 
                   <div className="flex-1 min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
@@ -1318,17 +1296,6 @@ export default function Profile() {
                   </div>
                 </div>
 
-                <div className="mt-2">
-                  <input
-                    type="url"
-                    value={editForm.avatarUrl}
-                    onChange={(e) =>
-                      setEditForm({ ...editForm, avatarUrl: e.target.value })
-                    }
-                    placeholder={t('profile.avatarUrlPlaceholder', { defaultValue: 'Hoặc dán URL ảnh đại diện...' })}
-                    className="w-full px-4 py-2.5 rounded-2xl border border-gray-300/50 dark:border-white/20 bg-white/70 dark:bg-white/10 backdrop-blur-sm text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500 focus:border-indigo-600/50 dark:focus:border-indigo-400/50 focus:ring-2 focus:ring-indigo-600/30 dark:focus:ring-indigo-400/30 outline-none transition-colors text-xs"
-                  />
-                </div>
               </div>
 
               {/* Cover Upload */}
@@ -1340,25 +1307,18 @@ export default function Profile() {
                 <input
                   type="file"
                   ref={coverFileInputRef}
-                  accept="image/png,image/jpeg,image/webp"
+                  accept="image/jpeg,image/png,image/webp,image/gif"
                   onChange={handleCoverFileChange}
                   className="hidden"
                 />
 
                 <div className="p-3.5 rounded-2xl bg-white/50 dark:bg-white/10 backdrop-blur-sm border border-gray-300/50 dark:border-white/20 space-y-3">
                   <div className="relative h-24 w-full rounded-2xl overflow-hidden border border-gray-300/50 dark:border-white/20 bg-gradient-to-br from-indigo-100/50 dark:from-indigo-900/20 to-purple-100/50 dark:to-purple-900/20 flex items-center justify-center">
-                    {editForm.coverUrl ? (
-                      <img
-                        src={editForm.coverUrl}
-                        alt="Cover preview"
-                        className="w-full h-full object-cover"
-                        onError={(e) => {
-                          e.target.style.display = "none";
-                        }}
-                      />
-                    ) : (
-                      <Camera size={30} />
-                    )}
+                    <ImageWithFallback
+                      src={editForm.coverUrl}
+                      alt="Cover preview"
+                      className="w-full h-full object-cover"
+                    />
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
@@ -1385,17 +1345,6 @@ export default function Profile() {
                   </div>
                 </div>
 
-                <div className="mt-2">
-                  <input
-                    type="url"
-                    value={editForm.coverUrl}
-                    onChange={(e) =>
-                      setEditForm({ ...editForm, coverUrl: e.target.value })
-                    }
-                    placeholder={t('profile.coverUrlPlaceholder', { defaultValue: 'Hoặc dán URL ảnh bìa...' })}
-                    className="w-full px-4 py-2.5 rounded-2xl border border-gray-300/50 dark:border-white/20 bg-white/70 dark:bg-white/10 backdrop-blur-sm text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500 focus:border-indigo-600/50 dark:focus:border-indigo-400/50 focus:ring-2 focus:ring-indigo-600/30 dark:focus:ring-indigo-400/30 outline-none transition-colors text-xs"
-                  />
-                </div>
               </div>
 
               {/* Modal Footer */}
@@ -1403,14 +1352,14 @@ export default function Profile() {
                 <button
                   type="button"
                   onClick={() => setIsEditOpen(false)}
-                  disabled={editSaving}
+                  disabled={editSaving || uploadingMedia}
                   className="px-5 py-2 rounded-full border border-gray-400/50 dark:border-white/30 font-semibold text-gray-900 dark:text-white text-sm hover:bg-gray-100/50 dark:hover:bg-white/10 transition-colors"
                 >
                   {t('common.cancel', { defaultValue: 'Hủy' })}
                 </button>
                 <button
                   type="submit"
-                  disabled={editSaving}
+                  disabled={editSaving || uploadingMedia}
                   className="px-6 py-2 rounded-full bg-gradient-to-r from-indigo-600 to-purple-600 text-white font-bold text-sm hover:shadow-lg hover:shadow-indigo-500/50 shadow-md flex items-center gap-2 disabled:opacity-50 transition-all"
                 >
                   {editSaving ? (
@@ -1446,14 +1395,11 @@ function UserFollowCard({
         to={`/profile/${user.username}`}
         className="flex items-center gap-3 flex-1 min-w-0 group"
       >
-        <img
-          src={
-            user.avatarUrl ||
-            user.avatar ||
-            ''
-          }
-          alt={user.displayName || user.username}
-          className="w-12 h-12 rounded-full object-cover border-2 border-white/30 dark:border-white/20 flex-shrink-0 shadow-sm"
+        <Avatar
+          src={user.avatarUrl || user.avatar}
+          name={user.displayName || user.username}
+          size="md"
+          className="shadow-sm"
         />
         <div className="min-w-0 flex-1">
           <p className="text-base font-bold text-gray-900 dark:text-white group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors truncate">

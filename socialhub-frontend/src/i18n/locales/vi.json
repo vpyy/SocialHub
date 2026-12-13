@@ -8,6 +8,11 @@
     "profile": "Hồ sơ",
     "settings": "Cài đặt"
   },
+  "imageUpload": {
+    "invalidType": "Chỉ chấp nhận ảnh JPEG, PNG, WebP hoặc GIF.",
+    "tooLarge": "Ảnh không được vượt quá 10 MB.",
+    "failed": "Không thể tải ảnh lên. Vui lòng thử lại."
+  },
   "feed": {
     "home": "Trang chủ",
     "welcome": "Xin chào, {{name}}",
@@ -89,10 +94,8 @@
     "avatar": "Ảnh đại diện",
     "uploadAvatar": "Tải ảnh từ máy",
     "imageFormat": "Chọn file JPG, PNG, WebP từ máy tính",
-    "avatarUrlPlaceholder": "Hoặc dán URL ảnh đại diện...",
     "cover": "Ảnh bìa (Cover)",
     "uploadCover": "Tải ảnh bìa từ máy",
-    "coverUrlPlaceholder": "Hoặc dán URL ảnh bìa...",
     "bioPlaceholder": "Giới thiệu đôi nét về bản thân bạn...",
     "noFollowers": "Chưa có người theo dõi",
     "noFollowersOwnMsg": "Khi có người theo dõi bạn, họ sẽ xuất hiện tại đây",

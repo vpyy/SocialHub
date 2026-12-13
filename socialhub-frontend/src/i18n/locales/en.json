@@ -8,6 +8,11 @@
     "profile": "Profile",
     "settings": "Settings"
   },
+  "imageUpload": {
+    "invalidType": "Only JPEG, PNG, WebP, or GIF images are allowed.",
+    "tooLarge": "Images must be 10 MB or smaller.",
+    "failed": "Could not upload the image. Please try again."
+  },
   "feed": {
     "home": "Home",
     "welcome": "Welcome, {{name}}",
@@ -89,10 +94,8 @@
     "avatar": "Avatar",
     "uploadAvatar": "Upload from computer",
     "imageFormat": "Choose JPG, PNG, WebP from your computer",
-    "avatarUrlPlaceholder": "Or paste avatar image URL...",
     "cover": "Cover Photo",
     "uploadCover": "Upload cover from computer",
-    "coverUrlPlaceholder": "Or paste cover image URL...",
     "bioPlaceholder": "Tell us a bit about yourself...",
     "noFollowers": "No followers yet",
     "noFollowersOwnMsg": "When someone follows you, they will appear here",

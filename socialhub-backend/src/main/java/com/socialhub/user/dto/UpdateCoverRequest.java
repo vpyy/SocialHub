@@ -1,6 +1,7 @@
 package com.socialhub.user.dto;
 
-import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -12,6 +13,7 @@ import lombok.NoArgsConstructor;
 @Builder
 public class UpdateCoverRequest {
 
-    @NotBlank(message = "URL Cover là bắt buộc")
+    @Size(max = 500, message = "URL Cover không được vượt quá 500 ký tự")
+    @Pattern(regexp = "(?i)^(?!data:).*$", message = "Không được dùng ảnh base64")
     private String coverUrl;
 }

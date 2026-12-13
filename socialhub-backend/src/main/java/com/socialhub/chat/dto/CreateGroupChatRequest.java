@@ -1,5 +1,7 @@
 package com.socialhub.chat.dto;
 
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -13,6 +15,9 @@ import java.util.List;
 @Builder
 public class CreateGroupChatRequest {
     private String groupName;
+
+    @Size(max = 500, message = "URL ảnh nhóm không được vượt quá 500 ký tự")
+    @Pattern(regexp = "(?i)^(?!data:).*$", message = "Không được dùng ảnh base64")
     private String groupAvatarUrl;
     private List<String> memberIds;  // excluding current user
 }
