@@ -1,41 +1,630 @@
-import { useState } from 'react'
+import { useState, useRef } from "react";
+import { useTranslation } from "react-i18next";
+import postService from "../services/postService";
+import {
+  X,
+  Image as ImageIcon,
+  Video,
+  Trash2,
+  Play,
+  Pause,
+  Globe,
+  Users,
+  Lock,
+  Hash,
+  Loader2,
+  CheckCircle2,
+  Sparkles,
+} from "lucide-react";
 
-export default function CreatePostBar() {
-  const [content, setContent] = useState('')
+export default function CreatePostBar({ onPostCreated }) {
+  const { t } = useTranslation();
+  const [showModal, setShowModal] = useState(false);
+  const [content, setContent] = useState("");
+  const [mediaUrls, setMediaUrls] = useState([]); // Array of {type, url}
+  const [visibility, setVisibility] = useState("PUBLIC");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
+  const [uploadingFile, setUploadingFile] = useState(""); // Current file being uploaded
 
+  // Video preview state
+  const [videoPreview, setVideoPreview] = useState(null); // {url, file}
+  const [isVideoPlaying, setIsVideoPlaying] = useState(false);
+  const videoPreviewRef = useRef(null);
+
+  // Hashtag state
+  const [hashtagInput, setHashtagInput] = useState("");
+  const [hashtags, setHashtags] = useState([]);
+
+  const imageFileInputRef = useRef(null);
+  const videoFileInputRef = useRef(null);
+
+  // Read user from localStorage for display
+  const currentUser = (() => {
+    try {
+      return JSON.parse(localStorage.getItem("user") || "{}");
+    } catch {
+      return {};
+    }
+  })();
+
+  // Handle video preview play/pause
+  const toggleVideoPreview = () => {
+    if (!videoPreviewRef.current) return;
+
+    if (isVideoPlaying) {
+      videoPreviewRef.current.pause();
+    } else {
+      videoPreviewRef.current.play();
+    }
+    setIsVideoPlaying(!isVideoPlaying);
+  };
+
+  // Submit post
+  const handleSubmit = async () => {
+    if (!content.trim() && mediaUrls.length === 0 && !videoPreview) {
+      alert(t("post.writeComment") || "Vui lòng nhập nội dung hoặc thêm media");
+      return;
+    }
+
+    // Don't allow submission while uploading
+    if (uploading) {
+      alert("Vui lòng đợi upload hoàn tất");
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      // If video preview exists but not uploaded yet, upload it first
+      let finalMedia = [...mediaUrls];
+
+      if (videoPreview && !videoPreview.uploaded) {
+        setUploading(true);
+        setUploadingFile(videoPreview.file.name);
+        try {
+          const response = await postService.uploadMedia(videoPreview.file);
+          const uploadedData = response?.data || response;
+          if (uploadedData.url) {
+            finalMedia.push({ type: "VIDEO", url: uploadedData.url });
+          }
+        } catch (err) {
+          console.error("Failed to upload video:", err);
+          alert("Không thể tải lên video. Vui lòng thử lại.");
+          setIsSubmitting(false);
+          setUploading(false);
+          return;
+        }
+        setUploading(false);
+      }
+
+      await postService.createPost({
+        content: content.trim(),
+        visibility,
+        media: finalMedia,
+        hashtags,
+      });
+
+      // Reset form
+      setContent("");
+      setMediaUrls([]);
+      setVideoPreview(null);
+      setHashtags([]);
+      setHashtagInput("");
+      setVisibility("PUBLIC");
+      setShowModal(false);
+      setUploadProgress(0);
+      setUploadingFile("");
+
+      if (onPostCreated) onPostCreated();
+    } catch (error) {
+      console.error("Error creating post:", error);
+      alert("Không thể đăng bài. Vui lòng thử lại.");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  // Remove image from media array
+  const handleRemoveMedia = (index) => {
+    setMediaUrls((prev) => prev.filter((_, i) => i !== index));
+  };
+
+  // Handle image file upload
+  const handleImageUpload = async (event) => {
+    const files = Array.from(event.target.files);
+    if (!files.length) return;
+
+    setUploading(true);
+    setUploadProgress(0);
+
+    try {
+      // Filter for image files only
+      const imageFiles = files.filter((f) => f.type.startsWith("image/"));
+
+      if (imageFiles.length === 0) {
+        alert("Vui lòng chọn file hình ảnh");
+        setUploading(false);
+        return;
+      }
+
+      // Validate file size (max 10MB per file)
+      for (const file of imageFiles) {
+        if (file.size > 10 * 1024 * 1024) {
+          alert(`"${file.name}" quá lớn (tối đa 10 MB)`);
+          setUploading(false);
+          return;
+        }
+      }
+
+      // Upload multiple files
+      const uploadedMediaList = [];
+      for (let i = 0; i < imageFiles.length; i++) {
+        setUploadingFile(imageFiles[i].name);
+        try {
+          const response = await postService.uploadMedia(imageFiles[i]);
+          const uploadedData = response?.data || response;
+          if (uploadedData.url) {
+            uploadedMediaList.push({ type: "IMAGE", url: uploadedData.url });
+          }
+          setUploadProgress(Math.round(((i + 1) / imageFiles.length) * 100));
+        } catch (err) {
+          console.error(`Failed to upload ${imageFiles[i].name}:`, err);
+          alert(`Không thể tải lên "${imageFiles[i].name}"`);
+        }
+      }
+
+      setMediaUrls((prev) => [...prev, ...uploadedMediaList]);
+    } catch (error) {
+      console.error("Upload error:", error);
+      alert("Lỗi tải lên. Vui lòng thử lại.");
+    } finally {
+      setUploading(false);
+      setUploadProgress(0);
+      setUploadingFile("");
+      if (imageFileInputRef.current) imageFileInputRef.current.value = "";
+    }
+  };
+
+  // Handle video file selection (preview only, upload on submit)
+  const handleVideoSelect = (event) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    // Validate video file
+    if (!file.type.startsWith("video/")) {
+      alert("Vui lòng chọn file video");
+      return;
+    }
+
+    // Validate file size (max 100MB)
+    if (file.size > 100 * 1024 * 1024) {
+      alert("Video quá lớn (tối đa 100 MB)");
+      return;
+    }
+
+    // Create preview URL
+    const previewUrl = URL.createObjectURL(file);
+    setVideoPreview({ url: previewUrl, file, uploaded: false });
+    setIsVideoPlaying(false);
+
+    if (videoFileInputRef.current) videoFileInputRef.current.value = "";
+  };
+
+  // Remove video preview
+  const handleRemoveVideo = () => {
+    if (videoPreview?.url) {
+      URL.revokeObjectURL(videoPreview.url);
+    }
+    setVideoPreview(null);
+    setIsVideoPlaying(false);
+  };
+
+  // Reset & close modal
+  const handleClose = () => {
+    if (isSubmitting || uploading) return;
+
+    // Clean up video preview URL
+    if (videoPreview?.url) {
+      URL.revokeObjectURL(videoPreview.url);
+    }
+
+    setContent("");
+    setMediaUrls([]);
+    setVideoPreview(null);
+    setHashtags([]);
+    setHashtagInput("");
+    setVisibility("PUBLIC");
+    setShowModal(false);
+    setUploadProgress(0);
+    setUploadingFile("");
+    setIsVideoPlaying(false);
+  };
+
+  // Hashtag helpers
+  const addHashtag = (raw) => {
+    const tag = raw
+      .replace(/^#+/, "")
+      .trim()
+      .toLowerCase()
+      .replace(/\s+/g, "_");
+    if (tag && !hashtags.includes(tag)) {
+      setHashtags((prev) => [...prev, tag]);
+    }
+    setHashtagInput("");
+  };
+
+  const handleHashtagKeyDown = (e) => {
+    if (["Enter", " ", ","].includes(e.key)) {
+      e.preventDefault();
+      addHashtag(hashtagInput);
+    }
+    if (e.key === "Backspace" && !hashtagInput && hashtags.length) {
+      setHashtags((prev) => prev.slice(0, -1));
+    }
+  };
+
+  const removeHashtag = (tag) =>
+    setHashtags((prev) => prev.filter((t) => t !== tag));
+
+  // Render
   return (
-    <div className="p-5 border-b border-outline-variant/30 bg-surface-container-lowest">
-      <div className="flex items-start gap-3">
-        <img
-          src="https://lh3.googleusercontent.com/aida-public/AB6AXuBuBB0HT_wLYim7e0zFg3wOkfsnhJUSfTge8oaajlG1uRVwG9dBqmdEH2zHyoc7cl_mnJh8EaOHlHqEr_0Jwt9TfFJMuJLv4pMVYB0_Mb4VNIuzFNFLVCFG3JpFLer54anBZ4s7r7_Yu2vD-lUNuKxXk9to3CZFJZrJqJs-EBHQ5hFz38Wl3RMT1RQ5fgFlTmCGd-uH1giRM2iKJd5Y09ycxhCnVokh7vO81xNBi_XNITlxyGvWwedt"
-          alt="Current user"
-          className="w-10 h-10 rounded-full object-cover border border-outline-variant/40"
-        />
-        <div className="flex-1">
-          <button className="w-full text-left py-2.5 px-4 rounded-xl bg-surface-container-low text-on-surface-variant text-body-md font-body-md hover:bg-surface-container transition-colors">
-            Bạn đang nghĩ gì, Minh? Chia sẻ dự án hoặc ý tưởng mới...
+    <>
+      {/* Trigger bar - Modern glass design */}
+      <div className="bg-white/80 dark:bg-slate-800/80 backdrop-blur-xl rounded-2xl p-5 shadow-lg border border-white/20 dark:border-slate-700/50 mb-6">
+        <div className="flex items-center gap-4">
+          <img
+            src={
+              currentUser.avatarUrl ||
+              `https://ui-avatars.com/api/?name=${encodeURIComponent(currentUser.displayName || "U")}&background=4F46E5&color=fff&bold=true`
+            }
+            alt="avatar"
+            className="w-12 h-12 rounded-full object-cover ring-4 ring-indigo-500/20 shadow-md"
+          />
+          <button
+            onClick={() => setShowModal(true)}
+            className="flex-1 py-3 px-5 bg-gradient-to-r from-slate-100 to-slate-50 dark:from-slate-700 dark:to-slate-800 hover:from-slate-200 hover:to-slate-100 dark:hover:from-slate-600 dark:hover:to-slate-700 text-slate-600 dark:text-slate-300 text-left rounded-full transition-all duration-200 text-base font-medium shadow-sm border border-slate-200 dark:border-slate-600"
+          >
+            {t("post.whatsOnMind") || "Bạn đang nghĩ gì?"}
           </button>
-          <div className="flex items-center justify-between mt-3 pt-2 border-t border-outline-variant/20">
-            <div className="flex items-center gap-1 text-outline">
-              <button className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg hover:bg-surface-container-low text-label-sm font-label-sm text-primary transition-colors">
-                <span className="material-symbols-outlined text-[18px]">image</span>
-                <span>Hình ảnh</span>
-              </button>
-              <button className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg hover:bg-surface-container-low text-label-sm font-label-sm text-secondary transition-colors">
-                <span className="material-symbols-outlined text-[18px]">videocam</span>
-                <span>Video</span>
-              </button>
-              <button className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg hover:bg-surface-container-low text-label-sm font-label-sm text-tertiary transition-colors">
-                <span className="material-symbols-outlined text-[18px]">sentiment_satisfied</span>
-                <span>Cảm xúc</span>
-              </button>
-            </div>
-            <button className="px-4 py-1.5 rounded-full bg-primary text-on-primary text-label-sm font-label-sm font-semibold hover:bg-primary-container transition-colors">
-              Đăng
-            </button>
-          </div>
+        </div>
+
+        {/* Quick actions */}
+        <div className="flex items-center gap-3 mt-4 pt-4 border-t border-slate-200 dark:border-slate-700">
+          <button
+            onClick={() => setShowModal(true)}
+            className="flex items-center gap-2 px-4 py-2 rounded-xl hover:bg-indigo-50 dark:hover:bg-indigo-900/20 text-indigo-600 dark:text-indigo-400 font-medium transition-colors text-sm"
+          >
+            <ImageIcon size={20} />
+            <span>Ảnh</span>
+          </button>
+          <button
+            onClick={() => setShowModal(true)}
+            className="flex items-center gap-2 px-4 py-2 rounded-xl hover:bg-purple-50 dark:hover:bg-purple-900/20 text-purple-600 dark:text-purple-400 font-medium transition-colors text-sm"
+          >
+            <Video size={20} />
+            <span>Video</span>
+          </button>
         </div>
       </div>
-    </div>
-  )
+
+      {/* Modal - Redesigned */}
+      {showModal && (
+        <div className="fixed inset-0 bg-black/40 dark:bg-black/60 backdrop-blur-md flex items-center justify-center z-50 p-4 animate-fade-in">
+          <div className="bg-white dark:bg-slate-800 rounded-3xl max-w-2xl w-full max-h-[90vh] overflow-hidden flex flex-col shadow-2xl border border-slate-200 dark:border-slate-700">
+            {/* Header */}
+            <div className="p-6 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between shrink-0 bg-gradient-to-r from-indigo-50 to-purple-50 dark:from-slate-800 dark:to-slate-800">
+              <h2 className="text-2xl font-bold bg-gradient-to-r from-indigo-600 to-purple-600 bg-clip-text text-transparent">
+                {t("feed.createPost") || "Tạo bài viết"}
+              </h2>
+              <button
+                onClick={handleClose}
+                disabled={isSubmitting || uploading}
+                className="text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 p-2 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-full transition-all disabled:opacity-50"
+              >
+                <X size={24} />
+              </button>
+            </div>
+
+            {/* Body */}
+            <div className="p-6 overflow-y-auto flex-1 space-y-5">
+              {/* User info row */}
+              <div className="flex items-center gap-4">
+                <img
+                  src={
+                    currentUser.avatarUrl ||
+                    `https://ui-avatars.com/api/?name=${encodeURIComponent(currentUser.displayName || "U")}&background=4F46E5&color=fff&bold=true`
+                  }
+                  alt="avatar"
+                  className="w-14 h-14 rounded-full object-cover ring-4 ring-indigo-500/20 shadow-md"
+                />
+                <div>
+                  <p className="font-bold text-slate-900 dark:text-white text-lg">
+                    {currentUser.displayName || currentUser.username || "User"}
+                  </p>
+
+                  {/* Custom visibility selector */}
+                  <div className="mt-2 relative inline-block">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const options = ["PUBLIC", "FOLLOWERS", "PRIVATE"];
+                        const currentIndex = options.indexOf(visibility);
+                        const nextIndex = (currentIndex + 1) % options.length;
+                        setVisibility(options[nextIndex]);
+                      }}
+                      disabled={isSubmitting || uploading}
+                      className="flex items-center gap-2 px-3 py-1.5 bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 rounded-lg transition-colors cursor-pointer font-medium text-sm text-slate-700 dark:text-slate-200 disabled:opacity-50"
+                    >
+                      {visibility === "PUBLIC" && (
+                        <>
+                          <Globe
+                            size={16}
+                            className="text-green-600 dark:text-green-400"
+                          />
+                          <span>{t("post.public") || "Công khai"}</span>
+                        </>
+                      )}
+                      {visibility === "FOLLOWERS" && (
+                        <>
+                          <Users
+                            size={16}
+                            className="text-blue-600 dark:text-blue-400"
+                          />
+                          <span>{t("post.followers") || "Người theo dõi"}</span>
+                        </>
+                      )}
+                      {visibility === "PRIVATE" && (
+                        <>
+                          <Lock
+                            size={16}
+                            className="text-orange-600 dark:text-orange-400"
+                          />
+                          <span>{t("post.onlyMe") || "Chỉ mình tôi"}</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* Content textarea */}
+              <textarea
+                value={content}
+                onChange={(e) => setContent(e.target.value)}
+                placeholder={t("post.whatsOnMind") || "Bạn đang nghĩ gì?"}
+                disabled={isSubmitting || uploading}
+                className="w-full min-h-[140px] p-4 bg-slate-50 dark:bg-slate-900/50 text-slate-800 dark:text-white text-lg resize-none focus:outline-none placeholder:text-slate-400 dark:placeholder:text-slate-500 rounded-2xl border-2 border-transparent focus:border-indigo-500/50 transition-all disabled:opacity-50"
+              />
+
+              {/* Video preview */}
+              {videoPreview && (
+                <div className="relative rounded-2xl overflow-hidden bg-black group border-2 border-slate-200 dark:border-slate-700">
+                  <video
+                    ref={videoPreviewRef}
+                    src={videoPreview.url}
+                    className="w-full max-h-[400px] object-contain"
+                    onClick={toggleVideoPreview}
+                    onEnded={() => setIsVideoPlaying(false)}
+                  />
+
+                  {/* Video controls overlay */}
+                  <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                    <button
+                      onClick={toggleVideoPreview}
+                      className="bg-black/70 backdrop-blur-sm text-white p-4 rounded-full hover:bg-black/80 transition-all"
+                    >
+                      {isVideoPlaying ? (
+                        <Pause size={32} />
+                      ) : (
+                        <Play size={32} />
+                      )}
+                    </button>
+                  </div>
+
+                  {/* Remove button */}
+                  <button
+                    onClick={handleRemoveVideo}
+                    disabled={isSubmitting || uploading}
+                    className="absolute top-3 right-3 bg-red-500 text-white p-2 rounded-full hover:bg-red-600 disabled:opacity-50 shadow-lg transition-all"
+                    title="Xóa video"
+                  >
+                    <Trash2 size={20} />
+                  </button>
+
+                  {/* File info */}
+                  <div className="absolute bottom-3 left-3 bg-black/70 backdrop-blur-sm text-white px-3 py-1.5 rounded-lg text-sm font-medium">
+                    {videoPreview.file.name}
+                  </div>
+                </div>
+              )}
+
+              {/* Image previews */}
+              {mediaUrls.length > 0 && (
+                <div className="grid gap-3 grid-cols-2">
+                  {mediaUrls.map((media, i) => (
+                    <div
+                      key={i}
+                      className="relative group rounded-xl overflow-hidden border-2 border-slate-200 dark:border-slate-700 shadow-md"
+                    >
+                      <img
+                        src={media.url}
+                        alt={`Preview ${i + 1}`}
+                        className="w-full h-48 object-cover"
+                      />
+                      <button
+                        onClick={() => handleRemoveMedia(i)}
+                        disabled={isSubmitting || uploading}
+                        className="absolute top-2 right-2 bg-red-500 text-white p-2 rounded-full hover:bg-red-600 disabled:opacity-50 shadow-lg opacity-0 group-hover:opacity-100 transition-all"
+                        title="Xóa ảnh"
+                      >
+                        <X size={18} />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* Media upload section - Redesigned */}
+              <div className="p-5 bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-900 dark:to-slate-800 rounded-2xl border-2 border-dashed border-slate-300 dark:border-slate-600">
+                <p className="text-sm font-bold text-slate-700 dark:text-slate-300 mb-4">
+                  Thêm vào bài viết
+                </p>
+
+                <div className="flex flex-wrap gap-3 items-center">
+                  {/* Image upload button */}
+                  <label className="flex items-center gap-2.5 px-5 py-3 bg-white dark:bg-slate-700 hover:bg-indigo-50 dark:hover:bg-slate-600 border-2 border-slate-200 dark:border-slate-600 hover:border-indigo-500 dark:hover:border-indigo-500 rounded-xl cursor-pointer transition-all shadow-sm group">
+                    <ImageIcon
+                      size={22}
+                      className="text-indigo-600 dark:text-indigo-400 group-hover:scale-110 transition-transform"
+                    />
+                    <span className="text-sm font-semibold text-slate-700 dark:text-slate-200">
+                      {t("post.addPhoto") || "Ảnh"}
+                    </span>
+                    <input
+                      ref={imageFileInputRef}
+                      type="file"
+                      accept="image/*"
+                      multiple
+                      onChange={handleImageUpload}
+                      disabled={isSubmitting || uploading || videoPreview}
+                      className="hidden"
+                    />
+                  </label>
+
+                  {/* Video upload button */}
+                  <label className="flex items-center gap-2.5 px-5 py-3 bg-white dark:bg-slate-700 hover:bg-purple-50 dark:hover:bg-slate-600 border-2 border-slate-200 dark:border-slate-600 hover:border-purple-500 dark:hover:border-purple-500 rounded-xl cursor-pointer transition-all shadow-sm group">
+                    <Video
+                      size={22}
+                      className="text-purple-600 dark:text-purple-400 group-hover:scale-110 transition-transform"
+                    />
+                    <span className="text-sm font-semibold text-slate-700 dark:text-slate-200">
+                      Video
+                    </span>
+                    <input
+                      ref={videoFileInputRef}
+                      type="file"
+                      accept="video/*"
+                      onChange={handleVideoSelect}
+                      disabled={
+                        isSubmitting ||
+                        uploading ||
+                        videoPreview ||
+                        mediaUrls.length > 0
+                      }
+                      className="hidden"
+                    />
+                  </label>
+
+                  {/* Upload progress indicator */}
+                  {uploading && (
+                    <div className="flex items-center gap-2.5 px-5 py-3 bg-indigo-50 dark:bg-indigo-900/30 rounded-xl border-2 border-indigo-200 dark:border-indigo-700">
+                      <Loader2
+                        size={20}
+                        className="animate-spin text-indigo-600 dark:text-indigo-400"
+                      />
+                      <div className="text-sm">
+                        <p className="font-semibold text-indigo-700 dark:text-indigo-300">
+                          Đang tải lên... {uploadProgress}%
+                        </p>
+                        {uploadingFile && (
+                          <p className="text-xs text-indigo-600 dark:text-indigo-400 mt-0.5 truncate max-w-[200px]">
+                            {uploadingFile}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* Hints */}
+                <div className="mt-3 text-xs text-slate-500 dark:text-slate-400 space-y-1">
+                  <p>• Ảnh: JPG, PNG (tối đa 10 MB mỗi file)</p>
+                  <p>• Video: MP4, MOV, AVI (tối đa 100 MB)</p>
+                  {videoPreview && (
+                    <p className="text-purple-600 dark:text-purple-400">
+                      • Chỉ có thể đăng 1 video mỗi bài
+                    </p>
+                  )}
+                  {mediaUrls.length > 0 && (
+                    <p className="text-indigo-600 dark:text-indigo-400">
+                      • Không thể thêm video khi đã có ảnh
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              {/* Hashtag input - Redesigned */}
+              <div className="p-4 bg-slate-50 dark:bg-slate-900/50 rounded-2xl border-2 border-slate-200 dark:border-slate-700 focus-within:border-indigo-500 dark:focus-within:border-indigo-500 transition-all">
+                <div className="flex items-center gap-2 flex-wrap min-h-[40px]">
+                  <Hash size={20} className="text-indigo-500 flex-shrink-0" />
+                  {hashtags.map((tag) => (
+                    <span
+                      key={tag}
+                      className="flex items-center gap-1.5 px-3 py-1.5 bg-gradient-to-r from-indigo-100 to-purple-100 dark:from-indigo-900/40 dark:to-purple-900/40 text-indigo-700 dark:text-indigo-300 rounded-full text-sm font-semibold shadow-sm"
+                    >
+                      #{tag}
+                      <button
+                        type="button"
+                        onClick={() => removeHashtag(tag)}
+                        className="text-indigo-500 dark:text-indigo-400 hover:text-red-500 dark:hover:text-red-400 leading-none font-bold transition-colors"
+                      >
+                        ×
+                      </button>
+                    </span>
+                  ))}
+                  <input
+                    type="text"
+                    value={hashtagInput}
+                    onChange={(e) => setHashtagInput(e.target.value)}
+                    onKeyDown={handleHashtagKeyDown}
+                    onBlur={() =>
+                      hashtagInput.trim() && addHashtag(hashtagInput)
+                    }
+                    placeholder={
+                      hashtags.length === 0 ? "Thêm hashtag (Enter)" : ""
+                    }
+                    disabled={isSubmitting || uploading}
+                    className="flex-1 min-w-[150px] bg-transparent text-base outline-none placeholder:text-slate-400 dark:placeholder:text-slate-500 disabled:opacity-50 dark:text-white"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Footer - Redesigned */}
+            <div className="p-6 border-t border-slate-200 dark:border-slate-700 flex justify-end gap-3 shrink-0 bg-slate-50 dark:bg-slate-900/50">
+              <button
+                onClick={handleClose}
+                disabled={isSubmitting || uploading}
+                className="px-6 py-3 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-xl transition-all disabled:opacity-50 font-semibold"
+              >
+                {t("common.cancel") || "Hủy"}
+              </button>
+              <button
+                onClick={handleSubmit}
+                disabled={
+                  isSubmitting ||
+                  uploading ||
+                  (!content.trim() && mediaUrls.length === 0 && !videoPreview)
+                }
+                className="px-8 py-3 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white rounded-xl disabled:opacity-40 disabled:cursor-not-allowed transition-all font-bold shadow-lg hover:shadow-xl disabled:hover:shadow-lg transform hover:scale-105 disabled:hover:scale-100"
+              >
+                {isSubmitting ? (
+                  <span className="flex items-center gap-2">
+                    <Loader2 size={20} className="animate-spin" />
+                    {t("post.posting") || "Đang đăng..."}
+                  </span>
+                ) : (
+                  <span className="flex items-center gap-2">
+                    <Sparkles size={20} />
+                    {t("post.post") || "Đăng bài"}
+                  </span>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
 }

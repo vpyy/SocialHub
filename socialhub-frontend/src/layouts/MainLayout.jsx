@@ -1,48 +1,51 @@
-import { useState, useEffect } from 'react'
-import { Outlet, useNavigate, useLocation } from 'react-router-dom'
-import Sidebar from '../components/common/Sidebar'
+import { Outlet, useNavigate, useLocation, Navigate } from "react-router-dom";
+import Sidebar from "../components/common/Sidebar";
+import Header from "../components/common/Header";
+import BackgroundLayer from "../components/common/BackgroundLayer";
+import { useAuth } from "../context/AuthContext";
 
 export default function MainLayout() {
-  const navigate = useNavigate()
-  const location = useLocation()
-  const [user, setUser] = useState(null)
-  const [loading, setLoading] = useState(true)
+  const navigate = useNavigate();
+  const location = useLocation();
+  const { user, isAuthenticated, isLoading } = useAuth();
 
-  useEffect(() => {
-    // Load user from localStorage
-    const userData = localStorage.getItem('user')
-    if (userData) {
-      try {
-        setUser(JSON.parse(userData))
-      } catch (error) {
-        console.error('Failed to parse user data:', error)
-        localStorage.removeItem('user')
-        navigate('/login')
-      }
-    }
-    setLoading(false)
-  }, [navigate])
+  // Check if current route is Messages page
+  const isMessagesPage = location.pathname === "/messages";
 
-  if (loading) {
+  if (isLoading) {
     return (
-      <div className="w-full h-screen flex items-center justify-center bg-[#faf8ff]">
-        <div className="animate-pulse">Loading...</div>
+      <div className="w-full h-dvh flex items-center justify-center">
+        <BackgroundLayer />
+        <div className="w-8 h-8 border-4 border-indigo-300 dark:border-indigo-700 border-t-indigo-600 dark:border-t-indigo-400 rounded-full animate-spin" />
       </div>
-    )
+    );
   }
 
-  if (!user) {
-    return null
+  // Redirect to login if not authenticated
+  if (!isAuthenticated) {
+    return <Navigate to="/login" replace />;
   }
 
   return (
-    <div className="w-full flex justify-center min-h-screen">
-      <div className="w-full max-w-[1400px] flex min-h-screen">
+    <div className="w-full h-dvh flex flex-col">
+      <BackgroundLayer />
+
+      {/* Mobile: header glass nổi; Desktop: hidden (Sidebar có search) */}
+      <div className="md:hidden">
+        <Header user={user} />
+      </div>
+
+      {/* Main layout: Sidebar + Content */}
+      <div className="flex-1 flex flex-col md:flex-row min-w-0 md:gap-0 md:p-3 md:ml-[calc(16rem+1.5rem)] md:mr-3 min-h-0 overflow-hidden">
         <Sidebar user={user} navigate={navigate} location={location} />
-        <main className="flex-1 flex">
+
+        {/* Main content region: single scrollable area */}
+        <main
+          className={`flex-1 min-w-0 ${isMessagesPage ? "h-full overflow-hidden" : "h-full overflow-y-auto"}`}
+        >
           <Outlet />
         </main>
       </div>
     </div>
-  )
+  );
 }

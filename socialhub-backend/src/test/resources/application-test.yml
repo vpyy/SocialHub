@@ -1,0 +1,46 @@
+spring:
+  data:
+    mongodb:
+      uri: mongodb://127.0.0.1:27017/socialhub_test
+      auto-index-creation: true
+  mail:
+    host: localhost
+    port: 1025
+    username: ""
+    password: ""
+    protocol: smtp
+    properties:
+      mail:
+        smtp:
+          auth: false
+          starttls:
+            enable: false
+  servlet:
+    multipart:
+      max-file-size: 1MB
+      max-request-size: 2MB
+
+server:
+  tomcat:
+    max-http-form-post-size: 1048576  # 1MB
+
+management:
+  health:
+    mail:
+      enabled: false
+
+app:
+  jwtSecret: test-secret-key-for-junit-integration-tests-must-be-32chars
+  jwtExpirationMs: 3600000
+  mail:
+    from: noreply@socialhub.test
+  frontend:
+    base-url: http://localhost:5173
+  oauth:
+    google:
+      client-id: ""
+
+logging:
+  level:
+    root: WARN
+    com.socialhub: INFO

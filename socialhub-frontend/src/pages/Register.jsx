@@ -1,8 +1,12 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
+import BackgroundLayer from '../components/common/BackgroundLayer'
+import api from '../services/api'
 
 export default function Register() {
   const navigate = useNavigate()
+  const { t } = useTranslation()
   const [formData, setFormData] = useState({
     displayName: '',
     email: '',
@@ -44,38 +48,27 @@ export default function Register() {
     setLoading(true)
 
     try {
-      const response = await fetch('http://localhost:8080/api/auth/register', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          displayName: formData.displayName,
-          email: formData.email,
-          password: formData.password,
-        }),
+      await api.post('/auth/register', {
+        displayName: formData.displayName,
+        email: formData.email,
+        password: formData.password,
       })
-
-      const data = await response.json()
-
-      if (!response.ok) {
-        showToast(data.message || 'Đăng ký thất bại', 'error')
-        return
-      }
 
       showToast('Đăng ký thành công! Đang chuyển đến đăng nhập...', 'success')
       setTimeout(() => {
         navigate('/login')
       }, 2000)
     } catch (err) {
-      showToast('Lỗi kết nối: ' + err.message, 'error')
+      const msg = err?.response?.data?.message || err.message
+      showToast(msg || 'Đăng ký thất bại', 'error')
     } finally {
       setLoading(false)
     }
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-[#f8faff] via-white to-[#f1f5f9] flex">
+    <div className="min-h-screen flex relative">
+      <BackgroundLayer />
       {/* Toast Notification */}
       {toast && (
         <div className={`fixed top-6 right-6 max-w-xs px-4 py-3 rounded-lg shadow-lg flex items-center gap-3 animate-in fade-in slide-in-from-top-2 z-50 ${
@@ -96,9 +89,7 @@ export default function Register() {
         </div>
       )}
 
-      {/* Animated Background */}
-      <div className="fixed top-0 left-1/2 -translate-x-1/2 w-[600px] h-[400px] bg-gradient-to-tr from-indigo-200/30 via-purple-100/20 to-pink-100/20 rounded-full blur-3xl pointer-events-none -z-10"></div>
-      <div className="fixed bottom-0 right-0 w-[400px] h-[400px] bg-indigo-100/20 rounded-full blur-3xl pointer-events-none -z-10"></div>
+      {/* Animated Background — dùng BackgroundLayer chung */}
 
       {/* Left Side - Form (Full Width) */}
       <div className="flex-1 flex flex-col justify-center px-6 md:px-8 py-12">
@@ -110,7 +101,7 @@ export default function Register() {
             </div>
             <div>
               <p className="text-xl font-extrabold text-slate-900">SocialHub</p>
-              <p className="text-xs text-slate-400 uppercase tracking-wider font-semibold">Mạng xã hội thu nhỏ</p>
+              <p className="text-xs text-slate-600 dark:text-slate-400 uppercase tracking-wider font-semibold">{t('common.tagline')}</p>
             </div>
           </div>
 
