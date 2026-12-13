@@ -2,6 +2,19 @@
  * Call Controls
  * Manages audio/video controls, permissions, network recovery
  */
+import api from '../services/api'
+
+const MEDIA_ERROR_MESSAGES = {
+  NotAllowedError: 'Bạn chưa cấp quyền truy cập micro hoặc camera. Hãy cấp quyền rồi thử lại.',
+  NotFoundError: 'Không tìm thấy micro hoặc camera khả dụng trên thiết bị.',
+  NotReadableError: 'Micro hoặc camera đang được ứng dụng khác sử dụng hoặc không thể khởi động.',
+  OverconstrainedError: 'Thiết bị không hỗ trợ cấu hình micro hoặc camera được yêu cầu.'
+}
+
+const FALLBACK_ICE_SERVERS = [
+  { urls: 'stun:stun.l.google.com:19302' },
+  { urls: 'stun:stun1.l.google.com:19302' }
+]
 
 export class CallControls {
   constructor(options = {}) {
@@ -27,7 +40,20 @@ export class CallControls {
    */
   async initializeStream(options = {}) {
     const { audio = true, video = false } = options
-    
+
+    if (
+      typeof window === 'undefined' ||
+      !window.isSecureContext ||
+      typeof navigator === 'undefined' ||
+      !navigator.mediaDevices?.getUserMedia
+    ) {
+      const error = new Error(
+        'Gọi thoại/video cần kết nối an toàn. Hãy dùng HTTPS hoặc localhost.'
+      )
+      error.name = 'SecureContextError'
+      throw error
+    }
+
     try {
       this.localStream = await navigator.mediaDevices.getUserMedia({
         audio: audio ? { echoCancellation: true, noiseSuppression: true } : false,
@@ -45,8 +71,14 @@ export class CallControls {
       return this.localStream
     } catch (error) {
       console.error('Failed to initialize stream:', error)
-      this.emit('error', { type: 'stream_initialization', error })
-      throw error
+      const mediaError = new Error(
+        MEDIA_ERROR_MESSAGES[error?.name] ||
+          error?.message ||
+          'Không thể truy cập micro hoặc camera.'
+      )
+      mediaError.name = error?.name || 'Error'
+      this.emit('error', { type: 'stream_initialization', error: mediaError })
+      throw mediaError
     }
   }
 
@@ -55,12 +87,24 @@ export class CallControls {
    */
   async initializePeerConnection(config = {}) {
     try {
+      let iceServers
+      try {
+        const response = await api.get('/calls/ice-servers')
+        iceServers = response?.data?.iceServers
+      } catch (error) {
+        console.error('Failed to load ICE servers:', error)
+      }
+
+      if (!Array.isArray(iceServers) || iceServers.length === 0) {
+        iceServers = FALLBACK_ICE_SERVERS
+      }
+
       const rtcConfig = {
-        iceServers: [
-          { urls: 'stun:stun.l.google.com:19302' },
-          { urls: 'stun:stun1.l.google.com:19302' }
-        ],
-        ...config
+        ...config,
+        iceServers:
+          Array.isArray(config.iceServers) && config.iceServers.length > 0
+            ? config.iceServers
+            : iceServers
       }
 
       this.peerConnection = new RTCPeerConnection(rtcConfig)

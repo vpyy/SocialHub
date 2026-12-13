@@ -32,14 +32,14 @@ function BookmarkCard({ item, onRemove, navigate }) {
       {image ? (
         <div
           onClick={handlePostClick}
-          className="aspect-video overflow-hidden cursor-pointer bg-slate-100 dark:bg-slate-700"
+          className="aspect-video overflow-hidden cursor-pointer bg-zinc-100 dark:bg-zinc-700"
         >
           <img src={image} alt="post" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
         </div>
       ) : (
         <div
           onClick={handlePostClick}
-          className="aspect-video bg-gradient-to-br from-indigo-100/50 dark:from-indigo-900/20 to-purple-100/50 dark:to-purple-900/20 flex items-center justify-center cursor-pointer"
+          className="aspect-video bg-gradient-to-br from-emerald-100/50 dark:from-emerald-900/20 to-teal-100/50 dark:to-teal-900/20 flex items-center justify-center cursor-pointer"
         >
           <div className="text-4xl">📄</div>
         </div>
@@ -50,20 +50,20 @@ function BookmarkCard({ item, onRemove, navigate }) {
         <div className="flex items-center gap-2 mb-2">
           {post.authorAvatarUrl
             ? <img src={post.authorAvatarUrl} alt="" className="w-6 h-6 rounded-full object-cover flex-shrink-0" />
-            : <div className="w-6 h-6 rounded-full bg-indigo-100 dark:bg-indigo-900 text-indigo-600 dark:text-indigo-300 flex items-center justify-center text-xs font-bold flex-shrink-0">
+            : <div className="w-6 h-6 rounded-full bg-emerald-100 dark:bg-emerald-900 text-emerald-600 dark:text-emerald-300 flex items-center justify-center text-xs font-bold flex-shrink-0">
                 {(post.authorDisplayName || 'U')[0].toUpperCase()}
               </div>
           }
-          <span className="text-xs font-medium text-slate-700 dark:text-slate-300 truncate">
+          <span className="text-xs font-medium text-zinc-700 dark:text-zinc-300 truncate">
             {post.authorDisplayName || post.authorUsername || 'Unknown'}
           </span>
-          <span className="text-xs text-slate-400 dark:text-slate-500 ml-auto shrink-0">{formatTime(item.createdAt)}</span>
+          <span className="text-xs text-zinc-400 dark:text-zinc-500 ml-auto shrink-0">{formatTime(item.createdAt)}</span>
         </div>
 
         {/* Content preview */}
         <p 
           onClick={handlePostClick}
-          className="text-sm text-slate-700 dark:text-slate-300 line-clamp-2 leading-snug mb-2 cursor-pointer hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors"
+          className="text-sm text-zinc-700 dark:text-zinc-300 line-clamp-2 leading-snug mb-2 cursor-pointer hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors"
         >
           {post.content}
         </p>
@@ -72,30 +72,30 @@ function BookmarkCard({ item, onRemove, navigate }) {
         {post.hashtags?.length > 0 && (
           <div className="flex flex-wrap gap-1 mb-2">
             {post.hashtags.slice(0, 3).map(t => (
-              <span key={t} className="text-indigo-500 dark:text-indigo-400 text-xs">#{t}</span>
+              <span key={t} className="text-emerald-500 dark:text-emerald-400 text-xs">#{t}</span>
             ))}
           </div>
         )}
 
         {/* Footer */}
         <div className="flex items-center justify-between pt-2 border-t border-white/20 dark:border-white/10">
-          <div className="flex items-center gap-3 text-xs text-slate-500 dark:text-slate-400">
+          <div className="flex items-center gap-3 text-xs text-zinc-500 dark:text-zinc-400">
             <span className="flex items-center gap-1 hover:text-red-500 cursor-pointer transition-colors">
               <span>❤️</span>
               {post.likeCount ?? 0}
             </span>
-            <span className="flex items-center gap-1 hover:text-blue-500 cursor-pointer transition-colors">
+            <span className="flex items-center gap-1 hover:text-teal-500 cursor-pointer transition-colors">
               <span>💬</span>
               {post.commentCount ?? 0}
             </span>
-            <span className="flex items-center gap-1 hover:text-indigo-500 cursor-pointer transition-colors">
+            <span className="flex items-center gap-1 hover:text-emerald-500 cursor-pointer transition-colors">
               <span>🔄</span>
               {post.shareCount ?? 0}
             </span>
           </div>
           <button
             onClick={() => onRemove(item.postId)}
-            className="p-1.5 rounded-full text-slate-400 dark:text-slate-500 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 transition-colors"
+            className="p-1.5 rounded-full text-zinc-400 dark:text-zinc-500 hover:text-emerald-600 dark:hover:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-900/20 transition-colors"
             title={t('bookmarks.remove', { defaultValue: 'Remove from bookmarks' })}
           >
             <Bookmark size={18} className="fill-current" />
@@ -109,14 +109,14 @@ function BookmarkCard({ item, onRemove, navigate }) {
 function SkeletonCard() {
   return (
     <div className="card-glass rounded-xl border border-white/20 dark:border-white/10 overflow-hidden">
-      <div className="aspect-video bg-slate-200 dark:bg-slate-700 animate-pulse" />
+      <div className="aspect-video bg-zinc-200 dark:bg-zinc-700 animate-pulse" />
       <div className="p-3 space-y-2">
         <div className="flex items-center gap-2">
-          <div className="w-6 h-6 rounded-full bg-slate-200 dark:bg-slate-700 animate-pulse" />
-          <div className="h-3 bg-slate-200 dark:bg-slate-700 rounded w-24 animate-pulse" />
+          <div className="w-6 h-6 rounded-full bg-zinc-200 dark:bg-zinc-700 animate-pulse" />
+          <div className="h-3 bg-zinc-200 dark:bg-zinc-700 rounded w-24 animate-pulse" />
         </div>
-        <div className="h-3 bg-slate-200 dark:bg-slate-700 rounded w-full animate-pulse" />
-        <div className="h-3 bg-slate-200 dark:bg-slate-700 rounded w-3/4 animate-pulse" />
+        <div className="h-3 bg-zinc-200 dark:bg-zinc-700 rounded w-full animate-pulse" />
+        <div className="h-3 bg-zinc-200 dark:bg-zinc-700 rounded w-3/4 animate-pulse" />
       </div>
     </div>
   )
@@ -165,15 +165,15 @@ export default function Bookmarks() {
       {/* Header — sticky glass */}
       <div className="sticky top-0 z-20 bg-white/60 dark:bg-white/5 backdrop-blur-xl rounded-2xl border border-white/20 dark:border-white/10 px-4 md:px-6 py-3 flex items-center justify-between shrink-0 mx-4 mt-4">
         <div className="flex items-center gap-2">
-          <Bookmark size={20} className="text-indigo-600 dark:text-indigo-400" />
-          <h1 className="text-lg font-bold text-slate-900 dark:text-white">{t('nav.bookmarks')}</h1>
+          <Bookmark size={20} className="text-emerald-600 dark:text-emerald-400" />
+          <h1 className="text-lg font-bold text-zinc-900 dark:text-white">{t('nav.bookmarks')}</h1>
           {items.length > 0 && (
-            <span className="text-xs text-slate-400 dark:text-slate-500 font-normal">({items.length}{hasMore ? '+' : ''})</span>
+            <span className="text-xs text-zinc-400 dark:text-zinc-500 font-normal">({items.length}{hasMore ? '+' : ''})</span>
           )}
         </div>
         <button 
           onClick={() => load(0)} 
-          className="p-1.5 text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 rounded-full hover:bg-white/50 dark:hover:bg-white/10 transition-colors"
+          className="p-1.5 text-zinc-400 dark:text-zinc-500 hover:text-zinc-600 dark:hover:text-zinc-300 rounded-full hover:bg-white/50 dark:hover:bg-white/10 transition-colors"
         >
           <RefreshCw size={20} />
         </button>
@@ -191,12 +191,12 @@ export default function Bookmarks() {
           <div className="flex flex-col items-center justify-center py-16 gap-4">
             <div className="card-glass p-8 rounded-2xl flex flex-col items-center gap-3 max-w-sm">
               <AlertCircle size={48} className="text-red-500 dark:text-red-400" />
-              <p className="text-center text-slate-700 dark:text-slate-200 font-semibold">
+              <p className="text-center text-zinc-700 dark:text-zinc-200 font-semibold">
                 {error}
               </p>
               <button 
                 onClick={() => load(0)} 
-                className="text-sm text-indigo-600 dark:text-indigo-400 hover:text-indigo-700 dark:hover:text-indigo-300 font-semibold transition-colors"
+                className="text-sm text-emerald-600 dark:text-emerald-400 hover:text-emerald-700 dark:hover:text-emerald-300 font-semibold transition-colors"
               >
                 {t('common.back')}
               </button>
@@ -207,8 +207,8 @@ export default function Bookmarks() {
         {!loading && !error && items.length === 0 && (
           <div className="flex flex-col items-center justify-center py-20 text-center">
             <div className="text-6xl mb-3 opacity-50">🔖</div>
-            <p className="font-semibold text-slate-600 dark:text-slate-300 mb-1">{t('nav.bookmarks')}</p>
-            <p className="text-sm text-slate-500 dark:text-slate-400 max-w-xs">
+            <p className="font-semibold text-zinc-600 dark:text-zinc-300 mb-1">{t('nav.bookmarks')}</p>
+            <p className="text-sm text-zinc-500 dark:text-zinc-400 max-w-xs">
               Nhấn vào biểu tượng bookmark trên bài viết để lưu lại đọc sau.
             </p>
           </div>
@@ -232,7 +232,7 @@ export default function Bookmarks() {
             <button
               onClick={() => load(page + 1, false)}
               disabled={loadingMore}
-              className="px-6 py-2 text-sm text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-600 rounded-full hover:bg-slate-100 dark:hover:bg-white/10 disabled:opacity-50 transition-colors font-medium"
+              className="px-6 py-2 text-sm text-zinc-700 dark:text-zinc-200 border border-zinc-300 dark:border-zinc-600 rounded-full hover:bg-zinc-100 dark:hover:bg-white/10 disabled:opacity-50 transition-colors font-medium"
             >
               {loadingMore ? t('common.loading') : 'Xem thêm'}
             </button>

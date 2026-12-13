@@ -262,14 +262,14 @@ public class UserService {
 
     public UserDto updateAvatar(String userId, String avatarUrl) {
         User user = findUserById(userId);
-        user.setAvatarUrl(avatarUrl);
+        user.setAvatarUrl(avatarUrl == null || avatarUrl.isBlank() ? null : avatarUrl);
         user.setUpdatedAt(Instant.now());
         return toDto(userRepository.save(user));
     }
 
     public UserDto updateCover(String userId, String coverUrl) {
         User user = findUserById(userId);
-        user.setCoverUrl(coverUrl);
+        user.setCoverUrl(coverUrl == null || coverUrl.isBlank() ? null : coverUrl);
         user.setUpdatedAt(Instant.now());
         return toDto(userRepository.save(user));
     }

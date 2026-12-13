@@ -106,17 +106,15 @@ class WebSocketService {
       const data = this._parse(msg)
       console.log('[WS] 📞 call event:', data?.type)
       this._dispatch('call', data)
-      this._dispatch('notification', data)
     })
 
     // General notifications (personal + broadcast)
     this.client.subscribe(`/topic/notifications/${this.userId}`, (msg) => {
       const data = this._parse(msg)
-      console.log('[WS] 🔔 notification:', data?.type)
-      this._dispatch('notification', data)
+      this._dispatchNotification(data)
     })
     this.client.subscribe('/topic/notifications/broadcast', (msg) => {
-      this._dispatch('notification', this._parse(msg))
+      this._dispatchNotification(this._parse(msg))
     })
 
     // Re-subscribe typing for any active conversations
@@ -265,6 +263,19 @@ class WebSocketService {
     if (!data) return
     const listeners = this._listeners[type] || []
     listeners.forEach(cb => { try { cb(data) } catch (e) { /* silent */ } })
+  }
+
+  _dispatchNotification(data) {
+    if (!data) return
+
+    if (typeof data.type === 'string' && data.type.startsWith('call:')) {
+      console.log('[WS] 📞 call event:', data.type)
+      this._dispatch('call', data)
+      return
+    }
+
+    console.log('[WS] 🔔 notification:', data.type)
+    this._dispatch('notification', data)
   }
 }
 

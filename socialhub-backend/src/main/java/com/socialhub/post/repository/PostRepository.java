@@ -3,6 +3,7 @@ package com.socialhub.post.repository;
 import com.socialhub.post.document.Post;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.mongodb.repository.Aggregation;
 import org.springframework.data.mongodb.repository.MongoRepository;
 import org.springframework.data.mongodb.repository.Query;
 import org.springframework.stereotype.Repository;
@@ -39,6 +40,19 @@ public interface PostRepository extends MongoRepository<Post, String> {
     @Query("{ 'visibility': ?0, 'createdAt': { $gte: ?1 } }")
     Page<Post> findByVisibilityAndCreatedAtAfter(String visibility, java.time.Instant createdAtAfter,
             Pageable pageable);
+
+    @Aggregation(pipeline = {
+            "{ $match: { 'visibility': 'PUBLIC', 'authorId': { $ne: ?0 } } }",
+            "{ $addFields: { 'engagementScore': { $add: [ " +
+                    "{ $ifNull: ['$likeCount', 0] }, " +
+                    "{ $multiply: [{ $ifNull: ['$commentCount', 0] }, 2] }, " +
+                    "{ $multiply: [{ $ifNull: ['$repostCount', 0] }, 3] }, " +
+                    "{ $multiply: [{ $ifNull: ['$shareCount', 0] }, 3] } " +
+                    "] } } }",
+            "{ $sort: { 'engagementScore': -1, 'createdAt': -1 } }",
+            "{ $limit: ?1 }"
+    })
+    List<Post> findTopPublicPostsByEngagementExcludingAuthor(String authorId, int limit);
 
     // Get top N recent posts for trending hashtags analysis
     List<Post> findTop1000ByVisibilityOrderByCreatedAtDesc(String visibility);

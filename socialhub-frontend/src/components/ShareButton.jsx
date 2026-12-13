@@ -1,7 +1,9 @@
 import { useState } from "react";
-import { Share2 } from "lucide-react";
+import { Share2, X } from "lucide-react";
 import chatService from "../services/chatService";
 import postService from "../services/postService";
+import Avatar from "./ui/Avatar";
+import GroupAvatar from "./GroupAvatar";
 
 export default function ShareButton({
   postId,
@@ -119,12 +121,12 @@ export default function ShareButton({
       {/* Share Button */}
       <button
         onClick={handleOpenModal}
-        className="flex items-center justify-center gap-1.5 px-1 py-1.5 rounded-xl hover:bg-violet-500/10 transition-colors group text-slate-600 dark:text-slate-400 hover:text-violet-500"
+        className="flex items-center justify-center gap-1.5 px-1 py-1.5 rounded-xl hover:bg-teal-500/10 transition-colors group text-zinc-600 dark:text-zinc-400 hover:text-teal-500"
         title="Chia sẻ bài viết"
       >
         <Share2 size={20} strokeWidth={1.75} />
         {localShareCount > 0 && (
-          <span className="text-sm font-semibold text-slate-700 dark:text-slate-200">
+          <span className="text-sm font-semibold text-zinc-700 dark:text-zinc-200">
             {localShareCount}
           </span>
         )}
@@ -133,10 +135,10 @@ export default function ShareButton({
       {/* Share Modal - Large centered modal */}
       {showModal && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white dark:bg-gray-800 rounded-lg shadow-xl max-w-2xl w-full max-h-[80vh] flex flex-col">
+          <div className="bg-white dark:bg-zinc-800 rounded-lg shadow-xl max-w-2xl w-full max-h-[80vh] flex flex-col">
             {/* Modal Header */}
-            <div className="px-6 py-4 border-b border-gray-200 dark:border-gray-700 flex items-center justify-between">
-              <h2 className="text-xl font-bold text-gray-900 dark:text-white">
+            <div className="px-6 py-4 border-b border-zinc-200 dark:border-zinc-700 flex items-center justify-between">
+              <h2 className="text-xl font-bold text-zinc-900 dark:text-white">
                 Chia sẻ bài viết
               </h2>
               <button
@@ -145,20 +147,20 @@ export default function ShareButton({
                   setSearchQ("");
                   setSelectedConvs([]);
                 }}
-                className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
+                className="text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300"
               >
-                ✕
+                <X size={20} />
               </button>
             </div>
 
             {/* Search Bar */}
-            <div className="px-6 py-3 border-b border-gray-200 dark:border-gray-700">
+            <div className="px-6 py-3 border-b border-zinc-200 dark:border-zinc-700">
               <input
                 type="text"
                 value={searchQ}
                 onChange={(e) => setSearchQ(e.target.value)}
                 placeholder="Tìm bạn bè hoặc nhóm..."
-                className="w-full px-4 py-2.5 bg-gray-100 dark:bg-gray-700 rounded-lg text-sm border border-gray-300 dark:border-gray-600 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 dark:text-white"
+                className="w-full px-4 py-2.5 bg-zinc-100 dark:bg-zinc-700 rounded-lg text-sm border border-zinc-300 dark:border-zinc-600 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 dark:text-white"
               />
             </div>
 
@@ -166,17 +168,17 @@ export default function ShareButton({
             <div className="flex-1 overflow-hidden flex gap-4 p-6">
               {/* Left: Conversations List */}
               <div className="flex-1 flex flex-col min-w-0">
-                <h3 className="text-sm font-semibold text-gray-900 dark:text-white mb-3">
+                <h3 className="text-sm font-semibold text-zinc-900 dark:text-white mb-3">
                   Danh sách bạn bè ({filteredConversations.length})
                 </h3>
-                <div className="flex-1 overflow-y-auto space-y-2 bg-gray-50 dark:bg-gray-900 p-3 rounded-lg border border-gray-200 dark:border-gray-700">
+                <div className="flex-1 overflow-y-auto space-y-2 bg-zinc-50 dark:bg-zinc-900 p-3 rounded-lg border border-zinc-200 dark:border-zinc-700">
                   {loadingConvs ? (
                     <div className="flex justify-center py-8">
-                      <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-indigo-600" />
+                      <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-emerald-600" />
                     </div>
                   ) : filteredConversations.length === 0 ? (
                     <div className="flex justify-center py-8">
-                      <p className="text-sm text-gray-500 dark:text-gray-400">
+                      <p className="text-sm text-zinc-500 dark:text-zinc-400">
                         {conversations.length === 0
                           ? "Chưa có cuộc trò chuyện"
                           : "Không tìm thấy"}
@@ -198,36 +200,27 @@ export default function ShareButton({
                           key={conv.id}
                           className={`flex items-center gap-3 p-3 rounded-lg cursor-pointer transition-colors ${
                             isSelected
-                              ? "bg-indigo-50 dark:bg-indigo-900/30 border border-indigo-300 dark:border-indigo-700"
-                              : "hover:bg-gray-100 dark:hover:bg-gray-800"
+                              ? "bg-emerald-50 dark:bg-emerald-900/30 border border-emerald-300 dark:border-emerald-700"
+                              : "hover:bg-zinc-100 dark:hover:bg-zinc-800"
                           }`}
                         >
                           <input
                             type="checkbox"
                             checked={isSelected}
                             onChange={() => handleToggleConv(conv.id)}
-                            className="w-5 h-5 rounded accent-indigo-600"
+                            className="w-5 h-5 rounded accent-emerald-600"
                           />
                           <div className="flex-1 min-w-0">
                             {conv.isGroup ? (
-                              <div className="w-10 h-10 rounded-full bg-indigo-100 dark:bg-indigo-900 flex items-center justify-center text-indigo-600 dark:text-indigo-400 font-bold shrink-0">
-                                👥
-                              </div>
+                              <GroupAvatar conversation={conv} size="md" />
                             ) : (
-                              <img
-                                src={
-                                  other?.avatarUrl ||
-                                  "https://via.placeholder.com/40"
-                                }
-                                alt={displayName}
-                                className="w-10 h-10 rounded-full object-cover shrink-0"
-                              />
+                              <Avatar src={other?.avatarUrl || ""} name={displayName} size="md" />
                             )}
-                            <p className="text-sm font-medium text-gray-900 dark:text-white truncate">
+                            <p className="text-sm font-medium text-zinc-900 dark:text-white truncate">
                               {displayName}
                             </p>
                             {!conv.isGroup && (
-                              <p className="text-xs text-gray-500 dark:text-gray-400 truncate">
+                              <p className="text-xs text-zinc-500 dark:text-zinc-400 truncate">
                                 @{other?.username}
                               </p>
                             )}
@@ -240,14 +233,14 @@ export default function ShareButton({
               </div>
 
               {/* Right: Selected Recipients */}
-              <div className="w-72 flex flex-col border-l border-gray-200 dark:border-gray-700 pl-4">
-                <h3 className="text-sm font-semibold text-gray-900 dark:text-white mb-3">
+              <div className="w-72 flex flex-col border-l border-zinc-200 dark:border-zinc-700 pl-4">
+                <h3 className="text-sm font-semibold text-zinc-900 dark:text-white mb-3">
                   Đã chọn ({selectedConvs.length})
                 </h3>
                 <div className="flex-1 overflow-y-auto space-y-2">
                   {selectedConvs.length === 0 ? (
                     <div className="flex items-center justify-center h-full">
-                      <p className="text-sm text-gray-400 dark:text-gray-500 text-center">
+                      <p className="text-sm text-zinc-400 dark:text-zinc-500 text-center">
                         Chọn người để chia sẻ
                       </p>
                     </div>
@@ -265,31 +258,22 @@ export default function ShareButton({
                         return (
                           <div
                             key={conv.id}
-                            className="flex items-center gap-2 p-2 bg-indigo-50 dark:bg-indigo-900/30 rounded-lg border border-indigo-200 dark:border-indigo-700"
+                            className="flex items-center gap-2 p-2 bg-emerald-50 dark:bg-emerald-900/30 rounded-lg border border-emerald-200 dark:border-emerald-700"
                           >
                             {conv.isGroup ? (
-                              <div className="w-8 h-8 rounded-full bg-indigo-200 dark:bg-indigo-800 flex items-center justify-center text-indigo-600 dark:text-indigo-300 font-bold text-xs shrink-0">
-                                👥
-                              </div>
+                              <GroupAvatar conversation={conv} size="sm" />
                             ) : (
-                              <img
-                                src={
-                                  other?.avatarUrl ||
-                                  "https://via.placeholder.com/32"
-                                }
-                                alt={displayName}
-                                className="w-8 h-8 rounded-full object-cover shrink-0"
-                              />
+                              <Avatar src={other?.avatarUrl || ""} name={displayName} size="sm" />
                             )}
-                            <p className="text-sm font-medium text-gray-900 dark:text-white truncate flex-1">
+                            <p className="text-sm font-medium text-zinc-900 dark:text-white truncate flex-1">
                               {displayName}
                             </p>
                             <button
                               onClick={() => handleToggleConv(conv.id)}
-                              className="text-gray-400 hover:text-red-600 dark:hover:text-red-400 shrink-0"
+                              className="text-zinc-400 hover:text-red-600 dark:hover:text-red-400 shrink-0"
                               title="Xóa"
                             >
-                              ✕
+                              <X size={16} />
                             </button>
                           </div>
                         );
@@ -300,7 +284,7 @@ export default function ShareButton({
             </div>
 
             {/* Modal Footer */}
-            <div className="px-6 py-4 border-t border-gray-200 dark:border-gray-700 flex gap-3 justify-end">
+            <div className="px-6 py-4 border-t border-zinc-200 dark:border-zinc-700 flex gap-3 justify-end">
               <button
                 onClick={() => {
                   setShowModal(false);
@@ -308,14 +292,14 @@ export default function ShareButton({
                   setSelectedConvs([]);
                 }}
                 disabled={sending}
-                className="px-4 py-2 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-colors disabled:opacity-50 font-medium"
+                className="px-4 py-2 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-700 rounded-lg transition-colors disabled:opacity-50 font-medium"
               >
                 Hủy
               </button>
               <button
                 onClick={handleSendAll}
                 disabled={sending || selectedConvs.length === 0}
-                className="px-6 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors disabled:opacity-50 font-medium flex items-center gap-2"
+                className="px-6 py-2 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 transition-colors disabled:opacity-50 font-medium flex items-center gap-2"
               >
                 {sending ? (
                   <>

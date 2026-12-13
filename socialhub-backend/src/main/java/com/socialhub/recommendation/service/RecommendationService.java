@@ -12,11 +12,8 @@ import com.socialhub.user.document.User;
 import com.socialhub.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
-import java.time.Instant;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -29,6 +26,8 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class RecommendationService {
 
+        private static final int POPULAR_POST_CANDIDATE_LIMIT = 30;
+
         private final PostRepository postRepository;
         private final UserRepository userRepository;
         private final FollowRepository followRepository;
@@ -36,28 +35,17 @@ public class RecommendationService {
         private final RepostRepository repostRepository;
 
         // ──────────────────────────────────────────────────────
-        // 1. Get Popular Posts (trending + high engagement)
-        // Excludes posts from current user (if authenticated)
-        // Uses weighted engagement score for better ranking
+        // 1. Get the 30 highest-engagement public posts, then return the requested count.
+        // Excludes posts from the current user when authenticated.
         // ──────────────────────────────────────────────────────
         public List<PopularPostDto> getPopularPosts(String currentUserId, int limit) {
-                // Fetch public posts from last 30 days, sorted by engagement
-                Instant thirtyDaysAgo = Instant.now().minusSeconds(30L * 24 * 60 * 60);
-
-                // Get posts with high engagement (limit * 3 to have enough after filtering)
-                Pageable pageable = PageRequest.of(0, limit * 3);
-
                 boolean isAuthenticated = currentUserId != null && !currentUserId.equals("anonymous");
-                final String userId = currentUserId;
+                String excludedAuthorId = isAuthenticated ? currentUserId : "anonymous";
 
                 List<Post> trendingPosts = postRepository
-                                .findByVisibilityAndCreatedAtAfter("PUBLIC", thirtyDaysAgo, pageable)
+                                .findTopPublicPostsByEngagementExcludingAuthor(
+                                                excludedAuthorId, POPULAR_POST_CANDIDATE_LIMIT)
                                 .stream()
-                                .filter(post -> !isAuthenticated || !post.getAuthorId().equals(userId)) // Exclude
-                                                                                                        // current
-                                                                                                        // user's posts
-                                                                                                        // only if
-                                                                                                        // authenticated
                                 .sorted((p1, p2) -> {
                                         // Engagement Score = (Likes × 1) + (Comments × 2) + (Reposts × 3) + (Shares ×
                                         // 3)
@@ -71,7 +59,7 @@ public class RecommendationService {
                                         // If scores are equal, prefer newer posts
                                         return p2.getCreatedAt().compareTo(p1.getCreatedAt());
                                 })
-                                .limit(limit)
+                                .limit(Math.min(limit, POPULAR_POST_CANDIDATE_LIMIT))
                                 .collect(Collectors.toList());
 
                 return trendingPosts.stream()

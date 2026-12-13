@@ -80,6 +80,7 @@ class MediaControllerTest extends AbstractApiTest {
                 .andExpect(jsonPath("$.data.id", not(emptyOrNullString())))
                 .andExpect(jsonPath("$.data.filename", not(emptyOrNullString())))
                 .andExpect(jsonPath("$.data.url", not(emptyOrNullString())))
+                .andExpect(jsonPath("$.data.url", startsWith("/uploads/images/")))
                 .andExpect(jsonPath("$.data.size", greaterThan(0)));
     }
 

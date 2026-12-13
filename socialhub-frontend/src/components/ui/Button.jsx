@@ -29,16 +29,16 @@ const Button = forwardRef(function Button(
 
   const variants = {
     primary: cn(
-      'bg-gradient-to-r from-indigo-500 to-purple-500 text-white',
-      'shadow-lg shadow-indigo-500/25',
-      'hover:from-indigo-400 hover:to-purple-400'
+      'bg-gradient-to-r from-emerald-500 to-teal-500 text-white',
+      'shadow-lg shadow-emerald-500/25',
+      'hover:from-emerald-400 hover:to-teal-400'
     ),
     secondary: cn(
-      'glass text-slate-900 dark:text-slate-100',
+      'glass text-zinc-900 dark:text-zinc-100',
       'hover:bg-white/80 dark:hover:bg-white/10'
     ),
     ghost: cn(
-      'bg-transparent text-slate-700 dark:text-slate-200',
+      'bg-transparent text-zinc-700 dark:text-zinc-200',
       'hover:bg-white/50 dark:hover:bg-white/10'
     ),
     danger: cn(
@@ -60,7 +60,7 @@ const Button = forwardRef(function Button(
       whileTap={disabled || loading || prefersReducedMotion ? undefined : { scale: 0.97 }}
       className={cn(
         'inline-flex items-center justify-center font-semibold rounded-xl',
-        'transition-colors outline-none focus-visible:ring-2 focus-visible:ring-indigo-400/60',
+        'transition-colors outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60',
         'disabled:opacity-50 disabled:pointer-events-none',
         variants[variant],
         sizes[size],

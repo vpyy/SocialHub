@@ -2,15 +2,19 @@ package com.socialhub.common.exception;
 
 import com.socialhub.common.response.ErrorResponse;
 import com.socialhub.common.response.ErrorResponse.FieldError;
+import com.socialhub.common.response.ApiResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.MultipartException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.servlet.NoHandlerFoundException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -125,6 +129,24 @@ public class GlobalExceptionHandler {
         return new ResponseEntity<>(errorResponse, HttpStatus.NOT_FOUND);
     }
 
+    @ExceptionHandler(NoResourceFoundException.class)
+    public ResponseEntity<ErrorResponse> handleNoResourceFound(
+            NoResourceFoundException ex,
+            WebRequest request) {
+        log.warn("Static resource not found: {}", ex.getResourcePath());
+
+        ErrorResponse errorResponse = ErrorResponse.builder()
+            .status("NOT_FOUND")
+            .statusCode(HttpStatus.NOT_FOUND.value())
+            .errorCode("RESOURCE_NOT_FOUND")
+            .message("The requested resource does not exist")
+            .timestamp(LocalDateTime.now())
+            .path(request.getDescription(false).replace("uri=", ""))
+            .build();
+
+        return new ResponseEntity<>(errorResponse, HttpStatus.NOT_FOUND);
+    }
+
     /**
      * Handle access denied (403)
      */
@@ -145,6 +167,18 @@ public class GlobalExceptionHandler {
             .build();
 
         return new ResponseEntity<>(errorResponse, HttpStatus.FORBIDDEN);
+    }
+
+    @ExceptionHandler({MaxUploadSizeExceededException.class, MultipartException.class})
+    public ResponseEntity<ApiResponse<Void>> handleUploadSizeExceeded(
+            MultipartException ex,
+            WebRequest request) {
+        log.warn("Upload size limit exceeded: {}", ex.getMessage());
+
+        String message = "Tệp quá lớn. Ảnh tối đa 10 MB, video tối đa 50 MB, tài liệu tối đa 5 MB.";
+        String path = request.getDescription(false).replace("uri=", "");
+        return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE)
+                .body(ApiResponse.error(message, path));
     }
 
     /**

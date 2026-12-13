@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { useAuth } from '../context/AuthContext'
+import Avatar from '../components/ui/Avatar'
 import webrtcService from '../services/webrtcService'
 import websocketService from '../services/websocketService'
 import callApi from '../services/callApi'
@@ -45,7 +46,7 @@ export default function CallTest() {
     
     // Setup WebSocket listener
     const handleCallMessage = (message) => {
-      log(`📩 Received: ${message.type}`, message)
+      log(`Received: ${message.type}`, message)
       handleIncomingSignal(message)
     }
     
@@ -69,9 +70,9 @@ export default function CallTest() {
       const allUsers = response.data.content || []
       // Filter out current user
       setUsers(allUsers.filter(u => u.id !== user?.id))
-      log('✅ Loaded users', allUsers.length)
+      log('Loaded users', allUsers.length)
     } catch (error) {
-      log('❌ Failed to load users', error.message)
+      log('Failed to load users', error.message)
     }
   }
 
@@ -79,25 +80,25 @@ export default function CallTest() {
     try {
       await webrtcService.initialize()
       setIceServers(webrtcService.iceServers)
-      log('✅ WebRTC initialized with ICE servers', webrtcService.iceServers)
+      log('WebRTC initialized with ICE servers', webrtcService.iceServers)
       
       // Setup callbacks
       webrtcService.onRemoteStream = handleRemoteStream
       webrtcService.onIceConnectionStateChange = handleIceStateChange
     } catch (error) {
-      log('❌ Failed to initialize WebRTC', error.message)
+      log('Failed to initialize WebRTC', error.message)
     }
   }
 
   const handleRemoteStream = (stream) => {
-    log('📺 Received remote stream')
+    log('Received remote stream')
     if (remoteVideoRef.current) {
       remoteVideoRef.current.srcObject = stream
     }
   }
 
   const handleIceStateChange = (state) => {
-    log(`🧊 ICE state: ${state}`)
+    log(`ICE state: ${state}`)
     setIceConnectionState(state)
     
     // Map ICE states to call states
@@ -115,27 +116,27 @@ export default function CallTest() {
     
     if (type === 'incoming') {
       // Incoming call notification
-      log('📞 Incoming call', message)
+      log('Incoming call', message)
       setCallId(message.callData?.id)
       setCallState('RINGING')
       setIsInitiator(false)
     } else if (type === 'accepted') {
-      log('✅ Call accepted')
+      log('Call accepted')
       setCallState('ACCEPTED')
     } else if (type === 'rejected') {
-      log('❌ Call rejected')
+      log('Call rejected')
       setCallState('REJECTED')
       cleanup()
     } else if (type === 'ended') {
-      log('🔚 Call ended')
+      log('Call ended')
       setCallState('ENDED')
       cleanup()
     } else if (type === 'busy') {
-      log('📵 User busy')
+      log('User busy')
       setCallState('BUSY')
       cleanup()
     } else if (type === 'missed') {
-      log('📵 Call missed')
+      log('Call missed')
       setCallState('MISSED')
       cleanup()
     } else if (type === 'offer' || type === 'answer' || type === 'ice-candidate') {
@@ -151,7 +152,7 @@ export default function CallTest() {
     }
 
     try {
-      log(`📞 Starting ${callType} call to ${selectedUser.username}`)
+      log(`Starting ${callType} call to ${selectedUser.username}`)
       setCallState('CALLING')
       setIsInitiator(true)
 
@@ -159,11 +160,11 @@ export default function CallTest() {
       const response = await callApi.initiateCall(conversationId, selectedUser.id, callType)
       const call = response.data
       setCallId(call.id)
-      log('✅ Call initiated', call)
+      log('Call initiated', call)
 
       // 2. Get media stream
       const stream = await webrtcService.getMediaStream(callType)
-      log('🎤 Got local stream')
+      log('Got local stream')
       
       if (localVideoRef.current) {
         localVideoRef.current.srcObject = stream
@@ -171,10 +172,10 @@ export default function CallTest() {
 
       // 3. Start WebRTC connection
       await webrtcService.startCall(call.id, callType, stream)
-      log('🔗 WebRTC connection started')
+      log('WebRTC connection started')
       
     } catch (error) {
-      log('❌ Failed to start call', error.message)
+      log('Failed to start call', error.message)
       setCallState('FAILED')
     }
   }
@@ -183,16 +184,16 @@ export default function CallTest() {
     if (!callId) return
 
     try {
-      log('📞 Answering call')
+      log('Answering call')
       setCallState('ANSWERING')
 
       // 1. Accept call via API
       await callApi.acceptCall(callId)
-      log('✅ Call accepted via API')
+      log('Call accepted via API')
 
       // 2. Get media stream
       const stream = await webrtcService.getMediaStream(callType)
-      log('🎤 Got local stream')
+      log('Got local stream')
       
       if (localVideoRef.current) {
         localVideoRef.current.srcObject = stream
@@ -200,11 +201,11 @@ export default function CallTest() {
 
       // 3. Answer WebRTC call
       await webrtcService.answerCall(callId, callType, stream)
-      log('🔗 WebRTC answer initiated')
+      log('WebRTC answer initiated')
       
       setCallState('CONNECTING')
     } catch (error) {
-      log('❌ Failed to answer call', error.message)
+      log('Failed to answer call', error.message)
       setCallState('FAILED')
     }
   }
@@ -213,12 +214,12 @@ export default function CallTest() {
     if (!callId) return
 
     try {
-      log('❌ Declining call')
+      log('Declining call')
       await callApi.declineCall(callId)
       setCallState('DECLINED')
       cleanup()
     } catch (error) {
-      log('❌ Failed to decline call', error.message)
+      log('Failed to decline call', error.message)
     }
   }
 
@@ -226,30 +227,30 @@ export default function CallTest() {
     if (!callId) return
 
     try {
-      log('🔚 Ending call')
+      log('Ending call')
       await callApi.endCall(callId)
       setCallState('ENDED')
       cleanup()
     } catch (error) {
-      log('❌ Failed to end call', error.message)
+      log('Failed to end call', error.message)
     }
   }
 
   const toggleMute = () => {
     const muted = webrtcService.toggleMute()
     setIsMuted(muted)
-    log(muted ? '🔇 Muted' : '🔊 Unmuted')
+    log(muted ? 'Muted' : 'Unmuted')
   }
 
   const toggleVideo = () => {
     const enabled = webrtcService.toggleVideo()
     setIsVideoEnabled(enabled)
-    log(enabled ? '📹 Video enabled' : '📷 Video disabled')
+    log(enabled ? 'Video enabled' : 'Video disabled')
   }
 
   const switchCamera = async () => {
     await webrtcService.switchCamera()
-    log('📸 Camera switched')
+    log('Camera switched')
   }
 
   const cleanup = () => {
@@ -271,21 +272,17 @@ export default function CallTest() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 p-6">
+    <div className="min-h-0 h-full bg-zinc-50 p-6">
       <div className="max-w-7xl mx-auto">
         <h1 className="text-3xl font-bold mb-6">WebRTC Call Test</h1>
 
         {/* User Info */}
         <div className="bg-white rounded-lg shadow p-4 mb-4">
           <div className="flex items-center gap-3">
-            <img
-              src={user?.avatarUrl || 'https://via.placeholder.com/40'}
-              alt={user?.displayName}
-              className="w-10 h-10 rounded-full"
-            />
+            <Avatar src={user?.avatarUrl || ''} name={user?.displayName} size="md" />
             <div>
               <p className="font-semibold">{user?.displayName}</p>
-              <p className="text-sm text-gray-500">@{user?.username}</p>
+              <p className="text-sm text-zinc-500">@{user?.username}</p>
             </div>
             <div className="ml-auto">
               <span className={`px-3 py-1 rounded-full text-sm font-medium ${
@@ -293,7 +290,7 @@ export default function CallTest() {
                   ? 'bg-green-100 text-green-800' 
                   : 'bg-red-100 text-red-800'
               }`}>
-                {websocketService.isConnected() ? '🟢 Connected' : '🔴 Disconnected'}
+                {websocketService.isConnected() ? 'Connected' : 'Disconnected'}
               </span>
             </div>
           </div>
@@ -308,12 +305,12 @@ export default function CallTest() {
               {iceServers ? (
                 <div className="space-y-2">
                   {iceServers.map((server, idx) => (
-                    <div key={idx} className="bg-gray-50 p-2 rounded text-sm">
-                      <div className="font-mono text-xs text-gray-600">
+                    <div key={idx} className="bg-zinc-50 p-2 rounded text-sm">
+                      <div className="font-mono text-xs text-zinc-600">
                         {server.urls.join(', ')}
                       </div>
                       {server.username && (
-                        <div className="text-xs text-gray-500 mt-1">
+                        <div className="text-xs text-zinc-500 mt-1">
                           Username: {server.username}
                         </div>
                       )}
@@ -321,7 +318,7 @@ export default function CallTest() {
                   ))}
                 </div>
               ) : (
-                <p className="text-gray-500">Loading...</p>
+                <p className="text-zinc-500">Loading...</p>
               )}
             </div>
 
@@ -331,7 +328,7 @@ export default function CallTest() {
               
               <div className="space-y-3">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                  <label className="block text-sm font-medium text-zinc-700 mb-1">
                     Select User
                   </label>
                   <select
@@ -340,7 +337,7 @@ export default function CallTest() {
                       const user = users.find(u => u.id === e.target.value)
                       setSelectedUser(user)
                     }}
-                    className="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    className="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
                     disabled={callState !== 'IDLE'}
                   >
                     <option value="">Choose user...</option>
@@ -353,7 +350,7 @@ export default function CallTest() {
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                  <label className="block text-sm font-medium text-zinc-700 mb-1">
                     Conversation ID
                   </label>
                   <input
@@ -361,13 +358,13 @@ export default function CallTest() {
                     value={conversationId}
                     onChange={(e) => setConversationId(e.target.value)}
                     placeholder="Enter conversation ID"
-                    className="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    className="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
                     disabled={callState !== 'IDLE'}
                   />
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                  <label className="block text-sm font-medium text-zinc-700 mb-1">
                     Call Type
                   </label>
                   <div className="flex gap-2">
@@ -375,23 +372,23 @@ export default function CallTest() {
                       onClick={() => setCallType('VOICE')}
                       className={`flex-1 py-2 rounded-lg font-medium ${
                         callType === 'VOICE'
-                          ? 'bg-indigo-600 text-white'
-                          : 'bg-gray-100 text-gray-700'
+                          ? 'bg-emerald-600 text-white'
+                          : 'bg-zinc-100 text-zinc-700'
                       }`}
                       disabled={callState !== 'IDLE'}
                     >
-                      🎤 Voice
+                      Voice
                     </button>
                     <button
                       onClick={() => setCallType('VIDEO')}
                       className={`flex-1 py-2 rounded-lg font-medium ${
                         callType === 'VIDEO'
-                          ? 'bg-indigo-600 text-white'
-                          : 'bg-gray-100 text-gray-700'
+                          ? 'bg-emerald-600 text-white'
+                          : 'bg-zinc-100 text-zinc-700'
                       }`}
                       disabled={callState !== 'IDLE'}
                     >
-                      📹 Video
+                      Video
                     </button>
                   </div>
                 </div>
@@ -401,7 +398,7 @@ export default function CallTest() {
                   disabled={callState !== 'IDLE' || !selectedUser || !conversationId}
                   className="w-full py-3 bg-green-600 text-white rounded-lg font-semibold hover:bg-green-700 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  📞 Start Call
+                  Start Call
                 </button>
               </div>
             </div>
@@ -411,20 +408,20 @@ export default function CallTest() {
               <h2 className="text-lg font-semibold mb-3">Call State</h2>
               <div className="space-y-2">
                 <div className="flex justify-between">
-                  <span className="text-gray-600">State:</span>
+                  <span className="text-zinc-600">State:</span>
                   <span className="font-semibold">{callState}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-gray-600">ICE State:</span>
+                  <span className="text-zinc-600">ICE State:</span>
                   <span className="font-semibold">{iceConnectionState}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-gray-600">Role:</span>
+                  <span className="text-zinc-600">Role:</span>
                   <span className="font-semibold">{isInitiator ? 'Caller' : 'Callee'}</span>
                 </div>
                 {callId && (
                   <div className="flex justify-between">
-                    <span className="text-gray-600">Call ID:</span>
+                    <span className="text-zinc-600">Call ID:</span>
                     <span className="font-mono text-xs">{callId}</span>
                   </div>
                 )}
@@ -442,13 +439,13 @@ export default function CallTest() {
                       onClick={answerCall}
                       className="flex-1 py-3 bg-green-600 text-white rounded-lg font-semibold hover:bg-green-700"
                     >
-                      ✅ Answer
+                      Answer
                     </button>
                     <button
                       onClick={declineCall}
                       className="flex-1 py-3 bg-red-600 text-white rounded-lg font-semibold hover:bg-red-700"
                     >
-                      ❌ Decline
+                      Decline
                     </button>
                   </div>
                 )}
@@ -461,10 +458,10 @@ export default function CallTest() {
                         className={`py-2 rounded-lg font-medium ${
                           isMuted
                             ? 'bg-red-100 text-red-700'
-                            : 'bg-gray-100 text-gray-700'
+                            : 'bg-zinc-100 text-zinc-700'
                         }`}
                       >
-                        {isMuted ? '🔇 Unmute' : '🔊 Mute'}
+                        {isMuted ? 'Unmute' : 'Mute'}
                       </button>
                       
                       {callType === 'VIDEO' && (
@@ -473,17 +470,17 @@ export default function CallTest() {
                             onClick={toggleVideo}
                             className={`py-2 rounded-lg font-medium ${
                               isVideoEnabled
-                                ? 'bg-gray-100 text-gray-700'
+                                ? 'bg-zinc-100 text-zinc-700'
                                 : 'bg-red-100 text-red-700'
                             }`}
                           >
-                            {isVideoEnabled ? '📹 Video Off' : '📷 Video On'}
+                            {isVideoEnabled ? 'Video Off' : 'Video On'}
                           </button>
                           <button
                             onClick={switchCamera}
-                            className="py-2 rounded-lg font-medium bg-gray-100 text-gray-700"
+                            className="py-2 rounded-lg font-medium bg-zinc-100 text-zinc-700"
                           >
-                            🔄 Switch Camera
+                            Switch Camera
                           </button>
                         </>
                       )}
@@ -493,7 +490,7 @@ export default function CallTest() {
                       onClick={endCall}
                       className="w-full py-3 bg-red-600 text-white rounded-lg font-semibold hover:bg-red-700"
                     >
-                      🔚 End Call
+                      End Call
                     </button>
                   </div>
                 )}
@@ -509,7 +506,7 @@ export default function CallTest() {
               
               <div className="space-y-3">
                 <div>
-                  <p className="text-sm font-medium text-gray-700 mb-1">Local Stream</p>
+                  <p className="text-sm font-medium text-zinc-700 mb-1">Local Stream</p>
                   <video
                     ref={localVideoRef}
                     autoPlay
@@ -521,7 +518,7 @@ export default function CallTest() {
                 </div>
 
                 <div>
-                  <p className="text-sm font-medium text-gray-700 mb-1">Remote Stream</p>
+                  <p className="text-sm font-medium text-zinc-700 mb-1">Remote Stream</p>
                   <video
                     ref={remoteVideoRef}
                     autoPlay
@@ -539,23 +536,23 @@ export default function CallTest() {
                 <h2 className="text-lg font-semibold">Logs</h2>
                 <button
                   onClick={clearLogs}
-                  className="text-sm text-gray-600 hover:text-gray-800"
+                  className="text-sm text-zinc-600 hover:text-zinc-800"
                 >
                   Clear
                 </button>
               </div>
               
-              <div className="bg-gray-50 rounded-lg p-3 max-h-96 overflow-y-auto">
+              <div className="bg-zinc-50 rounded-lg p-3 max-h-96 overflow-y-auto">
                 {logs.length === 0 ? (
-                  <p className="text-gray-500 text-sm">No logs yet...</p>
+                  <p className="text-zinc-500 text-sm">No logs yet...</p>
                 ) : (
                   <div className="space-y-1">
                     {logs.map((log, idx) => (
                       <div key={idx} className="text-xs font-mono">
-                        <span className="text-gray-500">{log.timestamp}</span>{' '}
+                        <span className="text-zinc-500">{log.timestamp}</span>{' '}
                         <span>{log.message}</span>
                         {log.data && (
-                          <div className="ml-4 text-gray-600">
+                          <div className="ml-4 text-zinc-600">
                             {JSON.stringify(log.data, null, 2)}
                           </div>
                         )}

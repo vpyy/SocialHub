@@ -9,6 +9,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartException;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
@@ -50,6 +51,8 @@ public class MediaController {
 
             return ResponseEntity.ok(ApiResponse.success(response, "File uploaded successfully"));
 
+        } catch (MultipartException e) {
+            throw e;
         } catch (Exception e) {
             log.error("Upload failed: {}", e.getMessage());
             return ResponseEntity.badRequest()
@@ -86,6 +89,8 @@ public class MediaController {
                         default -> throw new IllegalArgumentException("Invalid file type: " + type);
                     };
                     responses.add(response);
+                } catch (MultipartException e) {
+                    throw e;
                 } catch (Exception e) {
                     log.warn("Failed to upload file {}: {}", file.getOriginalFilename(), e.getMessage());
                     // Continue with other files
@@ -99,6 +104,8 @@ public class MediaController {
 
             return ResponseEntity.ok(ApiResponse.success(responses, "Batch upload completed"));
 
+        } catch (MultipartException e) {
+            throw e;
         } catch (Exception e) {
             log.error("Batch upload failed: {}", e.getMessage());
             return ResponseEntity.badRequest()

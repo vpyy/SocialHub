@@ -49,7 +49,7 @@ export default function RepostButton({
       className={`flex items-center justify-center gap-1.5 px-1 py-1.5 rounded-xl hover:bg-emerald-500/10 transition-colors ${
         isRepostedState
           ? "text-emerald-500"
-          : "text-slate-600 dark:text-slate-400 hover:text-emerald-500"
+          : "text-zinc-600 dark:text-zinc-400 hover:text-emerald-500"
       }`}
       title={isRepostedState ? t("post.unrepost") : t("post.repost")}
     >
@@ -58,7 +58,7 @@ export default function RepostButton({
       ) : (
         <Repeat2 size={20} strokeWidth={1.75} />
       )}
-      <span className="text-sm font-semibold text-slate-700 dark:text-slate-200">
+      <span className="text-sm font-semibold text-zinc-700 dark:text-zinc-200">
         {count}
       </span>
     </button>

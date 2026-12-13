@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { useTranslation } from "react-i18next";
-import { RefreshCw } from "lucide-react";
+import { AlertCircle, RefreshCw } from "lucide-react";
 import PostCard from "../components/PostCard";
 import CreatePostBar from "../components/CreatePostBar";
 import postService from "../services/postService";
@@ -104,7 +104,7 @@ export default function Feed() {
           "Unknown User",
         username: backendPost.authorUsername || "unknown",
         avatarUrl:
-          backendPost.authorAvatarUrl || "https://via.placeholder.com/40",
+          backendPost.authorAvatarUrl || "",
         isVerified: false,
       },
       content: backendPost.content,
@@ -204,7 +204,7 @@ export default function Feed() {
         <div className="w-full max-w-3xl flex flex-col min-h-0 flex-1 md:flex-none md:h-full px-3 sm:px-0">
           {/* Header dính — glass blur */}
           <header className="sticky top-0 z-20 -mx-3 sm:mx-0 mb-4 px-4 sm:px-5 py-3 flex items-center justify-between rounded-none sm:rounded-2xl bg-white/60 dark:bg-white/5 backdrop-blur-xl border-y sm:border border-white/40 dark:border-white/10 shadow-sm">
-            <h1 className="text-lg md:text-xl font-bold text-slate-900 dark:text-white truncate mr-3">
+            <h1 className="text-lg md:text-xl font-bold text-zinc-900 dark:text-white truncate mr-3">
               {user?.displayName
                 ? t("feed.welcome", { name: user.displayName })
                 : t("feed.home")}
@@ -215,8 +215,8 @@ export default function Feed() {
                 onClick={() => handleTabChange("for-you")}
                 className={`pb-1 text-sm md:text-base transition-all whitespace-nowrap border-b-2 ${
                   feedTab === "for-you"
-                    ? "text-indigo-600 dark:text-indigo-400 border-indigo-600 dark:border-indigo-400 font-bold"
-                    : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white border-transparent"
+                    ? "text-emerald-600 dark:text-emerald-400 border-emerald-600 dark:border-emerald-400 font-bold"
+                    : "text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white border-transparent"
                 }`}
               >
                 {t("feed.forYou")}
@@ -225,8 +225,8 @@ export default function Feed() {
                 onClick={() => handleTabChange("following")}
                 className={`pb-1 text-sm md:text-base transition-all whitespace-nowrap border-b-2 ${
                   feedTab === "following"
-                    ? "text-indigo-600 dark:text-indigo-400 border-indigo-600 dark:border-indigo-400 font-bold"
-                    : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white border-transparent"
+                    ? "text-emerald-600 dark:text-emerald-400 border-emerald-600 dark:border-emerald-400 font-bold"
+                    : "text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white border-transparent"
                 }`}
               >
                 {t("feed.following")}
@@ -235,34 +235,33 @@ export default function Feed() {
               <button
                 onClick={() => window.location.reload()}
                 aria-label={t("common.more")}
-                className="p-2 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-500/10 rounded-full transition-colors shrink-0"
+                className="p-2 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10 rounded-full transition-colors shrink-0"
               >
                 <RefreshCw size={20} strokeWidth={1.75} />
               </button>
             </div>
           </header>
 
-          {/* Create Post Bar */}
-          <CreatePostBar onPostCreated={handlePostCreated} />
-
           {/* Posts Feed — scrollable, card cách nhau gap-4, không đường kẻ */}
           <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar space-y-4 pb-8">
+            <CreatePostBar onPostCreated={handlePostCreated} />
+
             {loading && posts.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-12">
-                <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-indigo-600 mb-4"></div>
-                <p className="text-slate-600 dark:text-slate-300">
+                <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-emerald-600 mb-4"></div>
+                <p className="text-zinc-600 dark:text-zinc-300">
                   {t("post.loading")}
                 </p>
               </div>
             ) : error ? (
               <div className="flex flex-col items-center justify-center py-12 px-4">
-                <span className="text-6xl mb-4">⚠️</span>
+                <AlertCircle size={48} className="text-amber-500 mb-4" />
                 <p className="text-red-600 dark:text-red-400 text-center mb-4">
                   {error}
                 </p>
                 <button
                   onClick={() => fetchFeed()}
-                  className="px-4 py-2 bg-gradient-to-r from-indigo-500 to-purple-500 text-white rounded-full hover:opacity-90 transition-opacity"
+                  className="px-4 py-2 bg-gradient-to-r from-emerald-500 to-teal-500 text-white rounded-full hover:opacity-90 transition-opacity"
                 >
                   Thử lại
                 </button>
@@ -284,10 +283,10 @@ export default function Feed() {
                   <div ref={observerTarget} className="py-8 text-center">
                     {loading ? (
                       <div className="flex justify-center">
-                        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-600"></div>
+                        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-emerald-600"></div>
                       </div>
                     ) : (
-                      <p className="text-slate-500 dark:text-slate-400">
+                      <p className="text-zinc-500 dark:text-zinc-400">
                         Scroll to load more...
                       </p>
                     )}
@@ -296,13 +295,13 @@ export default function Feed() {
               </>
             ) : (
               <div className="flex flex-col items-center justify-center py-12 px-4">
-                <span className="material-symbols-outlined text-6xl text-slate-400 dark:text-slate-600 mb-4">
+                <span className="material-symbols-outlined text-6xl text-zinc-400 dark:text-zinc-600 mb-4">
                   inbox
                 </span>
-                <p className="text-slate-800 dark:text-slate-200 text-center mb-2">
+                <p className="text-zinc-800 dark:text-zinc-200 text-center mb-2">
                   Chưa có bài viết nào
                 </p>
-                <p className="text-sm text-slate-600 dark:text-slate-400 text-center">
+                <p className="text-sm text-zinc-600 dark:text-zinc-400 text-center">
                   Hãy tạo bài viết đầu tiên của bạn!
                 </p>
               </div>
@@ -313,7 +312,7 @@ export default function Feed() {
         {/* Right Sidebar - chỉ hiện màn rộng, nằm cạnh cột giữa */}
         <aside className="hidden xl:block w-64 shrink-0 py-1">
           <div className="glass p-4">
-            <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-4">
+            <h3 className="text-lg font-bold text-zinc-900 dark:text-white mb-4">
               Có thể bạn quan tâm
             </h3>
             <div className="space-y-3">
@@ -323,10 +322,10 @@ export default function Feed() {
                     key={tag}
                     className="p-3 rounded-xl hover:bg-white/50 dark:hover:bg-white/10 cursor-pointer transition-colors"
                   >
-                    <p className="text-sm font-bold text-indigo-600 dark:text-indigo-400">
+                    <p className="text-sm font-bold text-emerald-600 dark:text-emerald-400">
                       {tag}
                     </p>
-                    <p className="text-xs text-slate-600 dark:text-slate-400">
+                    <p className="text-xs text-zinc-600 dark:text-zinc-400">
                       127.5K posts
                     </p>
                   </div>

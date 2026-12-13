@@ -99,14 +99,14 @@ export default function Search() {
         <div className="relative">
           <SearchIcon
             size={20}
-            className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400"
+            className="absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-500 dark:text-zinc-400"
           />
           <input
             type="text"
             value={query}
             onChange={handleSearchChange}
             placeholder={t("search.placeholder")}
-            className="w-full pl-11 pr-4 py-2.5 rounded-xl bg-white/50 dark:bg-white/5 text-slate-900 dark:text-slate-100 placeholder-slate-500 dark:placeholder-slate-400 text-sm outline-none focus:ring-2 focus:ring-indigo-400/60 border border-white/30 dark:border-white/10 transition-all"
+            className="w-full pl-11 pr-4 py-2.5 rounded-xl bg-white/50 dark:bg-white/5 text-zinc-900 dark:text-zinc-100 placeholder-zinc-500 dark:placeholder-zinc-400 text-sm outline-none focus:ring-2 focus:ring-emerald-400/60 border border-white/30 dark:border-white/10 transition-all"
           />
         </div>
 
@@ -116,8 +116,8 @@ export default function Search() {
             onClick={() => setActiveTab("users")}
             className={`flex-1 py-2 px-3 rounded-xl text-sm font-semibold transition-all flex items-center justify-center gap-1.5 whitespace-nowrap ${
               activeTab === "users"
-                ? "bg-gradient-to-r from-indigo-600 to-purple-600 text-white shadow-md"
-                : "text-slate-700 dark:text-slate-300 hover:bg-white/40 dark:hover:bg-white/10"
+                ? "bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-md"
+                : "text-zinc-700 dark:text-zinc-300 hover:bg-white/40 dark:hover:bg-white/10"
             }`}
           >
             <Users size={16} />
@@ -128,8 +128,8 @@ export default function Search() {
             onClick={() => setActiveTab("posts")}
             className={`flex-1 py-2 px-3 rounded-xl text-sm font-semibold transition-all flex items-center justify-center gap-1.5 whitespace-nowrap ${
               activeTab === "posts"
-                ? "bg-gradient-to-r from-indigo-600 to-purple-600 text-white shadow-md"
-                : "text-slate-700 dark:text-slate-300 hover:bg-white/40 dark:hover:bg-white/10"
+                ? "bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-md"
+                : "text-zinc-700 dark:text-zinc-300 hover:bg-white/40 dark:hover:bg-white/10"
             }`}
           >
             <FileText size={16} />
@@ -140,8 +140,8 @@ export default function Search() {
             onClick={() => setActiveTab("hashtags")}
             className={`flex-1 py-2 px-3 rounded-xl text-sm font-semibold transition-all flex items-center justify-center gap-1.5 whitespace-nowrap ${
               activeTab === "hashtags"
-                ? "bg-gradient-to-r from-indigo-600 to-purple-600 text-white shadow-md"
-                : "text-slate-700 dark:text-slate-300 hover:bg-white/40 dark:hover:bg-white/10"
+                ? "bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-md"
+                : "text-zinc-700 dark:text-zinc-300 hover:bg-white/40 dark:hover:bg-white/10"
             }`}
           >
             <Hash size={16} />
@@ -163,9 +163,9 @@ export default function Search() {
           <div className="glass p-10 text-center flex flex-col items-center gap-3">
             <Loader2
               size={28}
-              className="animate-spin text-indigo-600 dark:text-indigo-400"
+              className="animate-spin text-emerald-600 dark:text-emerald-400"
             />
-            <p className="text-sm text-slate-700 dark:text-slate-300">
+            <p className="text-sm text-zinc-700 dark:text-zinc-300">
               {t("search.searching")}
             </p>
           </div>
@@ -182,13 +182,13 @@ export default function Search() {
         {/* Empty state */}
         {!loading && !error && results.length === 0 && query && (
           <div className="glass py-16 text-center px-4">
-            <div className="w-14 h-14 rounded-2xl bg-indigo-100/80 dark:bg-indigo-900/40 flex items-center justify-center text-indigo-600 dark:text-indigo-300 mx-auto mb-3">
+            <div className="w-14 h-14 rounded-2xl bg-emerald-100/80 dark:bg-emerald-900/40 flex items-center justify-center text-emerald-600 dark:text-emerald-300 mx-auto mb-3">
               <SearchIcon size={28} />
             </div>
-            <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
+            <h3 className="text-base font-bold text-zinc-900 dark:text-zinc-100">
               {t("search.noResults")}
             </h3>
-            <p className="text-slate-600 dark:text-slate-300 text-sm mt-1 max-w-xs mx-auto">
+            <p className="text-zinc-600 dark:text-zinc-300 text-sm mt-1 max-w-xs mx-auto">
               {t("search.noResultsDesc", { query })}
             </p>
           </div>
@@ -197,13 +197,13 @@ export default function Search() {
         {/* No search query */}
         {!loading && !error && results.length === 0 && !query && (
           <div className="glass py-16 text-center px-4">
-            <div className="w-14 h-14 rounded-2xl bg-indigo-100/80 dark:bg-indigo-900/40 flex items-center justify-center text-indigo-600 dark:text-indigo-300 mx-auto mb-3">
+            <div className="w-14 h-14 rounded-2xl bg-emerald-100/80 dark:bg-emerald-900/40 flex items-center justify-center text-emerald-600 dark:text-emerald-300 mx-auto mb-3">
               <SearchIcon size={28} />
             </div>
-            <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
+            <h3 className="text-base font-bold text-zinc-900 dark:text-zinc-100">
               {t("search.emptyTitle")}
             </h3>
-            <p className="text-slate-600 dark:text-slate-300 text-sm mt-1 max-w-xs mx-auto">
+            <p className="text-zinc-600 dark:text-zinc-300 text-sm mt-1 max-w-xs mx-auto">
               {t("search.emptyDesc")}
             </p>
           </div>
@@ -230,22 +230,22 @@ export default function Search() {
                         className="w-12 h-12 rounded-full object-cover border border-white/40 dark:border-white/10 shrink-0"
                       />
                     ) : (
-                      <div className="w-12 h-12 rounded-full bg-gradient-to-br from-indigo-500 to-purple-600 text-white flex items-center justify-center font-bold text-lg shrink-0">
+                      <div className="w-12 h-12 rounded-full bg-gradient-to-br from-emerald-500 to-teal-600 text-white flex items-center justify-center font-bold text-lg shrink-0">
                         {initial}
                       </div>
                     )}
                     <div className="min-w-0 flex-1">
-                      <p className="text-sm sm:text-base font-bold text-slate-900 dark:text-slate-100 truncate">
+                      <p className="text-sm sm:text-base font-bold text-zinc-900 dark:text-zinc-100 truncate">
                         {user.displayName || user.username}
                       </p>
-                      <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 truncate">
+                      <p className="text-xs sm:text-sm text-zinc-600 dark:text-zinc-400 truncate">
                         @{user.username}
                       </p>
                     </div>
                   </div>
                   <ArrowRight
                     size={20}
-                    className="text-slate-500 dark:text-slate-400 shrink-0"
+                    className="text-zinc-500 dark:text-zinc-400 shrink-0"
                   />
                 </Link>
               );

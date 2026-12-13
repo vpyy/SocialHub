@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { ChevronLeft, AlertCircle } from "lucide-react";
+import { ChevronLeft, AlertCircle, FileText } from "lucide-react";
 import postService from "../services/postService";
 import PostCard from "../components/PostCard";
 
@@ -61,7 +61,7 @@ export default function PostDetail() {
           "Unknown User",
         username: backendPost.authorUsername || "unknown",
         avatarUrl:
-          backendPost.authorAvatarUrl || "https://via.placeholder.com/40",
+          backendPost.authorAvatarUrl || "",
         isVerified: false,
       },
       content: backendPost.content,
@@ -102,17 +102,17 @@ export default function PostDetail() {
   };
 
   return (
-    <section className="flex-1 w-full max-w-3xl mx-auto border-x border-white/20 dark:border-white/5 min-h-screen pb-20">
+    <section className="flex-1 w-full max-w-3xl mx-auto border-x border-white/20 dark:border-white/5 h-full min-h-0 pb-20">
       {/* Header — sticky glass */}
       <div className="sticky top-0 z-20 bg-white/60 dark:bg-white/5 backdrop-blur-xl border-b border-white/20 dark:border-white/10 px-4 md:px-6 py-3 flex items-center gap-3 shrink-0">
         <button
           onClick={() => navigate(-1)}
-          className="p-1.5 rounded-full hover:bg-slate-100 dark:hover:bg-white/10 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 transition-colors"
+          className="p-1.5 rounded-full hover:bg-zinc-100 dark:hover:bg-white/10 text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors"
           title={t("common.back")}
         >
           <ChevronLeft size={24} />
         </button>
-        <h1 className="text-lg font-bold text-slate-900 dark:text-white">
+        <h1 className="text-lg font-bold text-zinc-900 dark:text-white">
           {t("post.title")}
         </h1>
       </div>
@@ -121,7 +121,7 @@ export default function PostDetail() {
       <div className="px-4 md:px-6 py-6">
         {loading && (
           <div className="flex justify-center py-16">
-            <div className="animate-spin rounded-full h-10 w-10 border-2 border-indigo-600 border-t-transparent dark:border-indigo-400 dark:border-t-transparent" />
+            <div className="animate-spin rounded-full h-10 w-10 border-2 border-emerald-600 border-t-transparent dark:border-emerald-400 dark:border-t-transparent" />
           </div>
         )}
 
@@ -132,12 +132,12 @@ export default function PostDetail() {
                 size={48}
                 className="text-red-500 dark:text-red-400"
               />
-              <p className="text-center text-slate-700 dark:text-slate-200 font-semibold">
+              <p className="text-center text-zinc-700 dark:text-zinc-200 font-semibold">
                 {error}
               </p>
               <button
                 onClick={() => navigate("/")}
-                className="text-sm text-indigo-600 dark:text-indigo-400 hover:text-indigo-700 dark:hover:text-indigo-300 font-semibold transition-colors"
+                className="text-sm text-emerald-600 dark:text-emerald-400 hover:text-emerald-700 dark:hover:text-emerald-300 font-semibold transition-colors"
               >
                 {t("post.backToHome")}
               </button>
@@ -162,8 +162,8 @@ export default function PostDetail() {
         {!loading && !error && !post && (
           <div className="flex flex-col items-center justify-center py-16 gap-4">
             <div className="card-glass p-6 rounded-2xl flex flex-col items-center gap-3 max-w-sm">
-              <div className="text-5xl">📰</div>
-              <p className="text-center text-slate-600 dark:text-slate-300">
+              <FileText size={40} className="text-zinc-400" />
+              <p className="text-center text-zinc-600 dark:text-zinc-300">
                 {t("post.notFound")}
               </p>
             </div>

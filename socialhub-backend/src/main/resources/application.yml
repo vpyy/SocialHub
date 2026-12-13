@@ -2,6 +2,11 @@ spring:
   application:
     name: socialhub-backend
 
+  servlet:
+    multipart:
+      max-file-size: 50MB
+      max-request-size: 100MB
+
   # MongoDB Configuration
   data:
     mongodb:
@@ -36,7 +41,7 @@ app:
   jwtSecret: ${JWT_SECRET:dev-secret-key-change-in-production-12345678901234567890}
   jwtExpirationMs: ${JWT_EXPIRATION_MS:86400000}
   websocket:
-    allowed-origins: ${WEBSOCKET_ALLOWED_ORIGINS:http://localhost:5173,http://localhost:5174,http://localhost:3000,http://192.168.1.2:5173,http://192.168.1.2:5174}
+    allowed-origins: ${WEBSOCKET_ALLOWED_ORIGINS:http://localhost:5173,http://localhost:5174,http://localhost:3000,http://127.0.0.1:5173,http://127.0.0.1:5174,http://127.0.0.1:3000,http://192.168.1.2:5173,http://192.168.1.2:5174,https://localhost:5173,https://127.0.0.1:5173,https://192.168.*:5173,https://10.*:5173}
   mail:
     from: ${MAIL_FROM:noreply@socialhub.local}
   frontend:
@@ -62,10 +67,6 @@ webrtc:
 server:
   address: 0.0.0.0
   port: 8080
-  servlet:
-    multipart:
-      max-file-size: 50MB
-      max-request-size: 100MB
   tomcat:
     max-http-form-post-size: 52428800
     max-swallow-size: 52428800
@@ -101,7 +102,7 @@ management:
 file:
   upload:
     dir: uploads
-    base-url: http://192.168.1.2:8080/uploads
+    base-url: /uploads
 
 # Swagger / OpenAPI
 springdoc:

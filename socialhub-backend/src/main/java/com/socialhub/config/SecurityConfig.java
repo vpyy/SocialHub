@@ -1,6 +1,7 @@
 package com.socialhub.config;
 
 import com.socialhub.auth.filter.JwtAuthenticationFilter;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -20,12 +21,15 @@ import java.util.Arrays;
 /**
  * Spring Security Configuration
  * - JWT-based stateless authentication
- * - CORS enabled for frontend development (localhost:5173)
+ * - CORS enabled for configured frontend origin patterns
  * - Exempts public endpoints: auth, health, WebSocket, ICE servers
  */
 @Configuration
 @EnableWebSecurity
 public class SecurityConfig {
+
+    @Value("${app.websocket.allowed-origins}")
+    private String allowedOriginPatterns;
 
     /**
      * Security filter chain configuration
@@ -126,16 +130,7 @@ public class SecurityConfig {
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();
-        configuration.setAllowedOrigins(Arrays.asList(
-            "http://localhost:5173",
-            "http://localhost:5174",
-            "http://localhost:3000",
-            "http://127.0.0.1:5173",
-            "http://127.0.0.1:5174",
-            "http://127.0.0.1:3000",
-            "http://192.168.1.2:5173",
-            "http://192.168.1.2:5174"
-        ));
+        configuration.setAllowedOriginPatterns(Arrays.asList(allowedOriginPatterns.split(",")));
         configuration.setAllowedMethods(Arrays.asList(
             "GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"
         ));

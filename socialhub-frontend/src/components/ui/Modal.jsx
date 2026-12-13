@@ -61,14 +61,14 @@ export default function Modal({
           >
             <div className="flex items-center justify-between mb-4">
               {title && (
-                <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">
+                <h2 className="text-lg font-bold text-zinc-900 dark:text-zinc-100">
                   {title}
                 </h2>
               )}
               <button
                 onClick={onClose}
                 aria-label="Đóng"
-                className="ml-auto p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-white/50 dark:hover:bg-white/10 transition-colors"
+                className="ml-auto p-1.5 rounded-lg text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white hover:bg-white/50 dark:hover:bg-white/10 transition-colors"
               >
                 <X size={20} />
               </button>

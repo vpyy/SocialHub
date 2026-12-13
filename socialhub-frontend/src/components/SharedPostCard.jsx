@@ -29,8 +29,8 @@ export default function SharedPostCard({
   if (loading) {
     return (
       <div className="flex items-center gap-3 p-4 rounded-xl bg-white/40 dark:bg-white/10 border border-white/30 dark:border-white/10 max-w-sm">
-        <Loader2 size={20} className="animate-spin text-indigo-600" />
-        <span className="text-sm text-slate-600 dark:text-slate-400">
+        <Loader2 size={20} className="animate-spin text-emerald-600" />
+        <span className="text-sm text-zinc-600 dark:text-zinc-400">
           {t("messages.loadingPost", { defaultValue: "Đang tải bài viết..." })}
         </span>
       </div>
@@ -81,17 +81,17 @@ export default function SharedPostCard({
             size="xs"
           />
         ) : (
-          <div className="w-6 h-6 rounded-full bg-gradient-to-br from-indigo-500 to-purple-500 flex items-center justify-center shrink-0">
+          <div className="w-6 h-6 rounded-full bg-gradient-to-br from-emerald-500 to-teal-500 flex items-center justify-center shrink-0">
             <User size={14} className="text-white" />
           </div>
         )}
         <div className="flex-1 min-w-0">
-          <p className="text-xs font-semibold text-slate-900 dark:text-slate-100 truncate">
+          <p className="text-xs font-semibold text-zinc-900 dark:text-zinc-100 truncate">
             {sharedPost.authorDisplayName ||
               t("common.user", { defaultValue: "Người dùng" })}
           </p>
           {sharedPost.authorUsername && (
-            <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
+            <p className="text-[10px] text-zinc-500 dark:text-zinc-400 truncate">
               @{sharedPost.authorUsername}
             </p>
           )}
@@ -99,14 +99,14 @@ export default function SharedPostCard({
         <div className="shrink-0">
           <FileText
             size={16}
-            className="text-indigo-600 dark:text-indigo-400"
+            className="text-emerald-600 dark:text-emerald-400"
           />
         </div>
       </div>
 
       {/* Post content */}
       {contentPreview && (
-        <p className="text-sm text-slate-700 dark:text-slate-300 line-clamp-3 whitespace-pre-wrap">
+        <p className="text-sm text-zinc-700 dark:text-zinc-300 line-clamp-3 whitespace-pre-wrap">
           {contentPreview}
           {shouldTruncate && "..."}
         </p>
@@ -114,7 +114,7 @@ export default function SharedPostCard({
 
       {/* Post media preview */}
       {firstMedia && (
-        <div className="relative rounded-lg overflow-hidden bg-slate-100 dark:bg-slate-800">
+        <div className="relative rounded-lg overflow-hidden bg-zinc-100 dark:bg-zinc-800">
           {firstMedia.type === "IMAGE" ? (
             <img
               src={firstMedia.url}
@@ -137,7 +137,7 @@ export default function SharedPostCard({
       )}
 
       {/* Post stats */}
-      <div className="flex items-center gap-4 text-xs text-slate-500 dark:text-slate-400">
+      <div className="flex items-center gap-4 text-xs text-zinc-500 dark:text-zinc-400">
         {sharedPost.likeCount > 0 && (
           <span>
             {sharedPost.likeCount} {t("post.likes", { defaultValue: "thích" })}
@@ -158,7 +158,7 @@ export default function SharedPostCard({
       </div>
 
       {/* Hover indicator */}
-      <div className="text-xs text-indigo-600 dark:text-indigo-400 font-medium opacity-0 group-hover:opacity-100 transition-opacity">
+      <div className="text-xs text-emerald-600 dark:text-emerald-400 font-medium opacity-0 group-hover:opacity-100 transition-opacity">
         {t("messages.clickToView", { defaultValue: "Nhấn để xem bài viết" })}
       </div>
     </button>

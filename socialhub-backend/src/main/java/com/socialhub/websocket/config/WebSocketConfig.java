@@ -48,7 +48,7 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
     private final JwtTokenProvider jwtTokenProvider;
 
     @Value("${app.websocket.allowed-origins:http://localhost:5173,http://localhost:5174,http://localhost:3000}")
-    private String allowedOrigins;
+    private String allowedOriginPatterns;
 
     @Override
     public void configureMessageBroker(MessageBrokerRegistry config) {
@@ -64,11 +64,11 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
 
     @Override
     public void registerStompEndpoints(StompEndpointRegistry registry) {
-        // Parse allowed origins from env
-        String[] origins = allowedOrigins.split(",");
+        // Parse allowed origin patterns from configuration
+        String[] originPatterns = allowedOriginPatterns.split(",");
         
         registry.addEndpoint("/ws")
-                .setAllowedOrigins(origins)
+                .setAllowedOriginPatterns(originPatterns)
                 .withSockJS();
     }
 

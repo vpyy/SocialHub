@@ -226,9 +226,9 @@ export default function Settings() {
           <div className="card-glass rounded-2xl p-8 flex flex-col items-center gap-4">
             <Loader2
               size={32}
-              className="text-indigo-600 dark:text-indigo-400 animate-spin"
+              className="text-emerald-600 dark:text-emerald-400 animate-spin"
             />
-            <p className="text-slate-600 dark:text-slate-300">Đang tải...</p>
+            <p className="text-zinc-600 dark:text-zinc-300">Đang tải...</p>
           </div>
         </div>
       </div>
@@ -244,12 +244,12 @@ export default function Settings() {
           {/* ─── CONTENT CONTAINER ─── */}
           <div className="max-w-5xl mx-auto w-full px-2 md:px-4">
             {/* ─── STICKY HEADER ─── */}
-            <div className="sticky top-0 z-30 bg-white/70 dark:bg-gray-900/70 backdrop-blur-xl border border-white/20 dark:border-white/5 px-4 md:px-6 py-2.5 flex items-center gap-4 shadow-sm rounded-2xl mt-4">
+            <div className="sticky top-0 z-30 bg-white/70 dark:bg-zinc-900/70 backdrop-blur-xl border border-white/20 dark:border-white/5 px-4 md:px-6 py-2.5 flex items-center gap-4 shadow-sm rounded-2xl mt-4">
               <SettingsIcon
                 size={20}
-                className="text-indigo-600 dark:text-indigo-400"
+                className="text-emerald-600 dark:text-emerald-400"
               />
-              <h1 className="text-lg font-bold text-slate-900 dark:text-white">
+              <h1 className="text-lg font-bold text-zinc-900 dark:text-white">
                 {t("nav.settings")}
               </h1>
             </div>
@@ -293,8 +293,8 @@ export default function Settings() {
                       onClick={() => setActiveTab(tab.key)}
                       className={`w-full px-3 py-2.5 text-sm font-medium transition-all rounded-2xl flex items-center gap-2.5 whitespace-nowrap border ${
                         activeTab === tab.key
-                          ? "bg-white/70 dark:bg-indigo-900/25 ring-1 ring-indigo-400/50 border-indigo-400/50 text-indigo-600 dark:text-indigo-400"
-                          : "bg-white/50 dark:bg-white/8 hover:bg-white/70 dark:hover:bg-white/12 border-white/40 dark:border-white/15 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
+                          ? "bg-white/70 dark:bg-emerald-900/25 ring-1 ring-emerald-400/50 border-emerald-400/50 text-emerald-600 dark:text-emerald-400"
+                          : "bg-white/50 dark:bg-white/8 hover:bg-white/70 dark:hover:bg-white/12 border-white/40 dark:border-white/15 text-zinc-700 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-white"
                       }`}
                     >
                       <Icon size={16} />
@@ -309,7 +309,7 @@ export default function Settings() {
                 {/* Display Tab */}
                 {activeTab === "display" && (
                   <div className="space-y-4">
-                    <h2 className="text-lg font-semibold text-slate-900 dark:text-white mb-6">
+                    <h2 className="text-lg font-semibold text-zinc-900 dark:text-white mb-6">
                       {t("settings.theme")}
                     </h2>
 
@@ -317,15 +317,15 @@ export default function Settings() {
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-3">
                           {isDark ? (
-                            <Moon size={20} className="text-slate-500" />
+                            <Moon size={20} className="text-zinc-500" />
                           ) : (
-                            <Sun size={20} className="text-slate-500" />
+                            <Sun size={20} className="text-zinc-500" />
                           )}
                           <div>
-                            <h3 className="text-sm font-medium text-slate-900 dark:text-white">
+                            <h3 className="text-sm font-medium text-zinc-900 dark:text-white">
                               {t("settings.darkMode")}
                             </h3>
-                            <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
+                            <p className="text-xs text-zinc-600 dark:text-zinc-400 mt-0.5">
                               {isDark
                                 ? "✅ " + t("common.on")
                                 : "⚪ " + t("common.off")}
@@ -336,8 +336,8 @@ export default function Settings() {
                           onClick={toggleTheme}
                           className={`relative inline-flex h-7 w-12 items-center rounded-full transition-colors ${
                             isDark
-                              ? "bg-indigo-600"
-                              : "bg-slate-300 dark:bg-slate-600"
+                              ? "bg-emerald-600"
+                              : "bg-zinc-300 dark:bg-zinc-600"
                           }`}
                         >
                           <span
@@ -354,7 +354,7 @@ export default function Settings() {
                 {/* Language Tab */}
                 {activeTab === "language" && (
                   <div className="space-y-4">
-                    <h2 className="text-lg font-semibold text-slate-900 dark:text-white mb-6">
+                    <h2 className="text-lg font-semibold text-zinc-900 dark:text-white mb-6">
                       {t("settings.language")}
                     </h2>
 
@@ -368,14 +368,14 @@ export default function Settings() {
                           onClick={() => handleLanguageChange(lang.code)}
                           className={`w-full card-glass rounded-xl p-4 transition-all text-left font-medium border-2 ${
                             i18n.language === lang.code
-                              ? "border-indigo-400/60 dark:border-indigo-400/60 ring-1 ring-indigo-400/30"
-                              : "border-white/20 dark:border-white/10 hover:border-indigo-400/40"
+                              ? "border-emerald-400/60 dark:border-emerald-400/60 ring-1 ring-emerald-400/30"
+                              : "border-white/20 dark:border-white/10 hover:border-emerald-400/40"
                           }`}
                         >
                           <div className="flex items-center justify-between">
                             <span>{lang.name}</span>
                             {i18n.language === lang.code && (
-                              <span className="text-indigo-600 dark:text-indigo-400">
+                              <span className="text-emerald-600 dark:text-emerald-400">
                                 ✓
                               </span>
                             )}
@@ -389,7 +389,7 @@ export default function Settings() {
                 {/* Notifications Tab */}
                 {activeTab === "notifications" && (
                   <div className="space-y-4">
-                    <h2 className="text-lg font-semibold text-slate-900 dark:text-white mb-6">
+                    <h2 className="text-lg font-semibold text-zinc-900 dark:text-white mb-6">
                       {t("settings.notifications")}
                     </h2>
 
@@ -432,10 +432,10 @@ export default function Settings() {
                           className="card-glass rounded-xl p-4 flex items-center justify-between"
                         >
                           <div>
-                            <p className="font-medium text-slate-900 dark:text-white">
+                            <p className="font-medium text-zinc-900 dark:text-white">
                               {item.label}
                             </p>
-                            <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">
+                            <p className="text-xs text-zinc-600 dark:text-zinc-400 mt-1">
                               {item.desc}
                             </p>
                           </div>
@@ -443,8 +443,8 @@ export default function Settings() {
                             onClick={() => handleNotifToggle(item.key)}
                             className={`relative inline-flex h-7 w-12 items-center rounded-full transition-colors flex-shrink-0 ${
                               notifSettings[item.key]
-                                ? "bg-indigo-600"
-                                : "bg-slate-300 dark:bg-slate-600"
+                                ? "bg-emerald-600"
+                                : "bg-zinc-300 dark:bg-zinc-600"
                             }`}
                           >
                             <span
@@ -462,7 +462,7 @@ export default function Settings() {
                     <button
                       onClick={handleNotifSave}
                       disabled={notifLoading}
-                      className="w-full py-2.5 bg-gradient-to-r from-indigo-600 to-purple-600 text-white rounded-xl hover:shadow-lg hover:shadow-indigo-500/50 disabled:opacity-50 font-medium transition-all"
+                      className="w-full py-2.5 bg-gradient-to-r from-emerald-600 to-teal-600 text-white rounded-xl hover:shadow-lg hover:shadow-emerald-500/50 disabled:opacity-50 font-medium transition-all"
                     >
                       {notifLoading ? t("common.saving") : t("common.save")}
                     </button>
@@ -472,11 +472,11 @@ export default function Settings() {
                 {/* Security/Sessions Tab */}
                 {activeTab === "security" && (
                   <div className="space-y-4">
-                    <h2 className="text-lg font-semibold text-slate-900 dark:text-white mb-6 flex items-center gap-2">
+                    <h2 className="text-lg font-semibold text-zinc-900 dark:text-white mb-6 flex items-center gap-2">
                       <Smartphone size={20} />
                       {t("messages.messages")}
                     </h2>
-                    <p className="text-sm text-slate-600 dark:text-slate-400 mb-4">
+                    <p className="text-sm text-zinc-600 dark:text-zinc-400 mb-4">
                       {t("messages.startChatDesc")}
                     </p>
 
@@ -490,16 +490,16 @@ export default function Settings() {
                       <div className="flex justify-center py-8">
                         <Loader2
                           size={24}
-                          className="text-indigo-600 dark:text-indigo-400 animate-spin"
+                          className="text-emerald-600 dark:text-emerald-400 animate-spin"
                         />
                       </div>
                     ) : sessions.length === 0 ? (
                       <div className="card-glass rounded-xl p-12 flex flex-col items-center justify-center text-center">
                         <Smartphone
                           size={48}
-                          className="text-slate-400 dark:text-slate-500 mb-3"
+                          className="text-zinc-400 dark:text-zinc-500 mb-3"
                         />
-                        <p className="text-slate-600 dark:text-slate-400">
+                        <p className="text-zinc-600 dark:text-zinc-400">
                           {t("messages.noMessages")}
                         </p>
                       </div>
@@ -513,19 +513,19 @@ export default function Settings() {
                             <div className="flex items-start justify-between gap-3">
                               <div className="flex-1">
                                 <div className="flex items-center gap-2 flex-wrap">
-                                  <p className="font-medium text-slate-900 dark:text-white">
+                                  <p className="font-medium text-zinc-900 dark:text-white">
                                     {session.browser} • {session.os}
                                   </p>
                                   {session.isCurrent && (
-                                    <span className="inline-block px-2 py-0.5 bg-indigo-100/60 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-400 text-xs font-semibold rounded-full">
+                                    <span className="inline-block px-2 py-0.5 bg-emerald-100/60 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-400 text-xs font-semibold rounded-full">
                                       {t("auth.currentlyUsing")}
                                     </span>
                                   )}
                                 </div>
-                                <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">
+                                <p className="text-xs text-zinc-600 dark:text-zinc-400 mt-1">
                                   IP: {session.ip}
                                 </p>
-                                <p className="text-xs text-slate-500 dark:text-slate-500 mt-2">
+                                <p className="text-xs text-zinc-500 dark:text-zinc-500 mt-2">
                                   Đăng nhập:{" "}
                                   {new Date(
                                     session.createdAt,
@@ -572,7 +572,7 @@ export default function Settings() {
                 {/* Blocked Users Tab */}
                 {activeTab === "blocked" && (
                   <div className="space-y-4">
-                    <h2 className="text-lg font-semibold text-slate-900 dark:text-white mb-6 flex items-center gap-2">
+                    <h2 className="text-lg font-semibold text-zinc-900 dark:text-white mb-6 flex items-center gap-2">
                       <AlertCircle size={20} />
                       {t("settings.blocked")}
                     </h2>
@@ -587,16 +587,16 @@ export default function Settings() {
                       <div className="flex justify-center py-8">
                         <Loader2
                           size={24}
-                          className="text-indigo-600 dark:text-indigo-400 animate-spin"
+                          className="text-emerald-600 dark:text-emerald-400 animate-spin"
                         />
                       </div>
                     ) : blockedUsers.length === 0 ? (
                       <div className="card-glass rounded-xl p-12 flex flex-col items-center justify-center text-center">
                         <Users
                           size={48}
-                          className="text-slate-400 dark:text-slate-500 mb-3"
+                          className="text-zinc-400 dark:text-zinc-500 mb-3"
                         />
-                        <p className="text-slate-600 dark:text-slate-400">
+                        <p className="text-zinc-600 dark:text-zinc-400">
                           {t("profile.noFollowers")}
                         </p>
                       </div>
@@ -615,7 +615,7 @@ export default function Settings() {
                                   className="w-10 h-10 rounded-full object-cover shrink-0 border border-white/40 dark:border-white/10"
                                 />
                               ) : (
-                                <div className="w-10 h-10 rounded-full bg-indigo-100/60 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 flex items-center justify-center font-bold text-sm shrink-0">
+                                <div className="w-10 h-10 rounded-full bg-emerald-100/60 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-bold text-sm shrink-0">
                                   {(
                                     blockedUser.displayName ||
                                     blockedUser.username ||
@@ -626,11 +626,11 @@ export default function Settings() {
                                 </div>
                               )}
                               <div className="flex-1 min-w-0">
-                                <p className="font-medium text-slate-900 dark:text-white truncate">
+                                <p className="font-medium text-zinc-900 dark:text-white truncate">
                                   {blockedUser.displayName ||
                                     blockedUser.username}
                                 </p>
-                                <p className="text-xs text-slate-600 dark:text-slate-400 truncate">
+                                <p className="text-xs text-zinc-600 dark:text-zinc-400 truncate">
                                   @{blockedUser.username}
                                 </p>
                               </div>
@@ -651,11 +651,11 @@ export default function Settings() {
                 {/* Password Tab */}
                 {activeTab === "password" && (
                   <div className="space-y-4">
-                    <h2 className="text-lg font-semibold text-slate-900 dark:text-white mb-6 flex items-center gap-2">
+                    <h2 className="text-lg font-semibold text-zinc-900 dark:text-white mb-6 flex items-center gap-2">
                       <Lock size={20} />
                       {t("auth.changePassword")}
                     </h2>
-                    <p className="text-sm text-slate-600 dark:text-slate-400 mb-4">
+                    <p className="text-sm text-zinc-600 dark:text-zinc-400 mb-4">
                       Vì lý do bảo mật, bạn sẽ cần đăng nhập lại sau khi thay
                       đổi.
                     </p>
@@ -674,7 +674,7 @@ export default function Settings() {
                     <div className="space-y-4">
                       {/* Current Password */}
                       <div className="relative">
-                        <label className="block text-sm font-medium text-slate-900 dark:text-white mb-1.5">
+                        <label className="block text-sm font-medium text-zinc-900 dark:text-white mb-1.5">
                           {t("auth.password")}
                         </label>
                         <div className="relative">
@@ -682,7 +682,7 @@ export default function Settings() {
                             type={showPasswords.current ? "text" : "password"}
                             value={currentPassword}
                             onChange={(e) => setCurrentPassword(e.target.value)}
-                            className="w-full px-4 py-2.5 bg-white/50 dark:bg-white/5 rounded-xl border border-white/30 dark:border-white/10 text-slate-900 dark:text-white placeholder:text-slate-500 dark:placeholder:text-slate-400 focus:outline-none focus:border-indigo-400/60 focus:ring-1 focus:ring-indigo-400/60 transition-all pr-10"
+                            className="w-full px-4 py-2.5 bg-white/50 dark:bg-white/5 rounded-xl border border-white/30 dark:border-white/10 text-zinc-900 dark:text-white placeholder:text-zinc-500 dark:placeholder:text-zinc-400 focus:outline-none focus:border-emerald-400/60 focus:ring-1 focus:ring-emerald-400/60 transition-all pr-10"
                           />
                           <button
                             type="button"
@@ -692,7 +692,7 @@ export default function Settings() {
                                 current: !showPasswords.current,
                               })
                             }
-                            className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"
+                            className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300"
                           >
                             {showPasswords.current ? (
                               <EyeOff size={18} />
@@ -705,7 +705,7 @@ export default function Settings() {
 
                       {/* New Password */}
                       <div className="relative">
-                        <label className="block text-sm font-medium text-slate-900 dark:text-white mb-1.5">
+                        <label className="block text-sm font-medium text-zinc-900 dark:text-white mb-1.5">
                           {t("auth.password")}
                         </label>
                         <div className="relative">
@@ -713,7 +713,7 @@ export default function Settings() {
                             type={showPasswords.new ? "text" : "password"}
                             value={newPassword}
                             onChange={(e) => setNewPassword(e.target.value)}
-                            className="w-full px-4 py-2.5 bg-white/50 dark:bg-white/5 rounded-xl border border-white/30 dark:border-white/10 text-slate-900 dark:text-white placeholder:text-slate-500 dark:placeholder:text-slate-400 focus:outline-none focus:border-indigo-400/60 focus:ring-1 focus:ring-indigo-400/60 transition-all pr-10"
+                            className="w-full px-4 py-2.5 bg-white/50 dark:bg-white/5 rounded-xl border border-white/30 dark:border-white/10 text-zinc-900 dark:text-white placeholder:text-zinc-500 dark:placeholder:text-zinc-400 focus:outline-none focus:border-emerald-400/60 focus:ring-1 focus:ring-emerald-400/60 transition-all pr-10"
                           />
                           <button
                             type="button"
@@ -723,7 +723,7 @@ export default function Settings() {
                                 new: !showPasswords.new,
                               })
                             }
-                            className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"
+                            className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300"
                           >
                             {showPasswords.new ? (
                               <EyeOff size={18} />
@@ -736,7 +736,7 @@ export default function Settings() {
 
                       {/* Confirm Password */}
                       <div className="relative">
-                        <label className="block text-sm font-medium text-slate-900 dark:text-white mb-1.5">
+                        <label className="block text-sm font-medium text-zinc-900 dark:text-white mb-1.5">
                           {t("auth.confirmPassword")}
                         </label>
                         <div className="relative">
@@ -744,7 +744,7 @@ export default function Settings() {
                             type={showPasswords.confirm ? "text" : "password"}
                             value={confirmPassword}
                             onChange={(e) => setConfirmPassword(e.target.value)}
-                            className="w-full px-4 py-2.5 bg-white/50 dark:bg-white/5 rounded-xl border border-white/30 dark:border-white/10 text-slate-900 dark:text-white placeholder:text-slate-500 dark:placeholder:text-slate-400 focus:outline-none focus:border-indigo-400/60 focus:ring-1 focus:ring-indigo-400/60 transition-all pr-10"
+                            className="w-full px-4 py-2.5 bg-white/50 dark:bg-white/5 rounded-xl border border-white/30 dark:border-white/10 text-zinc-900 dark:text-white placeholder:text-zinc-500 dark:placeholder:text-zinc-400 focus:outline-none focus:border-emerald-400/60 focus:ring-1 focus:ring-emerald-400/60 transition-all pr-10"
                           />
                           <button
                             type="button"
@@ -754,7 +754,7 @@ export default function Settings() {
                                 confirm: !showPasswords.confirm,
                               })
                             }
-                            className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"
+                            className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300"
                           >
                             {showPasswords.confirm ? (
                               <EyeOff size={18} />
@@ -769,7 +769,7 @@ export default function Settings() {
                     <button
                       onClick={handlePasswordChange}
                       disabled={passwordLoading}
-                      className="w-full py-2.5 bg-gradient-to-r from-indigo-600 to-purple-600 text-white rounded-xl hover:shadow-lg hover:shadow-indigo-500/50 disabled:opacity-50 font-medium transition-all flex items-center justify-center gap-2"
+                      className="w-full py-2.5 bg-gradient-to-r from-emerald-600 to-teal-600 text-white rounded-xl hover:shadow-lg hover:shadow-emerald-500/50 disabled:opacity-50 font-medium transition-all flex items-center justify-center gap-2"
                     >
                       {passwordLoading ? (
                         <>

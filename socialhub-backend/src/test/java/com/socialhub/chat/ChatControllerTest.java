@@ -11,7 +11,9 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -171,6 +173,111 @@ class ChatControllerTest extends AbstractApiTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(body)))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @DisplayName("POST /conversations/group — 400 for embedded base64 group avatar URL")
+    void createGroup_400_dataAvatarUrl() throws Exception {
+        Map<String, Object> body = Map.of(
+                "groupName", "Invalid Group",
+                "groupAvatarUrl", "data:image/png;base64,AAAA",
+                "memberIds", List.of(pairB.user().getId(), pairC.user().getId())
+        );
+
+        mockMvc.perform(post("/api/conversations/group")
+                        .header("Authorization", "Bearer " + pairA.token())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(body)))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @DisplayName("POST /conversations/group — 400 for oversized group avatar URL")
+    void createGroup_400_oversizedAvatarUrl() throws Exception {
+        Map<String, Object> body = Map.of(
+                "groupName", "Invalid Group",
+                "groupAvatarUrl", "x".repeat(600),
+                "memberIds", List.of(pairB.user().getId(), pairC.user().getId())
+        );
+
+        mockMvc.perform(post("/api/conversations/group")
+                        .header("Authorization", "Bearer " + pairA.token())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(body)))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @DisplayName("PUT /conversations/{id} — 400 for oversized group avatar URL")
+    void updateGroup_400_oversizedAvatarUrl() throws Exception {
+        mockMvc.perform(put("/api/conversations/" + conv.getId())
+                        .header("Authorization", "Bearer " + pairA.token())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("groupAvatarUrl", "x".repeat(600)))))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @DisplayName("POST /conversations/{id}/avatar — stores valid images under /uploads/images")
+    void uploadGroupAvatar_validImage_usesImageStorage() throws Exception {
+        Conversation group = conversationRepository.save(Conversation.builder()
+                .participantIds(new ArrayList<>(Arrays.asList(pairA.user().getId(), pairB.user().getId())))
+                .adminIds(new ArrayList<>(List.of(pairA.user().getId())))
+                .isGroup(true)
+                .groupName("Avatar Test")
+                .createdAt(Instant.now())
+                .build());
+
+        String url = null;
+        try {
+            var result = mockMvc.perform(multipart("/api/conversations/" + group.getId() + "/avatar")
+                            .file(new MockMultipartFile(
+                                    "avatar", "group.jpg", "image/jpeg", validJpegBytes()))
+                            .header("Authorization", "Bearer " + pairA.token()))
+                    .andExpect(status().isOk())
+                    .andReturn();
+
+            url = objectMapper.readTree(result.getResponse().getContentAsString())
+                    .path("data").asText();
+            org.junit.jupiter.api.Assertions.assertTrue(url.startsWith("/uploads/images/"));
+        } finally {
+            if (url != null && url.startsWith("/uploads/images/")) {
+                java.nio.file.Files.deleteIfExists(java.nio.file.Paths.get(
+                        "uploads", "images", url.substring(url.lastIndexOf('/') + 1)));
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("POST /conversations/{id}/avatar — rejects SVG renamed to .jpg")
+    void uploadGroupAvatar_svgRenamedJpg_400() throws Exception {
+        Conversation group = conversationRepository.save(Conversation.builder()
+                .participantIds(new ArrayList<>(Arrays.asList(pairA.user().getId(), pairB.user().getId())))
+                .adminIds(new ArrayList<>(List.of(pairA.user().getId())))
+                .isGroup(true)
+                .groupName("Avatar Test")
+                .createdAt(Instant.now())
+                .build());
+        byte[] svg = "<svg xmlns=\"http://www.w3.org/2000/svg\"><rect/></svg>"
+                .getBytes(StandardCharsets.UTF_8);
+
+        mockMvc.perform(multipart("/api/conversations/" + group.getId() + "/avatar")
+                        .file(new MockMultipartFile("avatar", "group.jpg", "image/jpeg", svg))
+                        .header("Authorization", "Bearer " + pairA.token()))
+                .andExpect(status().isBadRequest());
+    }
+
+    private byte[] validJpegBytes() {
+        return new byte[]{
+                (byte) 0xFF, (byte) 0xD8,
+                (byte) 0xFF, (byte) 0xE0,
+                0x00, 0x10,
+                0x4A, 0x46, 0x49, 0x46, 0x00,
+                0x01, 0x01, 0x00,
+                0x00, 0x01, 0x00, 0x01,
+                0x00, 0x00,
+                (byte) 0xFF, (byte) 0xD9
+        };
     }
 
     @Test

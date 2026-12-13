@@ -244,16 +244,16 @@ export default function Sidebar({ user, navigate, location }) {
           to="/"
           className="flex items-center gap-3 px-3 py-2 cursor-pointer hover:opacity-80 transition-opacity"
         >
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-purple-500 flex items-center justify-center text-white shadow-lg shadow-indigo-500/30 flex-shrink-0">
+          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-500 flex items-center justify-center text-white shadow-lg shadow-emerald-500/30 flex-shrink-0">
             <span className="material-symbols-outlined fill-icon text-white">
               hub
             </span>
           </div>
           <div>
-            <span className="text-lg font-bold text-slate-900 dark:text-slate-100 block leading-tight tracking-tight">
+            <span className="text-lg font-bold text-zinc-900 dark:text-zinc-100 block leading-tight tracking-tight">
               SocialHub
             </span>
-            <span className="text-xs font-semibold text-slate-600 dark:text-slate-400 block leading-none">
+            <span className="text-xs font-semibold text-zinc-600 dark:text-zinc-400 block leading-none">
               {t("common.tagline")}
             </span>
           </div>
@@ -261,7 +261,7 @@ export default function Sidebar({ user, navigate, location }) {
 
         {/* Search bar */}
         <form onSubmit={handleSearch} className="relative">
-          <span className="absolute left-3 top-1/2 -translate-y-1/2 material-symbols-outlined text-slate-500 dark:text-slate-400 text-[18px]">
+          <span className="absolute left-3 top-1/2 -translate-y-1/2 material-symbols-outlined text-zinc-500 dark:text-zinc-400 text-[18px]">
             search
           </span>
           <input
@@ -269,7 +269,7 @@ export default function Sidebar({ user, navigate, location }) {
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
             placeholder={t("common.searchPlaceholder")}
-            className="w-full pl-9 pr-3 py-2.5 bg-white/50 dark:bg-white/5 backdrop-blur-md rounded-xl text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-500 dark:placeholder:text-slate-400 outline-none focus:ring-2 focus:ring-indigo-400/60 border border-white/40 dark:border-white/10 transition-all"
+            className="w-full pl-9 pr-3 py-2.5 bg-white/50 dark:bg-white/5 backdrop-blur-md rounded-xl text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-500 dark:placeholder:text-zinc-400 outline-none focus:ring-2 focus:ring-emerald-400/60 border border-white/40 dark:border-white/10 transition-all"
           />
         </form>
 
@@ -282,8 +282,8 @@ export default function Sidebar({ user, navigate, location }) {
               className={cn(
                 "flex items-center justify-between px-4 py-3 rounded-xl font-medium transition-all duration-150 active:scale-[0.98]",
                 isActive(item.path)
-                  ? "bg-gradient-to-r from-indigo-500 to-purple-500 text-white font-semibold shadow-lg shadow-indigo-500/25"
-                  : "text-slate-700 dark:text-slate-300 hover:bg-white/50 dark:hover:bg-white/10 hover:text-slate-900 dark:hover:text-white",
+                  ? "bg-gradient-to-r from-emerald-500 to-teal-500 text-white font-semibold shadow-lg shadow-emerald-500/25"
+                  : "text-zinc-700 dark:text-zinc-300 hover:bg-white/50 dark:hover:bg-white/10 hover:text-zinc-900 dark:hover:text-white",
               )}
             >
               <div className="flex items-center gap-3">
@@ -321,15 +321,15 @@ export default function Sidebar({ user, navigate, location }) {
                 size="md"
               />
               <div className="truncate min-w-0">
-                <p className="text-sm font-semibold leading-tight text-slate-900 dark:text-slate-100 truncate">
+                <p className="text-sm font-semibold leading-tight text-zinc-900 dark:text-zinc-100 truncate">
                   {user?.displayName || "User"}
                 </p>
-                <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                <p className="text-xs text-zinc-500 dark:text-zinc-400 truncate">
                   @{user?.username || "user"}
                 </p>
               </div>
             </div>
-            <span className="ml-1 text-slate-600 dark:text-slate-400">⋮</span>
+            <span className="ml-1 text-zinc-600 dark:text-zinc-400">⋮</span>
           </div>
         </div>
 
@@ -351,9 +351,9 @@ export default function Sidebar({ user, navigate, location }) {
             >
               <button
                 onClick={handleSwitchAccount}
-                className="flex items-center gap-2.5 px-3 py-2 text-sm font-medium text-slate-700 dark:text-slate-300 hover:bg-white/50 dark:hover:bg-white/10 rounded-lg transition-colors"
+                className="flex items-center gap-2.5 px-3 py-2 text-sm font-medium text-zinc-700 dark:text-zinc-300 hover:bg-white/50 dark:hover:bg-white/10 rounded-lg transition-colors"
               >
-                <span className="material-symbols-outlined text-slate-600 dark:text-slate-400">
+                <span className="material-symbols-outlined text-zinc-600 dark:text-zinc-400">
                   switch_account
                 </span>
                 <span>{t("auth.switchAccount")}</span>
@@ -387,7 +387,7 @@ export default function Sidebar({ user, navigate, location }) {
                 className={cn(
                   "flex items-center gap-3 p-3 rounded-xl cursor-pointer transition-all",
                   account.id === user?.id
-                    ? "bg-indigo-500/15 border-2 border-indigo-500"
+                    ? "bg-emerald-500/15 border-2 border-emerald-500"
                     : "hover:bg-white/50 dark:hover:bg-white/10 border-2 border-transparent",
                 )}
               >
@@ -397,22 +397,22 @@ export default function Sidebar({ user, navigate, location }) {
                   size="lg"
                 />
                 <div className="flex-1 min-w-0">
-                  <p className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">
+                  <p className="text-sm font-semibold text-zinc-900 dark:text-zinc-100 truncate">
                     {account.displayName}
                   </p>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                  <p className="text-xs text-zinc-500 dark:text-zinc-400 truncate">
                     @{account.username}
                   </p>
                 </div>
                 {account.id === user?.id && (
-                  <span className="text-xs font-medium text-indigo-600 dark:text-indigo-400 bg-indigo-500/15 px-2 py-1 rounded-md">
+                  <span className="text-xs font-medium text-emerald-600 dark:text-emerald-400 bg-emerald-500/15 px-2 py-1 rounded-md">
                     {t("auth.currentlyUsing")}
                   </span>
                 )}
                 {account.id !== user?.id && (
                   <button
                     onClick={(e) => handleRemoveAccount(account.id, e)}
-                    className="p-1.5 text-slate-400 hover:text-red-500 hover:bg-red-500/10 rounded-full transition-colors"
+                    className="p-1.5 text-zinc-400 hover:text-red-500 hover:bg-red-500/10 rounded-full transition-colors"
                     title={t("common.delete")}
                   >
                     <X size={18} />
@@ -424,7 +424,7 @@ export default function Sidebar({ user, navigate, location }) {
           {/* Add New Account Button */}
           <button
             onClick={handleAddNewAccount}
-            className="w-full mt-4 flex items-center justify-center gap-2 p-3 border-2 border-dashed border-slate-300/60 dark:border-white/20 rounded-xl hover:border-indigo-500 hover:bg-indigo-500/10 transition-all text-slate-600 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400"
+            className="w-full mt-4 flex items-center justify-center gap-2 p-3 border-2 border-dashed border-zinc-300/60 dark:border-white/20 rounded-xl hover:border-emerald-500 hover:bg-emerald-500/10 transition-all text-zinc-600 dark:text-zinc-400 hover:text-emerald-600 dark:hover:text-emerald-400"
           >
             <Plus size={18} />
             <span className="font-medium">{t("auth.addNewAccount")}</span>

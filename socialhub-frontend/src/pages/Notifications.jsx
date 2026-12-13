@@ -7,6 +7,7 @@ import {
   AtSign, Mail, CheckCheck, RefreshCw, AlertCircle
 } from 'lucide-react'
 import notificationService from '../services/notificationService'
+import Avatar from '../components/ui/Avatar'
 
 function isToday(ts) {
   if (!ts) return false
@@ -16,23 +17,6 @@ function isToday(ts) {
     d.getFullYear() === now.getFullYear() &&
     d.getMonth() === now.getMonth() &&
     d.getDate() === now.getDate()
-  )
-}
-
-function Avatar({ src, name }) {
-  const initials = (name || 'U')
-    .split(' ')
-    .map(w => w[0])
-    .join('')
-    .slice(0, 2)
-    .toUpperCase()
-
-  return src ? (
-    <img src={src} alt={name} className="w-10 h-10 rounded-full object-cover shrink-0 border border-white/40 dark:border-white/10" />
-  ) : (
-    <div className="w-10 h-10 rounded-full bg-gradient-to-br from-indigo-500 to-purple-600 text-white flex items-center justify-center font-bold text-sm shrink-0">
-      {initials}
-    </div>
   )
 }
 
@@ -58,20 +42,20 @@ function NotificationItem({ notif, onRead, navigate, t }) {
     },
     COMMENT: {
       Icon: MessageCircle,
-      color: 'text-sky-500',
-      bg: 'bg-sky-100 dark:bg-sky-900/40',
+      color: 'text-teal-500',
+      bg: 'bg-teal-100 dark:bg-teal-900/40',
       label: t('notifications.commentedPost'),
     },
     FOLLOW: {
       Icon: UserPlus,
-      color: 'text-indigo-500',
-      bg: 'bg-indigo-100 dark:bg-indigo-900/40',
+      color: 'text-emerald-500',
+      bg: 'bg-emerald-100 dark:bg-emerald-900/40',
       label: t('notifications.followedYou'),
     },
     MENTION: {
       Icon: AtSign,
-      color: 'text-purple-500',
-      bg: 'bg-purple-100 dark:bg-purple-900/40',
+      color: 'text-teal-500',
+      bg: 'bg-teal-100 dark:bg-teal-900/40',
       label: t('notifications.mentionedYou'),
     },
     MESSAGE: {
@@ -105,36 +89,36 @@ function NotificationItem({ notif, onRead, navigate, t }) {
     <div
       onClick={handleClick}
       className={`flex items-start gap-3 px-4 md:px-6 py-4 cursor-pointer transition-colors border-b border-white/20 dark:border-white/10 last:border-b-0 hover:bg-white/50 dark:hover:bg-white/10 ${
-        !notif.isRead ? 'bg-indigo-50/60 dark:bg-indigo-950/30' : ''
+        !notif.isRead ? 'bg-emerald-50/60 dark:bg-emerald-950/30' : ''
       }`}
     >
       {/* Actor avatar + type icon */}
       <div className="relative shrink-0 mt-0.5">
         <Avatar src={notif.actorAvatarUrl} name={notif.actorDisplayName} />
-        <span className={`absolute -bottom-1 -right-1 w-5 h-5 rounded-full ${meta.bg} flex items-center justify-center ring-2 ring-white/70 dark:ring-slate-900`}>
+        <span className={`absolute -bottom-1 -right-1 w-5 h-5 rounded-full ${meta.bg} flex items-center justify-center ring-2 ring-white/70 dark:ring-zinc-900`}>
           <TypeIcon size={11} className={meta.color} />
         </span>
       </div>
 
       {/* Text */}
       <div className="flex-1 min-w-0">
-        <p className="text-sm text-slate-900 dark:text-slate-100 leading-snug">
+        <p className="text-sm text-zinc-900 dark:text-zinc-100 leading-snug">
           <span className="font-semibold">
             {notif.actorDisplayName || notif.actorUsername || t('notifications.someone')}
           </span>{' '}
-          <span className="text-slate-700 dark:text-slate-300">{meta.label}</span>
+          <span className="text-zinc-700 dark:text-zinc-300">{meta.label}</span>
         </p>
         {notif.postContentPreview && (
-          <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5 truncate">
+          <p className="text-xs text-zinc-600 dark:text-zinc-400 mt-0.5 truncate">
             &quot;{notif.postContentPreview}&quot;
           </p>
         )}
-        <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">{formatTime(notif.createdAt)}</p>
+        <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">{formatTime(notif.createdAt)}</p>
       </div>
 
       {/* Unread dot */}
       {!notif.isRead && (
-        <div className="w-2.5 h-2.5 rounded-full bg-gradient-to-r from-indigo-500 to-purple-500 shrink-0 mt-1.5 shadow-sm" />
+        <div className="w-2.5 h-2.5 rounded-full bg-gradient-to-r from-emerald-500 to-teal-500 shrink-0 mt-1.5 shadow-sm" />
       )}
     </div>
   )
@@ -143,10 +127,10 @@ function NotificationItem({ notif, onRead, navigate, t }) {
 function SkeletonRow() {
   return (
     <div className="flex items-center gap-3 px-4 py-4 border-b border-white/20 dark:border-white/10 last:border-b-0 animate-pulse">
-      <div className="w-10 h-10 rounded-full bg-slate-200/80 dark:bg-slate-700/60 shrink-0" />
+      <div className="w-10 h-10 rounded-full bg-zinc-200/80 dark:bg-zinc-700/60 shrink-0" />
       <div className="flex-1 space-y-2">
-        <div className="h-3 bg-slate-200/80 dark:bg-slate-700/60 rounded w-3/4" />
-        <div className="h-3 bg-slate-200/80 dark:bg-slate-700/60 rounded w-1/2" />
+        <div className="h-3 bg-zinc-200/80 dark:bg-zinc-700/60 rounded w-3/4" />
+        <div className="h-3 bg-zinc-200/80 dark:bg-zinc-700/60 rounded w-1/2" />
       </div>
     </div>
   )
@@ -228,18 +212,18 @@ export default function Notifications() {
   }, [displayed])
 
   return (
-    <section className="w-full max-w-4xl mx-auto min-h-screen pb-24 px-3 sm:px-4 flex flex-col">
+    <section className="w-full max-w-4xl mx-auto h-full min-h-0 pb-24 px-3 sm:px-4 flex flex-col">
       {/* Sticky Glass Header */}
       <header className="sticky top-0 z-20 mb-5 rounded-2xl bg-white/60 dark:bg-white/5 backdrop-blur-xl border border-white/40 dark:border-white/10 shadow-lg shadow-black/5 px-4 md:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-purple-600 text-white flex items-center justify-center shadow">
+          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white flex items-center justify-center shadow">
             <Bell size={18} />
           </div>
-          <h1 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-slate-100">
+          <h1 className="text-lg sm:text-xl font-bold text-zinc-900 dark:text-zinc-100">
             {t('notifications.title')}
           </h1>
           {unreadCount > 0 && (
-            <span className="px-2 py-0.5 bg-gradient-to-r from-indigo-600 to-purple-600 text-white text-xs font-bold rounded-full shadow-sm">
+            <span className="px-2 py-0.5 bg-gradient-to-r from-emerald-600 to-teal-600 text-white text-xs font-bold rounded-full shadow-sm">
               {unreadCount > 99 ? '99+' : unreadCount}
             </span>
           )}
@@ -254,8 +238,8 @@ export default function Notifications() {
                 onClick={() => setFilter(f)}
                 className={`px-3 py-1.5 rounded-lg font-semibold transition-all ${
                   filter === f
-                    ? 'bg-gradient-to-r from-indigo-600 to-purple-600 text-white shadow-sm'
-                    : 'text-slate-700 dark:text-slate-300 hover:bg-white/40 dark:hover:bg-white/10'
+                    ? 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-sm'
+                    : 'text-zinc-700 dark:text-zinc-300 hover:bg-white/40 dark:hover:bg-white/10'
                 }`}
               >
                 {f === 'all' ? t('notifications.all') : t('notifications.unread')}
@@ -266,7 +250,7 @@ export default function Notifications() {
           {unreadCount > 0 && (
             <button
               onClick={handleMarkAllRead}
-              className="px-3 py-1.5 rounded-xl bg-white/50 dark:bg-white/10 hover:bg-white/80 dark:hover:bg-white/20 border border-white/30 dark:border-white/10 text-xs text-indigo-600 dark:text-indigo-300 font-semibold flex items-center gap-1.5 transition-colors"
+              className="px-3 py-1.5 rounded-xl bg-white/50 dark:bg-white/10 hover:bg-white/80 dark:hover:bg-white/20 border border-white/30 dark:border-white/10 text-xs text-emerald-600 dark:text-emerald-300 font-semibold flex items-center gap-1.5 transition-colors"
             >
               <CheckCheck size={15} />
               <span>{t('notifications.markAllRead')}</span>
@@ -275,7 +259,7 @@ export default function Notifications() {
 
           <button
             onClick={() => load(0)}
-            className="p-2 text-slate-700 dark:text-slate-300 hover:bg-white/50 dark:hover:bg-white/10 transition-colors rounded-xl"
+            className="p-2 text-zinc-700 dark:text-zinc-300 hover:bg-white/50 dark:hover:bg-white/10 transition-colors rounded-xl"
             title={t('messages.retry')}
           >
             <RefreshCw size={18} className={loading ? 'animate-spin' : ''} />
@@ -302,7 +286,7 @@ export default function Notifications() {
             <p className="text-sm text-rose-700 dark:text-rose-300 font-medium">{error}</p>
             <button
               onClick={() => load(0)}
-              className="px-4 py-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 text-white text-xs font-semibold hover:scale-[1.02] transition-transform"
+              className="px-4 py-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 text-white text-xs font-semibold hover:scale-[1.02] transition-transform"
             >
               {t('messages.retry')}
             </button>
@@ -311,13 +295,13 @@ export default function Notifications() {
 
         {!loading && !error && displayed.length === 0 && (
           <div className="glass flex flex-col items-center justify-center py-20 text-center px-6">
-            <div className="w-16 h-16 rounded-2xl bg-indigo-100/80 dark:bg-indigo-900/40 flex items-center justify-center text-indigo-600 dark:text-indigo-300 mb-3">
+            <div className="w-16 h-16 rounded-2xl bg-emerald-100/80 dark:bg-emerald-900/40 flex items-center justify-center text-emerald-600 dark:text-emerald-300 mb-3">
               <BellOff size={30} />
             </div>
-            <p className="font-bold text-slate-900 dark:text-slate-100 mb-1">
+            <p className="font-bold text-zinc-900 dark:text-zinc-100 mb-1">
               {filter === 'unread' ? t('notifications.emptyUnread') : t('notifications.emptyAll')}
             </p>
-            <p className="text-xs text-slate-600 dark:text-slate-400 max-w-xs">
+            <p className="text-xs text-zinc-600 dark:text-zinc-400 max-w-xs">
               {t('notifications.emptyDesc')}
             </p>
           </div>
@@ -326,7 +310,7 @@ export default function Notifications() {
         {/* Group: Today */}
         {!loading && !error && todayItems.length > 0 && (
           <div className="space-y-2">
-            <h2 className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 px-2">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-zinc-600 dark:text-zinc-300 px-2">
               {t('notifications.today')}
             </h2>
             <div className="card-glass rounded-2xl overflow-hidden">
@@ -346,7 +330,7 @@ export default function Notifications() {
         {/* Group: Earlier */}
         {!loading && !error && earlierItems.length > 0 && (
           <div className="space-y-2">
-            <h2 className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 px-2">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-zinc-600 dark:text-zinc-300 px-2">
               {t('notifications.earlier')}
             </h2>
             <div className="card-glass rounded-2xl overflow-hidden">
@@ -368,7 +352,7 @@ export default function Notifications() {
             <button
               onClick={() => load(page + 1, false)}
               disabled={loadingMore}
-              className="px-6 py-2.5 text-sm font-semibold text-white bg-gradient-to-r from-indigo-600 to-purple-600 rounded-xl hover:scale-[1.02] hover:shadow-lg disabled:opacity-50 transition-all"
+              className="px-6 py-2.5 text-sm font-semibold text-white bg-gradient-to-r from-emerald-600 to-teal-600 rounded-xl hover:scale-[1.02] hover:shadow-lg disabled:opacity-50 transition-all"
             >
               {loadingMore ? t('notifications.loadingMore') : t('notifications.loadMore')}
             </button>

@@ -16,7 +16,7 @@ export default function MainLayout() {
     return (
       <div className="w-full h-dvh flex items-center justify-center">
         <BackgroundLayer />
-        <div className="w-8 h-8 border-4 border-indigo-300 dark:border-indigo-700 border-t-indigo-600 dark:border-t-indigo-400 rounded-full animate-spin" />
+        <div className="w-8 h-8 border-4 border-emerald-300 dark:border-emerald-700 border-t-emerald-600 dark:border-t-emerald-400 rounded-full animate-spin" />
       </div>
     );
   }

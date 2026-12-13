@@ -8,13 +8,12 @@
   body {
     @apply bg-surface text-on-surface font-body-md min-h-screen antialiased;
     font-family: "Inter", sans-serif;
-    /* Nền gradient đậm hơn để glass thấy rõ ở chế độ sáng */
-    background: linear-gradient(135deg, #c7d2fe 0%, #fbcfe8 45%, #bae6fd 100%);
+    background-color: theme("colors.zinc.50");
     background-attachment: fixed;
   }
 
   .dark body {
-    background: linear-gradient(160deg, #020617 0%, #1e1b4b 50%, #2e1065 100%);
+    background-color: theme("colors.zinc.950");
     background-attachment: fixed;
   }
 
@@ -28,22 +27,22 @@
 @layer components {
   /* Card kính */
   .glass {
-    @apply bg-white/60 dark:bg-white/5 backdrop-blur-xl border border-white/30 dark:border-white/10 shadow-lg shadow-black/5 rounded-2xl;
+    @apply bg-white/75 dark:bg-zinc-900/60 backdrop-blur-xl border border-zinc-200/70 dark:border-zinc-800/80 shadow-sm shadow-zinc-950/5 rounded-2xl;
   }
 
   /* Card bán trong suốt KHÔNG blur (dùng cho PostCard — tránh chồng blur) */
   .card-glass {
-    @apply bg-white/60 dark:bg-white/[0.07] border border-white/40 dark:border-white/10 shadow-lg shadow-black/5 rounded-2xl;
+    @apply bg-white/80 dark:bg-zinc-900/75 border border-zinc-200/70 dark:border-zinc-800/80 shadow-sm shadow-zinc-950/5 rounded-2xl;
   }
 
   /* Panel kính nổi (header/sidebar) — blur mạnh hơn, bo 3xl */
   .glass-strong {
-    @apply bg-white/55 dark:bg-white/[0.06] backdrop-blur-2xl border border-white/40 dark:border-white/10 shadow-xl shadow-black/5 rounded-3xl;
+    @apply bg-white/80 dark:bg-zinc-900/70 backdrop-blur-2xl border border-zinc-200/70 dark:border-zinc-800/80 shadow-lg shadow-zinc-950/5 rounded-3xl;
   }
 
   /* Lớp phủ modal */
   .glass-overlay {
-    @apply backdrop-blur-md bg-black/30;
+    @apply backdrop-blur-md bg-zinc-950/40;
   }
 
   /* Blob trang trí */
@@ -103,23 +102,23 @@
   }
 
   .btn-primary {
-    @apply px-4 py-2 rounded-full bg-primary text-on-primary font-semibold hover:bg-primary-container transition-colors;
+    @apply px-4 py-2 rounded-xl bg-emerald-600 dark:bg-emerald-500 text-white dark:text-zinc-950 font-semibold hover:bg-emerald-700 dark:hover:bg-emerald-400 transition-colors;
   }
 
   .btn-secondary {
-    @apply px-4 py-2 rounded-full bg-secondary text-on-secondary font-semibold hover:bg-secondary-container transition-colors;
+    @apply px-4 py-2 rounded-xl bg-teal-600 text-white font-semibold hover:bg-teal-700 transition-colors;
   }
 
   .btn-outline {
-    @apply px-4 py-2 rounded-full border border-outline text-on-surface hover:bg-surface-container transition-colors;
+    @apply px-4 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors;
   }
 
   .input-field {
-    @apply w-full px-4 py-2 rounded-xl bg-surface-container-low border border-outline-variant/30 text-body-md focus:outline-none focus:border-primary;
+    @apply w-full px-4 py-2 rounded-xl bg-white/60 dark:bg-zinc-900/50 border border-zinc-200/80 dark:border-zinc-800 text-zinc-900 dark:text-zinc-100 text-body-md focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500;
   }
 
   .post-card {
-    @apply p-5 bg-surface-container-lowest hover:bg-surface-bright/80 transition-colors;
+    @apply p-5 bg-white/80 dark:bg-zinc-900/75 border border-zinc-200/70 dark:border-zinc-800/80 rounded-2xl hover:bg-zinc-50 dark:hover:bg-zinc-900 transition-colors;
   }
 }
 

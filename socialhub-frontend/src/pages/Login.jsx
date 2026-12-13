@@ -114,19 +114,19 @@ export default function Login() {
         <div className="w-full max-w-md mx-auto">
           {/* Logo */}
           <div className="flex items-center gap-3 mb-8">
-            <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-[#4f46e5] to-[#7c3aed] flex items-center justify-center text-white shadow-md">
+            <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-emerald-600 to-teal-600 flex items-center justify-center text-white shadow-md">
               <span className="material-symbols-outlined text-[22px]">hub</span>
             </div>
             <div>
-              <p className="text-xl font-extrabold text-slate-900 dark:text-slate-100">SocialHub</p>
-              <p className="text-xs text-slate-600 dark:text-slate-400 uppercase tracking-wider font-semibold">{t('common.tagline')}</p>
+              <p className="text-xl font-extrabold text-zinc-900 dark:text-zinc-100">SocialHub</p>
+              <p className="text-xs text-zinc-600 dark:text-zinc-400 uppercase tracking-wider font-semibold">{t('common.tagline')}</p>
             </div>
           </div>
 
           {/* Heading */}
           <div className="mb-8">
-            <h1 className="text-3xl font-extrabold text-slate-900 mb-2">Kết nối bạn bè</h1>
-            <p className="text-slate-500 text-sm">Đăng nhập để tiếp tục chia sẻ khoảnh khắc với bạn bè</p>
+            <h1 className="text-3xl font-extrabold text-zinc-900 mb-2">Kết nối bạn bè</h1>
+            <p className="text-zinc-500 text-sm">Đăng nhập để tiếp tục chia sẻ khoảnh khắc với bạn bè</p>
           </div>
 
           {/* Error Alert */}
@@ -141,15 +141,15 @@ export default function Login() {
           <form onSubmit={handleLogin} className="space-y-4 mb-6">
             {/* Email/Username */}
             <div className="space-y-1.5">
-              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wide">Email hoặc Tên người dùng</label>
+              <label className="block text-xs font-bold text-zinc-700 uppercase tracking-wide">Email hoặc Tên người dùng</label>
               <div className="relative">
-                <span className="absolute left-3.5 top-1/2 -translate-y-1/2 material-symbols-outlined text-slate-400 text-[20px]">alternate_email</span>
+                <span className="absolute left-3.5 top-1/2 -translate-y-1/2 material-symbols-outlined text-zinc-400 text-[20px]">alternate_email</span>
                 <input
                   type="text"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="name@example.com hoặc @username"
-                  className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-white/50 dark:border-white/10 bg-white/60 dark:bg-white/5 focus:bg-white/90 dark:focus:bg-white/10 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-600/15 outline-none transition text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-500 dark:placeholder:text-slate-400"
+                  className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-white/50 dark:border-white/10 bg-white/60 dark:bg-white/5 focus:bg-white/90 dark:focus:bg-white/10 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/15 outline-none transition text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-500 dark:placeholder:text-zinc-400"
                   disabled={loading}
                   required
                 />
@@ -159,30 +159,30 @@ export default function Login() {
             {/* Password */}
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wide">Mật khẩu</label>
+                <label className="block text-xs font-bold text-zinc-700 uppercase tracking-wide">Mật khẩu</label>
                 <button
                   type="button"
-                  className="text-xs text-indigo-600 hover:text-indigo-800 font-semibold transition"
+                  className="text-xs text-emerald-600 hover:text-emerald-800 font-semibold transition"
                   onClick={() => navigate('/forgot-password')}
                 >
                   Quên mật khẩu?
                 </button>
               </div>
               <div className="relative">
-                <span className="absolute left-3.5 top-1/2 -translate-y-1/2 material-symbols-outlined text-slate-400 text-[20px]">key</span>
+                <span className="absolute left-3.5 top-1/2 -translate-y-1/2 material-symbols-outlined text-zinc-400 text-[20px]">key</span>
                 <input
                   type={showPassword ? 'text' : 'password'}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••••••"
-                  className="w-full pl-10 pr-11 py-2.5 rounded-xl border border-white/50 dark:border-white/10 bg-white/60 dark:bg-white/5 focus:bg-white/90 dark:focus:bg-white/10 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-600/15 outline-none transition text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-500 dark:placeholder:text-slate-400"
+                  className="w-full pl-10 pr-11 py-2.5 rounded-xl border border-white/50 dark:border-white/10 bg-white/60 dark:bg-white/5 focus:bg-white/90 dark:focus:bg-white/10 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/15 outline-none transition text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-500 dark:placeholder:text-zinc-400"
                   disabled={loading}
                   required
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition"
+                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-600 transition"
                 >
                   <span className="material-symbols-outlined text-[20px]">
                     {showPassword ? 'visibility_off' : 'visibility'}
@@ -194,8 +194,8 @@ export default function Login() {
             {/* Remember */}
             <div className="flex items-center pt-0.5">
               <label className="flex items-center gap-2 cursor-pointer select-none">
-                <input type="checkbox" defaultChecked className="w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500/30" />
-                <span className="text-xs font-medium text-slate-600">Ghi nhớ đăng nhập trên thiết bị này</span>
+                <input type="checkbox" defaultChecked className="w-4 h-4 rounded border-zinc-300 text-emerald-600 focus:ring-emerald-500/30" />
+                <span className="text-xs font-medium text-zinc-600">Ghi nhớ đăng nhập trên thiết bị này</span>
               </label>
             </div>
 
@@ -203,7 +203,7 @@ export default function Login() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full bg-gradient-to-r from-indigo-500 to-purple-500 hover:shadow-lg hover:shadow-indigo-500/25 disabled:opacity-50 text-white py-3 px-5 rounded-xl font-bold text-sm shadow-md flex items-center justify-center gap-2 transition-all mt-2"
+              className="w-full bg-gradient-to-r from-emerald-500 to-teal-500 hover:shadow-lg hover:shadow-emerald-500/25 disabled:opacity-50 text-white py-3 px-5 rounded-xl font-bold text-sm shadow-md flex items-center justify-center gap-2 transition-all mt-2"
             >
               <span>{loading ? 'Đang xác thực...' : 'Đăng nhập vào SocialHub'}</span>
               {!loading && <span className="material-symbols-outlined text-[18px]">arrow_forward</span>}
@@ -215,29 +215,29 @@ export default function Login() {
             <>
               <div className="relative mb-6">
                 <div className="absolute inset-0 flex items-center">
-                  <div className="w-full border-t border-slate-300/70"></div>
+                  <div className="w-full border-t border-zinc-300/70"></div>
                 </div>
                 <div className="relative flex justify-center">
-                  <span className="px-3 text-slate-500 dark:text-slate-400 text-xs font-medium">Hoặc tiếp tục với</span>
+                  <span className="px-3 text-zinc-500 dark:text-zinc-400 text-xs font-medium">Hoặc tiếp tục với</span>
                 </div>
               </div>
 
               <div className="mb-6">
                 <div ref={googleBtnRef} />
                 {googleLoading && (
-                  <p className="text-xs text-center text-slate-500 mt-2">Đang xác thực Google…</p>
+                  <p className="text-xs text-center text-zinc-500 mt-2">Đang xác thực Google…</p>
                 )}
               </div>
             </>
           )}
 
           {/* Switch to Register */}
-          <div className="text-center pt-3 border-t border-slate-300/70 dark:border-white/10">
-            <p className="text-xs text-slate-500">
+          <div className="text-center pt-3 border-t border-zinc-300/70 dark:border-white/10">
+            <p className="text-xs text-zinc-500">
               Chưa có tài khoản SocialHub?
               <button
                 onClick={() => navigate('/register')}
-                className="text-indigo-600 font-bold hover:underline ml-1"
+                className="text-emerald-600 font-bold hover:underline ml-1"
               >
                 Đăng ký ngay
               </button>
@@ -252,29 +252,29 @@ export default function Login() {
           {/* Illustration or Content */}
           <div className="rounded-3xl p-8 border border-white/40 dark:border-white/10 bg-white/50 dark:bg-white/5 backdrop-blur-xl shadow-lg shadow-black/5">
             <div className="space-y-6">
-              <div className="flex items-center justify-center w-16 h-16 rounded-2xl bg-gradient-to-br from-indigo-500 to-purple-500 text-white mx-auto">
+              <div className="flex items-center justify-center w-16 h-16 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-500 text-white mx-auto">
                 <span className="material-symbols-outlined text-4xl">people</span>
               </div>
 
               <div className="text-center space-y-3">
-                <h2 className="text-2xl font-bold text-slate-900">Kết nối bạn bè</h2>
-                <p className="text-slate-600 text-sm leading-relaxed">
+                <h2 className="text-2xl font-bold text-zinc-900">Kết nối bạn bè</h2>
+                <p className="text-zinc-600 text-sm leading-relaxed">
                   Không gian thu nhỏ ấm áp để trò chuyện, chia sẻ khoảnh khắc và giữ liên lạc cùng những người thân thiết mỗi ngày.
                 </p>
               </div>
 
               {/* Features */}
-              <div className="space-y-3 pt-4 border-t border-slate-200">
+              <div className="space-y-3 pt-4 border-t border-zinc-200">
                 {[
                   { icon: 'favorite', label: 'Chia sẻ khoảnh khắc' },
                   { icon: 'forum', label: 'Trò chuyện với bạn' },
                   { icon: 'bookmark', label: 'Lưu bài viết yêu thích' },
                 ].map((feature, idx) => (
                   <div key={idx} className="flex items-center gap-3">
-                    <div className="w-8 h-8 rounded-lg bg-indigo-100 flex items-center justify-center text-indigo-600">
+                    <div className="w-8 h-8 rounded-lg bg-emerald-100 flex items-center justify-center text-emerald-600">
                       <span className="material-symbols-outlined text-[18px]">{feature.icon}</span>
                     </div>
-                    <span className="text-sm font-medium text-slate-700">{feature.label}</span>
+                    <span className="text-sm font-medium text-zinc-700">{feature.label}</span>
                   </div>
                 ))}
               </div>

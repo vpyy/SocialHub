@@ -1,4 +1,5 @@
 import { cn } from '../../utils/cn'
+import { useState } from 'react'
 
 /**
  * Avatar dùng chung — tròn, viền glass.
@@ -19,8 +20,10 @@ export default function Avatar({
   name = '',
   size = 'md',
   className,
+  online = false,
   ...props
 }) {
+  const [failedSrc, setFailedSrc] = useState(null)
   const initials = (name || alt || '?')
     .trim()
     .split(/\s+/)
@@ -29,29 +32,34 @@ export default function Avatar({
     .join('')
     .toUpperCase()
 
+  const failed = Boolean(src) && failedSrc === src
+
   return (
-    <div
-      className={cn(
-        'relative rounded-full overflow-hidden flex-shrink-0',
-        'border border-white/50 dark:border-white/10',
-        'bg-gradient-to-br from-indigo-400 to-purple-400',
-        'flex items-center justify-center',
-        'text-white font-semibold select-none',
-        SIZES[size],
-        className
-      )}
-      title={name || alt}
-      {...props}
-    >
-      {src ? (
-        <img
-          src={src}
-          alt={alt || name}
-          className="w-full h-full object-cover"
-          onError={(e) => { e.currentTarget.style.display = 'none' }}
-        />
-      ) : (
-        <span>{initials}</span>
+    <div className="relative flex-shrink-0" title={name || alt} {...props}>
+      <div
+        className={cn(
+          'relative rounded-full overflow-hidden',
+          'border border-white/50 dark:border-white/10',
+          'bg-gradient-to-br from-emerald-400 to-teal-400',
+          'flex items-center justify-center',
+          'text-white font-semibold select-none',
+          SIZES[size],
+          className
+        )}
+      >
+        {src && !failed ? (
+          <img
+            src={src}
+            alt={alt || name}
+            className="w-full h-full object-cover"
+            onError={() => setFailedSrc(src)}
+          />
+        ) : (
+          <span>{initials}</span>
+        )}
+      </div>
+      {online && size !== 'xs' && (
+        <span className="absolute bottom-0 right-0 w-3 h-3 bg-green-500 rounded-full border-2 border-white" />
       )}
     </div>
   )

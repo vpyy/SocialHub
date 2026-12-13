@@ -118,10 +118,11 @@ const postService = {
    * @param {File} file - File to upload
    * @returns {Promise<Object>} Upload response with media URL
    */
-  uploadMedia: async (file) => {
+  uploadMedia: async (file, type = "image") => {
     try {
       const formData = new FormData();
       formData.append("file", file);
+      formData.append("type", type);
       const response = await apiClient.post("/media/upload", formData, {
         headers: {
           "Content-Type": "multipart/form-data",

@@ -39,6 +39,7 @@ import {
   File,
   FileVideo,
   Package,
+  Smile,
 } from "lucide-react";
 import chatService from "../services/chatService";
 import userService from "../services/userService";
@@ -56,8 +57,31 @@ import {
 } from "../utils/callControls";
 import AdvancedCallModal from "../components/AdvancedCallModal";
 import SharedPostCard from "../components/SharedPostCard";
+import Avatar from "../components/ui/Avatar";
+import GroupAvatar from "../components/GroupAvatar";
+import ImageWithFallback from "../components/ui/ImageWithFallback";
+import { getImageUploadError, validateImageFile } from "../utils/imageUpload";
 
-const EMOJI_LIST = ["👍", "❤️", "😂", "😮", "😢", "😡", "🎉", "🔥", "💯", "✨"];
+const EMOJI_LIST = [
+  "\u{1F44D}",
+  "\u2764\uFE0F",
+  "\u{1F602}",
+  "\u{1F62E}",
+  "\u{1F622}",
+  "\u{1F621}",
+  "\u{1F389}",
+  "\u{1F525}",
+  "\u{1F4AF}",
+  "\u2728",
+];
+
+const VIDEO_MEDIA_FALLBACK_ERRORS = new Set([
+  "NotAllowedError",
+  "NotFoundError",
+  "NotReadableError",
+  "OverconstrainedError",
+  "ConstraintNotSatisfiedError",
+]);
 
 // ════════════════════════════════════════════════════════════════════════════
 // MODALS & SUB-COMPONENTS
@@ -107,33 +131,33 @@ function ForwardModal({
     <div className="fixed inset-0 bg-black/30 backdrop-blur-md flex items-center justify-center z-50 p-4">
       <div className="bg-white/60 dark:bg-white/5 backdrop-blur-xl rounded-3xl shadow-2xl shadow-black/20 border border-white/30 dark:border-white/10 max-w-md w-full max-h-96 overflow-hidden flex flex-col">
         <div className="p-4 border-b border-white/20 dark:border-white/10 flex justify-between items-center">
-          <h2 className="font-bold text-gray-900 dark:text-white">
+          <h2 className="font-bold text-zinc-900 dark:text-white">
             {t("messages.forward")}
           </h2>
           <button
             onClick={onClose}
-            className="p-1 rounded-full hover:bg-gray-100 dark:hover:bg-white/10 transition-colors"
+            className="p-1 rounded-full hover:bg-zinc-100 dark:hover:bg-white/10 transition-colors"
           >
-            <X size={20} className="text-gray-600 dark:text-gray-400" />
+            <X size={20} className="text-zinc-600 dark:text-zinc-400" />
           </button>
         </div>
 
         <div className="relative p-3 border-b border-white/20 dark:border-white/10">
           <Search
             size={16}
-            className="absolute left-5 top-1/2 -translate-y-1/2 text-gray-400"
+            className="absolute left-5 top-1/2 -translate-y-1/2 text-zinc-400"
           />
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder={t("common.search")}
-            className="w-full pl-8 pr-3 py-2 bg-white/50 dark:bg-white/5 rounded-xl text-sm dark:text-white outline-none focus:ring-2 focus:ring-indigo-400/60 border border-white/20 dark:border-white/10 transition-all"
+            className="w-full pl-8 pr-3 py-2 bg-white/50 dark:bg-white/5 rounded-xl text-sm dark:text-white outline-none focus:ring-2 focus:ring-emerald-400/60 border border-white/20 dark:border-white/10 transition-all"
           />
         </div>
 
         <div className="flex-1 overflow-y-auto p-3 space-y-1">
           {filtered.length === 0 ? (
-            <p className="text-sm text-gray-500 text-center py-6">
+            <p className="text-sm text-zinc-500 text-center py-6">
               {t("messages.noConversations")}
             </p>
           ) : (
@@ -156,7 +180,7 @@ function ForwardModal({
                   }}
                   className={`w-full flex items-center gap-3 p-2 rounded-lg transition-colors ${
                     isSelected
-                      ? "bg-indigo-100/50 dark:bg-indigo-900/30"
+                      ? "bg-emerald-100/50 dark:bg-emerald-900/30"
                       : "hover:bg-white/30 dark:hover:bg-white/10"
                   }`}
                 >
@@ -167,11 +191,11 @@ function ForwardModal({
                     className="w-4 h-4 cursor-pointer"
                   />
                   <div className="flex-1 text-left min-w-0">
-                    <p className="text-sm font-medium text-gray-900 dark:text-white truncate">
+                    <p className="text-sm font-medium text-zinc-900 dark:text-white truncate">
                       {name}
                     </p>
                     {conv.isGroup && (
-                      <p className="text-xs text-gray-500">
+                      <p className="text-xs text-zinc-500">
                         {conv.participants?.length} {t("messages.members")}
                       </p>
                     )}
@@ -186,14 +210,14 @@ function ForwardModal({
           <button
             onClick={onClose}
             disabled={loading}
-            className="flex-1 px-4 py-2 bg-gray-200 dark:bg-gray-600 text-gray-900 dark:text-white rounded-xl hover:bg-gray-300 dark:hover:bg-gray-500 disabled:opacity-50 font-medium transition-colors"
+            className="flex-1 px-4 py-2 bg-zinc-200 dark:bg-zinc-600 text-zinc-900 dark:text-white rounded-xl hover:bg-zinc-300 dark:hover:bg-zinc-500 disabled:opacity-50 font-medium transition-colors"
           >
             {t("common.cancel")}
           </button>
           <button
             onClick={handleForward}
             disabled={loading || selected.size === 0}
-            className="flex-1 px-4 py-2 bg-gradient-to-r from-indigo-600 to-purple-600 text-white rounded-xl hover:shadow-lg hover:shadow-indigo-400/30 disabled:opacity-50 font-medium transition-all flex items-center justify-center gap-2"
+            className="flex-1 px-4 py-2 bg-gradient-to-r from-emerald-600 to-teal-600 text-white rounded-xl hover:shadow-lg hover:shadow-emerald-400/30 disabled:opacity-50 font-medium transition-all flex items-center justify-center gap-2"
           >
             <Share2 size={16} />
             {loading ? "..." : t("messages.forward")}
@@ -248,27 +272,27 @@ function SearchMessagesModal({
     <div className="fixed inset-0 bg-black/30 backdrop-blur-md flex items-center justify-center z-50 p-4">
       <div className="bg-white/60 dark:bg-white/5 backdrop-blur-xl rounded-3xl shadow-2xl shadow-black/20 border border-white/30 dark:border-white/10 max-w-md w-full max-h-96 overflow-hidden flex flex-col">
         <div className="p-4 border-b border-white/20 dark:border-white/10 flex justify-between items-center">
-          <h2 className="font-bold text-gray-900 dark:text-white">
+          <h2 className="font-bold text-zinc-900 dark:text-white">
             {t("messages.searchMessages")}
           </h2>
           <button
             onClick={onClose}
-            className="p-1 rounded-full hover:bg-gray-100 dark:hover:bg-white/10 transition-colors"
+            className="p-1 rounded-full hover:bg-zinc-100 dark:hover:bg-white/10 transition-colors"
           >
-            <X size={20} className="text-gray-600 dark:text-gray-400" />
+            <X size={20} className="text-zinc-600 dark:text-zinc-400" />
           </button>
         </div>
 
         <div className="relative p-3 border-b border-white/20 dark:border-white/10">
           <Search
             size={16}
-            className="absolute left-5 top-1/2 -translate-y-1/2 text-gray-400"
+            className="absolute left-5 top-1/2 -translate-y-1/2 text-zinc-400"
           />
           <input
             value={query}
             onChange={(e) => handleSearch(e.target.value)}
             placeholder={t("messages.searchPlaceholder")}
-            className="w-full pl-8 pr-3 py-2 bg-white/50 dark:bg-white/5 rounded-xl text-sm dark:text-white outline-none focus:ring-2 focus:ring-indigo-400/60 border border-white/20 dark:border-white/10 transition-all"
+            className="w-full pl-8 pr-3 py-2 bg-white/50 dark:bg-white/5 rounded-xl text-sm dark:text-white outline-none focus:ring-2 focus:ring-emerald-400/60 border border-white/20 dark:border-white/10 transition-all"
             autoFocus
           />
         </div>
@@ -276,11 +300,11 @@ function SearchMessagesModal({
         <div className="flex-1 overflow-y-auto p-3 space-y-2">
           {searching && (
             <div className="flex justify-center py-4">
-              <Loader2 size={18} className="animate-spin text-indigo-600" />
+              <Loader2 size={18} className="animate-spin text-emerald-600" />
             </div>
           )}
           {!searching && query.trim() && results.length === 0 && (
-            <p className="text-sm text-gray-500 text-center py-6">
+            <p className="text-sm text-zinc-500 text-center py-6">
               {t("messages.noResultsFound")}
             </p>
           )}
@@ -299,13 +323,13 @@ function SearchMessagesModal({
               >
                 <div className="flex items-start gap-2">
                   <div className="flex-1 min-w-0">
-                    <p className="text-xs font-medium text-indigo-600 dark:text-indigo-400">
+                    <p className="text-xs font-medium text-emerald-600 dark:text-emerald-400">
                       {sender?.displayName || "User"}
                     </p>
-                    <p className="text-sm text-gray-900 dark:text-white truncate">
+                    <p className="text-sm text-zinc-900 dark:text-white truncate">
                       {msg.content}
                     </p>
-                    <p className="text-xs text-gray-500 mt-1">
+                    <p className="text-xs text-zinc-500 mt-1">
                       {new Date(msg.createdAt).toLocaleString("vi-VN")}
                     </p>
                   </div>
@@ -332,6 +356,7 @@ function CreateGroupModal({
   const [groupName, setGroupName] = useState("");
   const [groupAvatarUrl, setGroupAvatarUrl] = useState("");
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
+  const [avatarUploadError, setAvatarUploadError] = useState("");
   const [selectedMembers, setSelectedMembers] = useState([]);
   const [searchTerm, setSearchTerm] = useState("");
   const [loading, setLoading] = useState(false);
@@ -402,6 +427,14 @@ function CreateGroupModal({
   const handleAvatarUpload = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    const validationError = validateImageFile(file, t);
+    if (validationError) {
+      setAvatarUploadError(validationError);
+      if (avatarInputRef.current) avatarInputRef.current.value = "";
+      return;
+    }
+
+    setAvatarUploadError("");
     setUploadingAvatar(true);
     try {
       const res = await chatService.uploadAttachment(file);
@@ -412,10 +445,12 @@ function CreateGroupModal({
       if (data?.url) {
         setGroupAvatarUrl(data.url);
         console.log("[Avatar Upload] Set URL:", data.url);
+      } else {
+        setAvatarUploadError(t("imageUpload.uploadFailed"));
       }
     } catch (err) {
       console.error("Failed to upload group avatar:", err);
-      alert(t("common.error"));
+      setAvatarUploadError(getImageUploadError(err, t));
     } finally {
       setUploadingAvatar(false);
       if (avatarInputRef.current) avatarInputRef.current.value = "";
@@ -469,17 +504,17 @@ function CreateGroupModal({
         initial={shouldReduceMotion ? false : { opacity: 0, scale: 0.95 }}
         animate={{ opacity: 1, scale: 1 }}
         transition={{ duration: 0.2 }}
-        className="bg-white/65 dark:bg-slate-900/70 backdrop-blur-xl rounded-3xl shadow-2xl shadow-black/20 border border-white/30 dark:border-white/10 max-w-md w-full max-h-[85vh] overflow-hidden flex flex-col"
+        className="bg-white/65 dark:bg-zinc-900/70 backdrop-blur-xl rounded-3xl shadow-2xl shadow-black/20 border border-white/30 dark:border-white/10 max-w-md w-full max-h-[85vh] overflow-hidden flex flex-col"
       >
         <div className="p-4 border-b border-white/20 dark:border-white/10 flex justify-between items-center">
-          <h2 className="font-bold text-slate-900 dark:text-slate-100">
+          <h2 className="font-bold text-zinc-900 dark:text-zinc-100">
             {t("messages.createGroup")}
           </h2>
           <button
             onClick={onClose}
             className="p-1.5 rounded-xl hover:bg-white/40 dark:hover:bg-white/10 transition-colors"
           >
-            <X size={20} className="text-slate-700 dark:text-slate-300" />
+            <X size={20} className="text-zinc-700 dark:text-zinc-300" />
           </button>
         </div>
 
@@ -492,7 +527,7 @@ function CreateGroupModal({
                 type="button"
                 onClick={() => avatarInputRef.current?.click()}
                 disabled={uploadingAvatar}
-                className="absolute -bottom-1 -right-1 w-7 h-7 rounded-full bg-gradient-to-r from-indigo-600 to-purple-600 text-white flex items-center justify-center shadow-lg hover:scale-105 transition-transform disabled:opacity-50"
+                className="absolute -bottom-1 -right-1 w-7 h-7 rounded-full bg-gradient-to-r from-emerald-600 to-teal-600 text-white flex items-center justify-center shadow-lg hover:scale-105 transition-transform disabled:opacity-50"
                 title={t("messages.groupAvatar")}
               >
                 {uploadingAvatar ? (
@@ -504,39 +539,45 @@ function CreateGroupModal({
               <input
                 ref={avatarInputRef}
                 type="file"
-                accept="image/*"
+                accept="image/jpeg,image/png,image/webp,image/gif"
                 className="hidden"
                 onChange={handleAvatarUpload}
               />
             </div>
             <div className="flex-1 min-w-0">
-              <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5 block">
+              <label className="text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1.5 block">
                 {t("messages.groupName")}
               </label>
               <input
                 value={groupName}
                 onChange={(e) => setGroupName(e.target.value)}
                 placeholder={t("messages.enterGroupName")}
-                className="w-full px-3 py-2 bg-white/50 dark:bg-white/5 rounded-xl text-sm text-slate-900 dark:text-slate-100 outline-none focus:ring-2 focus:ring-indigo-400/60 border border-white/30 dark:border-white/10 transition-all"
+                className="w-full px-3 py-2 bg-white/50 dark:bg-white/5 rounded-xl text-sm text-zinc-900 dark:text-zinc-100 outline-none focus:ring-2 focus:ring-emerald-400/60 border border-white/30 dark:border-white/10 transition-all"
               />
             </div>
           </div>
 
+          {avatarUploadError && (
+            <p className="text-sm text-red-600 dark:text-red-400" role="alert">
+              {avatarUploadError}
+            </p>
+          )}
+
           <div>
-            <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 mb-2 block">
+            <label className="text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-2 block">
               {t("messages.selectMembers")} ({selectedMembers.length})
             </label>
 
             <div className="relative mb-3">
               <Search
                 size={16}
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500"
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500"
               />
               <input
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 placeholder={t("messages.searchUsers")}
-                className="w-full pl-9 pr-3 py-2 bg-white/50 dark:bg-white/5 rounded-xl text-sm text-slate-900 dark:text-slate-100 outline-none focus:ring-2 focus:ring-indigo-400/60 border border-white/30 dark:border-white/10 transition-all"
+                className="w-full pl-9 pr-3 py-2 bg-white/50 dark:bg-white/5 rounded-xl text-sm text-zinc-900 dark:text-zinc-100 outline-none focus:ring-2 focus:ring-emerald-400/60 border border-white/30 dark:border-white/10 transition-all"
               />
             </div>
 
@@ -549,7 +590,7 @@ function CreateGroupModal({
                     <button
                       key={memberId}
                       onClick={() => toggleMember(memberId)}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-indigo-100/70 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300 rounded-full text-xs font-medium hover:bg-indigo-200/70 dark:hover:bg-indigo-800/40 transition-colors group"
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-emerald-100/70 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 rounded-full text-xs font-medium hover:bg-emerald-200/70 dark:hover:bg-emerald-800/40 transition-colors group"
                     >
                       <Avatar
                         src={member.avatarUrl}
@@ -571,7 +612,7 @@ function CreateGroupModal({
 
             <div className="space-y-1.5 max-h-48 overflow-y-auto">
               {filteredUsers.length === 0 ? (
-                <p className="text-sm text-slate-600 dark:text-slate-400 text-center py-4">
+                <p className="text-sm text-zinc-600 dark:text-zinc-400 text-center py-4">
                   {searchTerm.trim()
                     ? t("messages.noUsersFound")
                     : t("messages.noUsersToAdd")}
@@ -583,7 +624,7 @@ function CreateGroupModal({
                     onClick={() => toggleMember(user.id)}
                     className={`w-full flex items-center gap-3 p-2 rounded-xl transition-colors ${
                       selectedMembers.includes(user.id)
-                        ? "bg-indigo-100/70 dark:bg-indigo-900/40"
+                        ? "bg-emerald-100/70 dark:bg-emerald-900/40"
                         : "hover:bg-white/40 dark:hover:bg-white/10"
                     }`}
                   >
@@ -591,7 +632,7 @@ function CreateGroupModal({
                       type="checkbox"
                       checked={selectedMembers.includes(user.id)}
                       onChange={() => {}}
-                      className="w-4 h-4 accent-indigo-600"
+                      className="w-4 h-4 accent-emerald-600"
                     />
                     <Avatar
                       src={user.avatarUrl}
@@ -599,10 +640,10 @@ function CreateGroupModal({
                       size="xs"
                     />
                     <div className="flex-1 text-left min-w-0">
-                      <p className="text-sm font-medium text-slate-900 dark:text-slate-100 truncate">
+                      <p className="text-sm font-medium text-zinc-900 dark:text-zinc-100 truncate">
                         {user.displayName}
                       </p>
-                      <p className="text-xs text-slate-600 dark:text-slate-400 truncate">
+                      <p className="text-xs text-zinc-600 dark:text-zinc-400 truncate">
                         @{user.username}
                       </p>
                     </div>
@@ -617,7 +658,7 @@ function CreateGroupModal({
           <button
             onClick={onClose}
             disabled={loading}
-            className="flex-1 px-4 py-2 bg-white/50 dark:bg-white/10 text-slate-900 dark:text-slate-100 rounded-xl hover:bg-white/70 dark:hover:bg-white/20 disabled:opacity-50 font-medium transition-colors border border-white/20 dark:border-white/10"
+            className="flex-1 px-4 py-2 bg-white/50 dark:bg-white/10 text-zinc-900 dark:text-zinc-100 rounded-xl hover:bg-white/70 dark:hover:bg-white/20 disabled:opacity-50 font-medium transition-colors border border-white/20 dark:border-white/10"
           >
             {t("common.cancel")}
           </button>
@@ -629,7 +670,7 @@ function CreateGroupModal({
               !groupName.trim() ||
               selectedMembers.length < 3
             }
-            className="flex-1 px-4 py-2 bg-gradient-to-r from-indigo-600 to-purple-600 text-white rounded-xl hover:scale-[1.02] hover:shadow-lg hover:shadow-indigo-400/30 disabled:opacity-50 font-medium transition-all"
+            className="flex-1 px-4 py-2 bg-gradient-to-r from-emerald-600 to-teal-600 text-white rounded-xl hover:scale-[1.02] hover:shadow-lg hover:shadow-emerald-400/30 disabled:opacity-50 font-medium transition-all"
           >
             {loading ? "..." : t("messages.create")}
           </button>
@@ -655,6 +696,7 @@ function GroupManagementModal({
   const [tab, setTab] = useState("members");
   const [loading, setLoading] = useState(false);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
+  const [avatarUploadError, setAvatarUploadError] = useState("");
   const [convData, setConvData] = useState(conversation);
   const [groupName, setGroupName] = useState(conversation?.groupName || "");
   const [members, setMembers] = useState(conversation?.participants || []);
@@ -770,23 +812,27 @@ function GroupManagementModal({
   const handleUploadGroupAvatar = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    const validationError = validateImageFile(file, t);
+    if (validationError) {
+      setAvatarUploadError(validationError);
+      if (avatarInputRef.current) avatarInputRef.current.value = "";
+      return;
+    }
+
+    setAvatarUploadError("");
     setUploadingAvatar(true);
     try {
-      // 1) Upload qua /api/media/upload trước
-      const mediaRes = await chatService.uploadAttachment(file);
-      const mediaData = mediaRes?.data ?? mediaRes;
-      // 2) Cập nhật avatar nhóm qua POST /api/conversations/{id}/avatar
       const avatarRes = await chatService.uploadGroupAvatar(
         conversation.id,
         file,
       );
-      const newAvatarUrl = avatarRes?.data ?? avatarRes ?? mediaData?.url;
+      const newAvatarUrl = avatarRes?.data ?? avatarRes;
       const updated = { ...convData, groupAvatarUrl: newAvatarUrl };
       setConvData(updated);
       onUpdate?.(updated);
     } catch (e) {
       console.error(e);
-      alert(e?.response?.data?.message || t("common.error"));
+      setAvatarUploadError(getImageUploadError(e, t));
     } finally {
       setUploadingAvatar(false);
       if (avatarInputRef.current) avatarInputRef.current.value = "";
@@ -849,23 +895,19 @@ function GroupManagementModal({
         initial={shouldReduceMotion ? false : { opacity: 0, scale: 0.95 }}
         animate={{ opacity: 1, scale: 1 }}
         transition={{ duration: 0.2 }}
-        className="bg-white/65 dark:bg-slate-900/70 backdrop-blur-xl rounded-3xl shadow-2xl shadow-black/20 border border-white/30 dark:border-white/10 max-w-md w-full max-h-[85vh] overflow-hidden flex flex-col"
+        className="bg-white/65 dark:bg-zinc-900/70 backdrop-blur-xl rounded-3xl shadow-2xl shadow-black/20 border border-white/30 dark:border-white/10 max-w-md w-full max-h-[85vh] overflow-hidden flex flex-col"
       >
         <div className="p-4 border-b border-white/20 dark:border-white/10 flex justify-between items-center gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <div className="relative shrink-0">
-              <Avatar
-                src={convData?.groupAvatarUrl}
-                name={convData?.groupName}
-                size="md"
-              />
+              <GroupAvatar conversation={convData} size="md" />
               {isAdmin && (
                 <>
                   <button
                     type="button"
                     onClick={() => avatarInputRef.current?.click()}
                     disabled={uploadingAvatar}
-                    className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-gradient-to-r from-indigo-600 to-purple-600 text-white flex items-center justify-center shadow hover:scale-105 transition-transform disabled:opacity-50"
+                    className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-gradient-to-r from-emerald-600 to-teal-600 text-white flex items-center justify-center shadow hover:scale-105 transition-transform disabled:opacity-50"
                     title={t("messages.changeGroupAvatar")}
                   >
                     {uploadingAvatar ? (
@@ -877,7 +919,7 @@ function GroupManagementModal({
                   <input
                     ref={avatarInputRef}
                     type="file"
-                    accept="image/*"
+                    accept="image/jpeg,image/png,image/webp,image/gif"
                     className="hidden"
                     onChange={handleUploadGroupAvatar}
                   />
@@ -885,10 +927,10 @@ function GroupManagementModal({
               )}
             </div>
             <div className="min-w-0">
-              <h2 className="font-bold text-slate-900 dark:text-slate-100 truncate">
+              <h2 className="font-bold text-zinc-900 dark:text-zinc-100 truncate">
                 {convData?.groupName}
               </h2>
-              <p className="text-xs text-slate-600 dark:text-slate-400">
+              <p className="text-xs text-zinc-600 dark:text-zinc-400">
                 {members.length} {t("messages.members")}
               </p>
             </div>
@@ -897,20 +939,26 @@ function GroupManagementModal({
             onClick={onClose}
             className="p-1.5 rounded-xl hover:bg-white/40 dark:hover:bg-white/10 transition-colors shrink-0"
           >
-            <X size={20} className="text-slate-700 dark:text-slate-300" />
+            <X size={20} className="text-zinc-700 dark:text-zinc-300" />
           </button>
         </div>
+
+        {avatarUploadError && (
+          <p className="px-4 pt-3 text-sm text-red-600 dark:text-red-400" role="alert">
+            {avatarUploadError}
+          </p>
+        )}
 
         <div className="flex border-b border-white/20 dark:border-white/10">
           <button
             onClick={() => setTab("members")}
-            className={`flex-1 py-3 text-center font-medium text-sm transition-colors ${tab === "members" ? "text-indigo-600 dark:text-indigo-400 border-b-2 border-indigo-600" : "text-slate-600 dark:text-slate-400"}`}
+            className={`flex-1 py-3 text-center font-medium text-sm transition-colors ${tab === "members" ? "text-emerald-600 dark:text-emerald-400 border-b-2 border-emerald-600" : "text-zinc-600 dark:text-zinc-400"}`}
           >
             {t("messages.members")} ({members.length})
           </button>
           <button
             onClick={() => setTab("settings")}
-            className={`flex-1 py-3 text-center font-medium text-sm transition-colors ${tab === "settings" ? "text-indigo-600 dark:text-indigo-400 border-b-2 border-indigo-600" : "text-slate-600 dark:text-slate-400"}`}
+            className={`flex-1 py-3 text-center font-medium text-sm transition-colors ${tab === "settings" ? "text-emerald-600 dark:text-emerald-400 border-b-2 border-emerald-600" : "text-zinc-600 dark:text-zinc-400"}`}
           >
             {t("common.settings")}
           </button>
@@ -923,20 +971,20 @@ function GroupManagementModal({
                 <div className="relative mb-4">
                   <Search
                     size={16}
-                    className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500"
+                    className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500"
                   />
                   <input
                     value={searchUser}
                     onChange={(e) => handleSearchUsers(e.target.value)}
                     placeholder={t("messages.addMember")}
-                    className="w-full pl-9 pr-3 py-2 bg-white/50 dark:bg-white/5 rounded-xl text-sm outline-none focus:ring-2 focus:ring-indigo-400/60 text-slate-900 dark:text-slate-100 border border-white/30 dark:border-white/10 transition-all"
+                    className="w-full pl-9 pr-3 py-2 bg-white/50 dark:bg-white/5 rounded-xl text-sm outline-none focus:ring-2 focus:ring-emerald-400/60 text-zinc-900 dark:text-zinc-100 border border-white/30 dark:border-white/10 transition-all"
                   />
                 </div>
               )}
 
               {searching && (
                 <div className="flex justify-center py-2">
-                  <Loader2 size={18} className="animate-spin text-indigo-600" />
+                  <Loader2 size={18} className="animate-spin text-emerald-600" />
                 </div>
               )}
 
@@ -954,7 +1002,7 @@ function GroupManagementModal({
                         name={user.displayName}
                         size="xs"
                       />
-                      <span className="text-sm text-slate-900 dark:text-slate-100 flex-1 text-left truncate">
+                      <span className="text-sm text-zinc-900 dark:text-zinc-100 flex-1 text-left truncate">
                         {user.displayName}
                       </span>
                       <Plus size={16} className="text-emerald-600 shrink-0" />
@@ -980,23 +1028,23 @@ function GroupManagementModal({
                       />
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5">
-                          <p className="text-sm font-medium text-slate-900 dark:text-slate-100 truncate">
+                          <p className="text-sm font-medium text-zinc-900 dark:text-zinc-100 truncate">
                             {memberDisplayName}
                           </p>
                           {nicknames[member.userId] && (
-                            <span className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                            <span className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
                               ({member.displayName})
                             </span>
                           )}
                         </div>
                         <div className="flex items-center gap-2">
                           {member.userId === currentUserId && (
-                            <span className="text-xs text-slate-500 dark:text-slate-400">
+                            <span className="text-xs text-zinc-500 dark:text-zinc-400">
                               ({t("messages.you")})
                             </span>
                           )}
                           {memberIsAdmin && (
-                            <span className="text-[11px] font-semibold px-1.5 py-0.5 rounded-md bg-indigo-100 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300">
+                            <span className="text-[11px] font-semibold px-1.5 py-0.5 rounded-md bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300">
                               {t("messages.admin")}
                             </span>
                           )}
@@ -1009,7 +1057,7 @@ function GroupManagementModal({
                         <button
                           onClick={() => onOpenNickname(member)}
                           disabled={loading}
-                          className="p-1.5 hover:bg-white/50 dark:hover:bg-white/10 rounded-lg transition-colors text-slate-600 dark:text-slate-300"
+                          className="p-1.5 hover:bg-white/50 dark:hover:bg-white/10 rounded-lg transition-colors text-zinc-600 dark:text-zinc-300"
                           title={t("messages.setNickname")}
                         >
                           <Tag size={15} />
@@ -1030,7 +1078,7 @@ function GroupManagementModal({
                             <button
                               onClick={() => handlePromoteMember(member.userId)}
                               disabled={loading}
-                              className="p-1.5 hover:bg-indigo-100 dark:hover:bg-indigo-900/30 rounded-lg transition-colors text-indigo-600 dark:text-indigo-400"
+                              className="p-1.5 hover:bg-emerald-100 dark:hover:bg-emerald-900/30 rounded-lg transition-colors text-emerald-600 dark:text-emerald-400"
                               title={t("messages.promoteAdmin")}
                             >
                               <ShieldCheck size={15} />
@@ -1058,14 +1106,14 @@ function GroupManagementModal({
               {isAdmin && (
                 <>
                   <div>
-                    <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 mb-2 block">
+                    <label className="text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-2 block">
                       {t("messages.groupAvatar")}
                     </label>
                     <button
                       type="button"
                       onClick={() => avatarInputRef.current?.click()}
                       disabled={uploadingAvatar}
-                      className="w-full px-4 py-2.5 bg-white/50 dark:bg-white/5 hover:bg-white/70 dark:hover:bg-white/10 text-slate-900 dark:text-slate-100 rounded-xl text-sm font-medium border border-white/30 dark:border-white/10 flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
+                      className="w-full px-4 py-2.5 bg-white/50 dark:bg-white/5 hover:bg-white/70 dark:hover:bg-white/10 text-zinc-900 dark:text-zinc-100 rounded-xl text-sm font-medium border border-white/30 dark:border-white/10 flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
                     >
                       {uploadingAvatar ? (
                         <Loader2 size={16} className="animate-spin" />
@@ -1081,19 +1129,19 @@ function GroupManagementModal({
                   </div>
 
                   <div>
-                    <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 mb-2 block">
+                    <label className="text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-2 block">
                       {t("messages.groupName")}
                     </label>
                     <div className="flex gap-2">
                       <input
                         value={groupName}
                         onChange={(e) => setGroupName(e.target.value)}
-                        className="flex-1 px-3 py-2 bg-white/50 dark:bg-white/5 rounded-xl text-sm text-slate-900 dark:text-slate-100 outline-none focus:ring-2 focus:ring-indigo-400/60 border border-white/30 dark:border-white/10 transition-all"
+                        className="flex-1 px-3 py-2 bg-white/50 dark:bg-white/5 rounded-xl text-sm text-zinc-900 dark:text-zinc-100 outline-none focus:ring-2 focus:ring-emerald-400/60 border border-white/30 dark:border-white/10 transition-all"
                       />
                       <button
                         onClick={handleUpdateGroupName}
                         disabled={loading}
-                        className="px-4 py-2 bg-gradient-to-r from-indigo-600 to-purple-600 text-white rounded-xl text-sm hover:scale-[1.02] hover:shadow-lg hover:shadow-indigo-400/30 disabled:opacity-50 font-medium transition-all shrink-0"
+                        className="px-4 py-2 bg-gradient-to-r from-emerald-600 to-teal-600 text-white rounded-xl text-sm hover:scale-[1.02] hover:shadow-lg hover:shadow-emerald-400/30 disabled:opacity-50 font-medium transition-all shrink-0"
                       >
                         {t("common.save")}
                       </button>
@@ -1167,18 +1215,18 @@ function NicknameModal({
         initial={shouldReduceMotion ? false : { opacity: 0, scale: 0.95 }}
         animate={{ opacity: 1, scale: 1 }}
         transition={{ duration: 0.2 }}
-        className="bg-white/65 dark:bg-slate-900/70 backdrop-blur-xl rounded-3xl shadow-2xl shadow-black/20 border border-white/30 dark:border-white/10 max-w-sm w-full overflow-hidden"
+        className="bg-white/65 dark:bg-zinc-900/70 backdrop-blur-xl rounded-3xl shadow-2xl shadow-black/20 border border-white/30 dark:border-white/10 max-w-sm w-full overflow-hidden"
       >
         <div className="p-4 border-b border-white/20 dark:border-white/10 flex justify-between items-center">
-          <h2 className="font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-            <Tag size={18} className="text-indigo-600 dark:text-indigo-400" />
+          <h2 className="font-bold text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
+            <Tag size={18} className="text-emerald-600 dark:text-emerald-400" />
             <span>{t("messages.setNickname")}</span>
           </h2>
           <button
             onClick={onClose}
             className="p-1 rounded-xl hover:bg-white/40 dark:hover:bg-white/10 transition-colors"
           >
-            <X size={20} className="text-slate-700 dark:text-slate-300" />
+            <X size={20} className="text-zinc-700 dark:text-zinc-300" />
           </button>
         </div>
 
@@ -1190,11 +1238,11 @@ function NicknameModal({
               size="md"
             />
             <div className="min-w-0">
-              <p className="font-semibold text-sm text-slate-900 dark:text-slate-100 truncate">
+              <p className="font-semibold text-sm text-zinc-900 dark:text-zinc-100 truncate">
                 {targetUser.displayName}
               </p>
               {targetUser.username && (
-                <p className="text-xs text-slate-600 dark:text-slate-400 truncate">
+                <p className="text-xs text-zinc-600 dark:text-zinc-400 truncate">
                   @{targetUser.username}
                 </p>
               )}
@@ -1202,7 +1250,7 @@ function NicknameModal({
           </div>
 
           <div>
-            <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5 block">
+            <label className="text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1.5 block">
               {t("messages.nickname")}
             </label>
             <input
@@ -1210,7 +1258,7 @@ function NicknameModal({
               onChange={(e) => setValue(e.target.value)}
               maxLength={50}
               placeholder={t("messages.enterNickname")}
-              className="w-full px-3 py-2.5 bg-white/50 dark:bg-white/5 rounded-xl text-sm text-slate-900 dark:text-slate-100 outline-none focus:ring-2 focus:ring-indigo-400/60 border border-white/30 dark:border-white/10 transition-all"
+              className="w-full px-3 py-2.5 bg-white/50 dark:bg-white/5 rounded-xl text-sm text-zinc-900 dark:text-zinc-100 outline-none focus:ring-2 focus:ring-emerald-400/60 border border-white/30 dark:border-white/10 transition-all"
               autoFocus
             />
           </div>
@@ -1220,14 +1268,14 @@ function NicknameModal({
               type="button"
               onClick={onClose}
               disabled={saving}
-              className="flex-1 px-4 py-2 bg-white/50 dark:bg-white/10 text-slate-900 dark:text-slate-100 rounded-xl hover:bg-white/70 dark:hover:bg-white/20 disabled:opacity-50 font-medium text-sm transition-colors border border-white/20 dark:border-white/10"
+              className="flex-1 px-4 py-2 bg-white/50 dark:bg-white/10 text-zinc-900 dark:text-zinc-100 rounded-xl hover:bg-white/70 dark:hover:bg-white/20 disabled:opacity-50 font-medium text-sm transition-colors border border-white/20 dark:border-white/10"
             >
               {t("common.cancel")}
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="flex-1 px-4 py-2 bg-gradient-to-r from-indigo-600 to-purple-600 text-white rounded-xl hover:scale-[1.02] hover:shadow-lg hover:shadow-indigo-400/30 disabled:opacity-50 font-medium text-sm transition-all"
+              className="flex-1 px-4 py-2 bg-gradient-to-r from-emerald-600 to-teal-600 text-white rounded-xl hover:scale-[1.02] hover:shadow-lg hover:shadow-emerald-400/30 disabled:opacity-50 font-medium text-sm transition-all"
             >
               {saving ? "..." : t("common.save")}
             </button>
@@ -1290,13 +1338,13 @@ function CallHistoryModal({
         initial={shouldReduceMotion ? false : { opacity: 0, scale: 0.95 }}
         animate={{ opacity: 1, scale: 1 }}
         transition={{ duration: 0.2 }}
-        className="bg-white/65 dark:bg-slate-900/70 backdrop-blur-xl rounded-3xl shadow-2xl shadow-black/20 border border-white/30 dark:border-white/10 max-w-md w-full max-h-[80vh] overflow-hidden flex flex-col"
+        className="bg-white/65 dark:bg-zinc-900/70 backdrop-blur-xl rounded-3xl shadow-2xl shadow-black/20 border border-white/30 dark:border-white/10 max-w-md w-full max-h-[80vh] overflow-hidden flex flex-col"
       >
         <div className="p-4 border-b border-white/20 dark:border-white/10 flex justify-between items-center">
-          <h2 className="font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+          <h2 className="font-bold text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
             <History
               size={20}
-              className="text-indigo-600 dark:text-indigo-400"
+              className="text-emerald-600 dark:text-emerald-400"
             />
             <span>{t("messages.callHistory")}</span>
           </h2>
@@ -1304,26 +1352,26 @@ function CallHistoryModal({
             onClick={onClose}
             className="p-1.5 rounded-xl hover:bg-white/40 dark:hover:bg-white/10 transition-colors"
           >
-            <X size={20} className="text-slate-700 dark:text-slate-300" />
+            <X size={20} className="text-zinc-700 dark:text-zinc-300" />
           </button>
         </div>
 
         <div className="flex-1 overflow-y-auto p-4 space-y-2">
           {loading && (
             <div className="flex justify-center py-10">
-              <Loader2 size={24} className="animate-spin text-indigo-600" />
+              <Loader2 size={24} className="animate-spin text-emerald-600" />
             </div>
           )}
 
           {!loading && error && (
             <div className="flex flex-col items-center justify-center py-10 gap-3 text-center">
               <AlertTriangle size={32} className="text-rose-500" />
-              <p className="text-sm text-slate-700 dark:text-slate-300">
+              <p className="text-sm text-zinc-700 dark:text-zinc-300">
                 {error}
               </p>
               <button
                 onClick={fetchCalls}
-                className="px-4 py-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 text-white text-xs font-medium flex items-center gap-1.5 hover:scale-[1.02] transition-transform"
+                className="px-4 py-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 text-white text-xs font-medium flex items-center gap-1.5 hover:scale-[1.02] transition-transform"
               >
                 <RefreshCw size={14} />
                 {t("messages.retry")}
@@ -1333,8 +1381,8 @@ function CallHistoryModal({
 
           {!loading && !error && calls.length === 0 && (
             <div className="flex flex-col items-center justify-center py-12 text-center">
-              <History size={40} className="text-slate-400 mb-2" />
-              <p className="text-sm text-slate-600 dark:text-slate-400">
+              <History size={40} className="text-zinc-400 mb-2" />
+              <p className="text-sm text-zinc-600 dark:text-zinc-400">
                 {t("messages.noCallHistory")}
               </p>
             </div>
@@ -1369,7 +1417,7 @@ function CallHistoryModal({
                       className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
                         isMissedOrDeclined
                           ? "bg-rose-100 dark:bg-rose-900/30 text-rose-600 dark:text-rose-400"
-                          : "bg-indigo-100 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400"
+                          : "bg-emerald-100 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400"
                       }`}
                     >
                       {isMissedOrDeclined ? (
@@ -1382,7 +1430,7 @@ function CallHistoryModal({
                     </div>
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5">
-                        <p className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">
+                        <p className="text-sm font-semibold text-zinc-900 dark:text-zinc-100 truncate">
                           {call.callType === "VIDEO"
                             ? t("messages.videoCall")
                             : t("messages.voiceCall")}
@@ -1397,7 +1445,7 @@ function CallHistoryModal({
                           {statusText}
                         </span>
                       </div>
-                      <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
+                      <p className="text-xs text-zinc-600 dark:text-zinc-400 mt-0.5">
                         {new Date(
                           call.startedAt || call.createdAt,
                         ).toLocaleString("vi-VN")}
@@ -1412,7 +1460,7 @@ function CallHistoryModal({
                         onCallBack(call.callType || "VOICE");
                         onClose?.();
                       }}
-                      className="p-2 rounded-xl bg-white/60 dark:bg-white/10 hover:bg-indigo-100 dark:hover:bg-indigo-900/40 text-indigo-600 dark:text-indigo-400 transition-colors shrink-0"
+                      className="p-2 rounded-xl bg-white/60 dark:bg-white/10 hover:bg-emerald-100 dark:hover:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400 transition-colors shrink-0"
                       title={t("messages.callBack")}
                     >
                       {call.callType === "VIDEO" ? (
@@ -1465,45 +1513,6 @@ function formatTime(ts, i18n) {
 }
 
 // Avatar component
-function Avatar({ src, name, size = "md", online = false }) {
-  const initials = (name || "U")
-    .split(" ")
-    .map((w) => w[0])
-    .join("")
-    .slice(0, 2)
-    .toUpperCase();
-  const sizeMap = {
-    xs: "w-6 h-6",
-    sm: "w-8 h-8",
-    md: "w-10 h-10",
-    lg: "w-12 h-12",
-    xl: "w-14 h-14",
-    "2xl": "w-20 h-20",
-  };
-  const sizeClass = sizeMap[size] || "w-10 h-10";
-
-  return (
-    <div className="relative">
-      {src ? (
-        <img
-          src={src}
-          alt={name}
-          className={`${sizeClass} rounded-full object-cover`}
-        />
-      ) : (
-        <div
-          className={`${sizeClass} rounded-full bg-gradient-to-br from-indigo-400 to-indigo-600 text-white flex items-center justify-center font-bold text-sm`}
-        >
-          {initials}
-        </div>
-      )}
-      {online && size !== "xs" && (
-        <div className="absolute bottom-0 right-0 w-3 h-3 bg-green-500 rounded-full border-2 border-white" />
-      )}
-    </div>
-  );
-}
-
 // Conversation Item - WITH MENU
 function ConversationItem({
   conv,
@@ -1522,10 +1531,7 @@ function ConversationItem({
   const displayName = conv.isGroup
     ? conv.groupName
     : nickname || other?.displayName || "User";
-  // For group, prefer groupAvatarUrl, fallback to first participant avatar
-  const avatar = conv.isGroup
-    ? conv.groupAvatarUrl || conv.participants?.[0]?.avatarUrl
-    : other?.avatarUrl;
+  const avatar = other?.avatarUrl;
   const [showMenu, setShowMenu] = useState(false);
   const menuRef = useRef(null);
 
@@ -1543,21 +1549,25 @@ function ConversationItem({
 
   return (
     <div
-      className={`relative flex items-center gap-3 px-3 py-2.5 rounded-2xl bg-white/50 dark:bg-white/8 hover:bg-white/70 dark:hover:bg-white/12 transition-all border border-white/40 dark:border-white/15 group cursor-pointer ${isActive ? "bg-white/70 dark:bg-indigo-900/25 ring-1 ring-indigo-400/50" : ""}`}
+      className={`relative flex items-center gap-3 px-3 py-2.5 rounded-2xl bg-white/50 dark:bg-white/8 hover:bg-white/70 dark:hover:bg-white/12 transition-all border border-white/40 dark:border-white/15 group cursor-pointer ${isActive ? "bg-white/70 dark:bg-emerald-900/25 ring-1 ring-emerald-400/50" : ""}`}
     >
       <button
         onClick={onClick}
         className="flex-1 flex items-center gap-3 min-w-0"
       >
         <div className="relative shrink-0">
-          <Avatar
-            src={avatar}
-            name={displayName}
-            size="md"
-            online={online && !conv.isGroup}
-          />
+          {conv.isGroup ? (
+            <GroupAvatar conversation={conv} size="md" />
+          ) : (
+            <Avatar
+              src={avatar || ""}
+              name={displayName}
+              size="md"
+              online={online}
+            />
+          )}
           {conv.unreadCount > 0 && (
-            <span className="absolute -top-1 -right-1 w-5 h-5 bg-indigo-600 text-white text-xs font-bold rounded-full flex items-center justify-center">
+            <span className="absolute -top-1 -right-1 w-5 h-5 bg-emerald-600 text-white text-xs font-bold rounded-full flex items-center justify-center">
               {conv.unreadCount > 99 ? "99+" : conv.unreadCount}
             </span>
           )}
@@ -1566,19 +1576,19 @@ function ConversationItem({
         <div className="flex-1 min-w-0 flex flex-col items-start">
           <div className="flex items-center justify-between gap-2 w-full">
             <p
-              className={`font-medium truncate flex items-center gap-1 ${conv.unreadCount > 0 ? "text-slate-900 dark:text-slate-100" : "text-slate-800 dark:text-slate-200"}`}
+              className={`font-medium truncate flex items-center gap-1 ${conv.unreadCount > 0 ? "text-zinc-900 dark:text-zinc-100" : "text-zinc-800 dark:text-zinc-200"}`}
             >
               {conv.isPinned && (
-                <Pin size={12} className="text-indigo-500 shrink-0" />
+                <Pin size={12} className="text-emerald-500 shrink-0" />
               )}
               <span className="truncate">{displayName}</span>
             </p>
-            <span className="text-xs text-slate-500 dark:text-slate-400 shrink-0 whitespace-nowrap">
+            <span className="text-xs text-zinc-500 dark:text-zinc-400 shrink-0 whitespace-nowrap">
               {formatTime(conv.lastMessageAt, i18n)}
             </span>
           </div>
           <p
-            className={`text-sm truncate text-left w-full ${conv.unreadCount > 0 ? "text-slate-900 dark:text-slate-200 font-medium" : "text-slate-600 dark:text-slate-400"}`}
+            className={`text-sm truncate text-left w-full ${conv.unreadCount > 0 ? "text-zinc-900 dark:text-zinc-200 font-medium" : "text-zinc-600 dark:text-zinc-400"}`}
           >
             {(conv.lastMessage || t("messages.startConversation")).replace(
               /\n/g,
@@ -1599,18 +1609,18 @@ function ConversationItem({
         >
           <MoreVertical
             size={18}
-            className="text-slate-600 dark:text-slate-400"
+            className="text-zinc-600 dark:text-zinc-400"
           />
         </button>
 
         {showMenu && (
-          <div className="absolute right-0 top-10 bg-white/85 dark:bg-slate-900/90 backdrop-blur-md rounded-2xl shadow-2xl shadow-black/20 border border-white/30 dark:border-white/10 py-1 min-w-[200px] z-50">
+          <div className="absolute right-0 top-10 bg-white/85 dark:bg-zinc-900/90 backdrop-blur-md rounded-2xl shadow-2xl shadow-black/20 border border-white/30 dark:border-white/10 py-1 min-w-[200px] z-50">
             <button
               onClick={() => {
                 onAction?.("pin", conv.id);
                 setShowMenu(false);
               }}
-              className="w-full px-4 py-2 text-sm text-left hover:bg-white/50 dark:hover:bg-white/10 flex items-center gap-2 text-slate-900 dark:text-slate-100 transition-colors"
+              className="w-full px-4 py-2 text-sm text-left hover:bg-white/50 dark:hover:bg-white/10 flex items-center gap-2 text-zinc-900 dark:text-zinc-100 transition-colors"
             >
               <Pin size={16} />
               {conv.isPinned ? t("messages.unpin") : t("messages.pin")}
@@ -1621,7 +1631,7 @@ function ConversationItem({
                 onAction?.("mute", conv.id);
                 setShowMenu(false);
               }}
-              className="w-full px-4 py-2 text-sm text-left hover:bg-white/50 dark:hover:bg-white/10 flex items-center gap-2 text-slate-900 dark:text-slate-100 transition-colors"
+              className="w-full px-4 py-2 text-sm text-left hover:bg-white/50 dark:hover:bg-white/10 flex items-center gap-2 text-zinc-900 dark:text-zinc-100 transition-colors"
             >
               <Settings size={16} />
               {conv.isMuted ? t("messages.unmute") : t("messages.mute")}
@@ -1632,7 +1642,7 @@ function ConversationItem({
                 onAction?.("unread", conv.id);
                 setShowMenu(false);
               }}
-              className="w-full px-4 py-2 text-sm text-left hover:bg-white/50 dark:hover:bg-white/10 flex items-center gap-2 text-slate-900 dark:text-slate-100 transition-colors"
+              className="w-full px-4 py-2 text-sm text-left hover:bg-white/50 dark:hover:bg-white/10 flex items-center gap-2 text-zinc-900 dark:text-zinc-100 transition-colors"
             >
               <Heart size={16} />
               {t("messages.markUnread")}
@@ -1644,7 +1654,7 @@ function ConversationItem({
                   onAction?.("unarchive", conv.id);
                   setShowMenu(false);
                 }}
-                className="w-full px-4 py-2 text-sm text-left hover:bg-white/50 dark:hover:bg-white/10 flex items-center gap-2 text-indigo-600 dark:text-indigo-400 transition-colors"
+                className="w-full px-4 py-2 text-sm text-left hover:bg-white/50 dark:hover:bg-white/10 flex items-center gap-2 text-emerald-600 dark:text-emerald-400 transition-colors"
               >
                 <ArchiveRestore size={16} />
                 {t("messages.unarchive")}
@@ -1655,7 +1665,7 @@ function ConversationItem({
                   onAction?.("archive", conv.id);
                   setShowMenu(false);
                 }}
-                className="w-full px-4 py-2 text-sm text-left hover:bg-white/50 dark:hover:bg-white/10 flex items-center gap-2 text-slate-900 dark:text-slate-100 transition-colors"
+                className="w-full px-4 py-2 text-sm text-left hover:bg-white/50 dark:hover:bg-white/10 flex items-center gap-2 text-zinc-900 dark:text-zinc-100 transition-colors"
               >
                 <Archive size={16} />
                 {t("messages.archive")}
@@ -1668,7 +1678,7 @@ function ConversationItem({
                   onAction?.("nickname", conv.id);
                   setShowMenu(false);
                 }}
-                className="w-full px-4 py-2 text-sm text-left hover:bg-white/50 dark:hover:bg-white/10 flex items-center gap-2 text-slate-900 dark:text-slate-100 transition-colors"
+                className="w-full px-4 py-2 text-sm text-left hover:bg-white/50 dark:hover:bg-white/10 flex items-center gap-2 text-zinc-900 dark:text-zinc-100 transition-colors"
               >
                 <Tag size={16} />
                 {t("messages.setNickname")}
@@ -1731,6 +1741,7 @@ export default function Messages() {
 
   // Attachments (multi-file, max 10)
   const [attachments, setAttachments] = useState([]);
+  const [attachmentUploadError, setAttachmentUploadError] = useState("");
   const [uploadingFile, setUploadingFile] = useState(false);
   const fileInputRef = useRef(null);
 
@@ -1789,6 +1800,7 @@ export default function Messages() {
     status: "idle",
     callId: null,
   });
+  const callStateRef = useRef(callState);
   const [localStream, setLocalStream] = useState(null);
   const [remoteStream, setRemoteStream] = useState(null);
 
@@ -1811,6 +1823,33 @@ export default function Messages() {
   useEffect(() => {
     conversationsRef.current = conversations;
   }, [conversations]);
+  useEffect(() => {
+    callStateRef.current = callState;
+  }, [callState]);
+
+  const initializeCallMedia = async (callType) => {
+    try {
+      const stream = await callControlsRef.current.initializeStream({
+        audio: true,
+        video: callType === "VIDEO",
+      });
+      return { stream, callType };
+    } catch (error) {
+      if (
+        callType !== "VIDEO" ||
+        !VIDEO_MEDIA_FALLBACK_ERRORS.has(error?.name)
+      ) {
+        throw error;
+      }
+
+      console.warn("[Call] Camera unavailable; falling back to voice:", error);
+      const stream = await callControlsRef.current.initializeStream({
+        audio: true,
+        video: false,
+      });
+      return { stream, callType: "VOICE" };
+    }
+  };
 
   // ── WebSocket handlers ────────────────────────────────────────────────
 
@@ -1832,7 +1871,7 @@ export default function Messages() {
             c.id === relevantConvId
               ? {
                   ...c,
-                  lastMessage: message.content || "📎",
+                  lastMessage: message.content || "Attachment",
                   lastMessageAt: message.createdAt,
                   unreadCount:
                     relevantConvId === activeConvIdRef.current
@@ -2004,7 +2043,7 @@ export default function Messages() {
             if (!conv) return prev;
             const updated = {
               ...conv,
-              lastMessage: message.content || "📎",
+              lastMessage: message.content || "Attachment",
               lastMessageAt: message.createdAt,
               unreadCount: isActive || isMe ? 0 : (conv.unreadCount || 0) + 1,
             };
@@ -2016,7 +2055,14 @@ export default function Messages() {
     }
 
     if (notification.type === "call:incoming") {
-      const incomingType = notification.callData?.type || "VOICE";
+      const data = notification.callData || notification;
+      const incomingCallId = data.id || data.callId;
+      if (!incomingCallId) {
+        console.error("[Call] Incoming call notification is missing a call ID");
+        return;
+      }
+
+      const incomingType = data.type || data.callType || "VOICE";
       if (callControlsRef.current) {
         callControlsRef.current._callType = incomingType;
       }
@@ -2024,34 +2070,47 @@ export default function Messages() {
         active: true,
         type: incomingType,
         otherUser: {
-          userId: notification.callData?.initiator,
-          displayName: notification.callData?.initiatorName,
-          avatarUrl: notification.callData?.initiatorAvatar,
+          userId: data.initiator || data.callerId,
+          displayName: data.initiatorName || data.callerName,
+          avatarUrl: data.initiatorAvatar || data.callerAvatar,
         },
         status: "incoming",
-        callId: notification.callData?.id,
+        callId: incomingCallId,
       });
       try {
         callManagerRef.current?.receiveCall(
-          notification.callData?.id,
+          incomingCallId,
           incomingType,
-          notification.callData?.initiator,
-          notification.callData?.receiver || currentUser.id,
+          data.initiator || data.callerId,
+          data.receiver || data.calleeId || currentUser.id,
         );
-      } catch {}
+      } catch (error) {
+        console.error("[Call] Failed to register incoming call:", error);
+      }
       return;
     }
     if (notification.type === "call:accepted") {
+      const callId =
+        notification.callId || notification.id || callStateRef.current.callId;
+      if (!callId) {
+        console.error("[Call] Accepted notification is missing a call ID");
+        return;
+      }
+
+      try {
+        callManagerRef.current?.acceptCall();
+      } catch (error) {
+        console.warn("[Call] Could not transition caller to CONNECTING:", error);
+      }
       setCallState((prev) => ({ ...prev, status: "connecting" }));
       try {
-        const callId = notification.callId;
         const callType = callControlsRef.current?._callType || "VOICE";
         let stream = callControlsRef.current?.localStream;
         if (!stream) {
-          stream = await callControlsRef.current?.initializeStream({
-            audio: true,
-            video: callType === "VIDEO",
-          });
+          const media = await initializeCallMedia(callType);
+          stream = media.stream;
+          callControlsRef.current._callType = media.callType;
+          setCallState((prev) => ({ ...prev, type: media.callType }));
           setLocalStream(stream);
         }
         await callControlsRef.current?.initializePeerConnection();
@@ -2084,6 +2143,7 @@ export default function Messages() {
         });
       } catch (e) {
         console.error("[Call] create offer error:", e);
+        alert(t("messages.callError") + ": " + (e?.message || t("common.error")));
       }
       return;
     }
@@ -2092,11 +2152,10 @@ export default function Messages() {
         const callId = notification.callId;
         if (!callControlsRef.current?.peerConnection) {
           const callType = callControlsRef.current?._callType || "VOICE";
-          const stream = await callControlsRef.current?.initializeStream({
-            audio: true,
-            video: callType === "VIDEO",
-          });
-          setLocalStream(stream);
+          const media = await initializeCallMedia(callType);
+          callControlsRef.current._callType = media.callType;
+          setCallState((prev) => ({ ...prev, type: media.callType }));
+          setLocalStream(media.stream);
           await callControlsRef.current?.initializePeerConnection();
           callControlsRef.current?.on("ice:candidate", (c) =>
             websocketService.sendMessage(
@@ -2136,6 +2195,7 @@ export default function Messages() {
         setCallState((prev) => ({ ...prev, status: "connecting" }));
       } catch (e) {
         console.error("[Call] handle offer error:", e);
+        alert(t("messages.callError") + ": " + (e?.message || t("common.error")));
       }
       return;
     }
@@ -2174,13 +2234,11 @@ export default function Messages() {
     websocketService.addListener("message", handleChatEvent);
     websocketService.addListener("presence", handlePresenceEvent);
     websocketService.addListener("call", handleCallEvent);
-    websocketService.addListener("notification", handleCallEvent);
     const removeReconnect = websocketService.onReconnect(handleReconnect);
     return () => {
       websocketService.removeListener("message", handleChatEvent);
       websocketService.removeListener("presence", handlePresenceEvent);
       websocketService.removeListener("call", handleCallEvent);
-      websocketService.removeListener("notification", handleCallEvent);
       removeReconnect();
       try {
         callManagerRef.current?.removeAllListeners();
@@ -2355,6 +2413,17 @@ export default function Messages() {
   const handleFileSelect = async (e) => {
     const files = Array.from(e.target.files || []);
     if (!files.length) return;
+    const invalidImage = files.find(
+      (file) =>
+        file.type.startsWith("image/") && validateImageFile(file, t),
+    );
+    if (invalidImage) {
+      setAttachmentUploadError(validateImageFile(invalidImage, t));
+      if (fileInputRef.current) fileInputRef.current.value = "";
+      return;
+    }
+    setAttachmentUploadError("");
+
     const remaining = 10 - attachments.filter((a) => !a.uploading).length;
     if (remaining <= 0) {
       alert(t("messages.maxAttachments"));
@@ -2374,9 +2443,16 @@ export default function Messages() {
     setUploadingFile(true);
     const results = await Promise.allSettled(
       toUpload.map(async (file, i) => {
-        const res = await chatService.uploadAttachment(file);
-        const data = res?.data ?? res;
-        return { ...placeholders[i], ...data, uploading: false };
+        try {
+          const res = await chatService.uploadAttachment(file);
+          const data = res?.data ?? res;
+          return { ...placeholders[i], ...data, uploading: false };
+        } catch (error) {
+          if (file.type.startsWith("image/")) {
+            setAttachmentUploadError(getImageUploadError(error, t));
+          }
+          throw error;
+        }
       }),
     );
     setAttachments((prev) => {
@@ -2805,29 +2881,26 @@ export default function Messages() {
   const handleInitiateCall = async (callType = "VOICE") => {
     try {
       if (!otherUser || !activeConvId) return;
+      const media = await initializeCallMedia(callType);
+      const actualCallType = media.callType;
+      setLocalStream(media.stream);
+      callControlsRef.current._callType = actualCallType;
+
       const response = await chatService.initiateCall(
         activeConvId,
         otherUser.userId,
-        callType,
+        actualCallType,
       );
       const callData = response?.data?.data || {};
-      callControlsRef.current._callType = callType;
-      try {
-        const stream = await callControlsRef.current?.initializeStream({
-          audio: true,
-          video: callType === "VIDEO",
-        });
-        setLocalStream(stream);
-      } catch {}
       callManagerRef.current?.initiateCall(
         callData.id || "call_" + Date.now(),
-        callType,
+        actualCallType,
         currentUser.id,
         otherUser.userId,
       );
       setCallState({
         active: true,
-        type: callType,
+        type: actualCallType,
         otherUser: {
           userId: otherUser.userId,
           displayName: otherUser.displayName,
@@ -2837,6 +2910,8 @@ export default function Messages() {
         callId: callData.id,
       });
     } catch (error) {
+      callControlsRef.current?.close();
+      setLocalStream(null);
       alert(
         t("messages.callError") +
           ": " +
@@ -2849,11 +2924,9 @@ export default function Messages() {
     try {
       if (!callState.callId) return;
       const callType = callState.type || "VOICE";
-      const stream = await callControlsRef.current?.initializeStream({
-        audio: true,
-        video: callType === "VIDEO",
-      });
-      setLocalStream(stream);
+      const media = await initializeCallMedia(callType);
+      callControlsRef.current._callType = media.callType;
+      setLocalStream(media.stream);
       await callControlsRef.current?.initializePeerConnection();
       callControlsRef.current?.on("ice:candidate", (c) =>
         websocketService.sendMessage(
@@ -2877,12 +2950,20 @@ export default function Messages() {
         } else if (state === "failed" || state === "disconnected")
           setCallState((prev) => ({ ...prev, status: "failed" }));
       });
-      callControlsRef.current._callType = callType;
       await chatService.updateCallStatus(callState.callId, "ACCEPTED");
       callManagerRef.current?.acceptCall();
-      setCallState((prev) => ({ ...prev, status: "accepted" }));
+      setCallState((prev) => ({
+        ...prev,
+        type: media.callType,
+        status: "accepted",
+      }));
     } catch (error) {
       console.error("Failed to accept call:", error);
+      alert(
+        t("messages.callError") +
+          ": " +
+          (error?.response?.data?.message || error?.message || t("common.error")),
+      );
     }
   };
 
@@ -2993,10 +3074,11 @@ export default function Messages() {
     const type = (att.type || "").toLowerCase();
     if (type.startsWith("image/") || type === "image") {
       return (
-        <img
+        <ImageWithFallback
           src={att.url}
           alt={att.fileName}
-          className="max-h-24 max-w-[96px] rounded-lg object-cover"
+          className="w-24 h-24 rounded-lg"
+          iconSize={20}
         />
       );
     }
@@ -3004,17 +3086,17 @@ export default function Messages() {
       if (type.includes("pdf"))
         return <FileText size={28} className="text-red-500" />;
       if (type.includes("video"))
-        return <FileVideo size={28} className="text-indigo-500" />;
+        return <FileVideo size={28} className="text-emerald-500" />;
       if (type.includes("zip") || type.includes("rar"))
         return <Package size={28} className="text-amber-500" />;
       if (type.includes("doc") || type.includes("word"))
-        return <FileText size={28} className="text-blue-500" />;
-      return <File size={28} className="text-gray-500" />;
+        return <FileText size={28} className="text-teal-500" />;
+      return <File size={28} className="text-zinc-500" />;
     };
     return (
       <div className="flex flex-col items-center justify-center w-20 h-20 bg-white/40 dark:bg-white/10 rounded-lg p-1">
         {getFileIcon()}
-        <span className="text-[10px] text-gray-600 dark:text-gray-300 truncate max-w-full mt-0.5">
+        <span className="text-[10px] text-zinc-600 dark:text-zinc-300 truncate max-w-full mt-0.5">
           {att.fileName}
         </span>
       </div>
@@ -3030,10 +3112,10 @@ export default function Messages() {
           if (type.startsWith("image/") || type === "image") {
             return (
               <a key={i} href={a.url} target="_blank" rel="noopener noreferrer">
-                <img
+                <ImageWithFallback
                   src={a.url}
                   alt={a.fileName}
-                  className="max-h-48 max-w-xs rounded-lg object-cover cursor-pointer hover:opacity-90 transition-opacity"
+                  className="w-48 h-48 max-w-full rounded-lg cursor-pointer hover:opacity-90 transition-opacity"
                 />
               </a>
             );
@@ -3042,12 +3124,12 @@ export default function Messages() {
             if (type.includes("pdf"))
               return <FileText size={16} className="text-red-500" />;
             if (type.includes("video"))
-              return <FileVideo size={16} className="text-indigo-500" />;
+              return <FileVideo size={16} className="text-emerald-500" />;
             if (type.includes("zip"))
               return <Package size={16} className="text-amber-500" />;
             if (type.includes("doc") || type.includes("word"))
-              return <FileText size={16} className="text-blue-500" />;
-            return <File size={16} className="text-gray-500" />;
+              return <FileText size={16} className="text-teal-500" />;
+            return <File size={16} className="text-zinc-500" />;
           };
           return (
             <a
@@ -3076,7 +3158,7 @@ export default function Messages() {
       <div className="w-72 lg:w-80 flex flex-col backdrop-blur-xl rounded-3xl overflow-hidden hidden md:flex shrink-0 border border-white/30 dark:border-white/10 shadow-lg shadow-black/5">
         <div className="p-4 border-b border-white/30 dark:border-white/10 shrink-0">
           <div className="flex items-center justify-between mb-4">
-            <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
+            <h1 className="text-2xl font-bold text-zinc-900 dark:text-white">
               {t("nav.messages")}
             </h1>
             <button
@@ -3084,19 +3166,19 @@ export default function Messages() {
               className="p-2 rounded-full hover:bg-white/50 dark:hover:bg-white/10 transition-colors"
               title={t("messages.createGroup")}
             >
-              <Plus size={20} className="text-gray-700 dark:text-gray-300" />
+              <Plus size={20} className="text-zinc-700 dark:text-zinc-300" />
             </button>
           </div>
           <div className="relative">
             <Search
               size={16}
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+              className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400"
             />
             <input
               value={searchQ}
               onChange={(e) => handleSearchChange(e.target.value)}
               placeholder={t("messages.searchOrStart")}
-              className="w-full pl-9 pr-4 py-2.5 bg-white/50 dark:bg-white/5 rounded-full text-sm outline-none focus:ring-2 focus:ring-indigo-400/60 text-slate-900 dark:text-slate-100 border border-white/20 dark:border-white/10 transition-all"
+              className="w-full pl-9 pr-4 py-2.5 bg-white/50 dark:bg-white/5 rounded-full text-sm outline-none focus:ring-2 focus:ring-emerald-400/60 text-zinc-900 dark:text-zinc-100 border border-white/20 dark:border-white/10 transition-all"
             />
           </div>
 
@@ -3106,8 +3188,8 @@ export default function Messages() {
               onClick={() => setConvTab("active")}
               className={`flex-1 py-1.5 px-3 rounded-xl text-xs font-semibold transition-all ${
                 convTab === "active"
-                  ? "bg-gradient-to-r from-indigo-600 to-purple-600 text-white shadow"
-                  : "text-slate-700 dark:text-slate-300 hover:bg-white/40 dark:hover:bg-white/10"
+                  ? "bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow"
+                  : "text-zinc-700 dark:text-zinc-300 hover:bg-white/40 dark:hover:bg-white/10"
               }`}
             >
               {t("messages.allChatsTab")}
@@ -3116,15 +3198,15 @@ export default function Messages() {
               onClick={() => setConvTab("archived")}
               className={`flex-1 py-1.5 px-3 rounded-xl text-xs font-semibold transition-all flex items-center justify-center gap-1.5 ${
                 convTab === "archived"
-                  ? "bg-gradient-to-r from-indigo-600 to-purple-600 text-white shadow"
-                  : "text-slate-700 dark:text-slate-300 hover:bg-white/40 dark:hover:bg-white/10"
+                  ? "bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow"
+                  : "text-zinc-700 dark:text-zinc-300 hover:bg-white/40 dark:hover:bg-white/10"
               }`}
             >
               <Archive size={13} />
               <span>{t("messages.archivedTab")}</span>
               {archivedConversations.length > 0 && (
                 <span
-                  className={`px-1.5 py-0.2 rounded-full text-[10px] ${convTab === "archived" ? "bg-white/25 text-white" : "bg-indigo-100 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300"}`}
+                  className={`px-1.5 py-0.2 rounded-full text-[10px] ${convTab === "archived" ? "bg-white/25 text-white" : "bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300"}`}
                 >
                   {archivedConversations.length}
                 </span>
@@ -3135,7 +3217,7 @@ export default function Messages() {
 
         {searchQ.trim() && searchResults.length > 0 && (
           <div className="border-b border-white/30 dark:border-white/10">
-            <p className="text-xs font-bold text-gray-600 dark:text-gray-400 px-4 py-2">
+            <p className="text-xs font-bold text-zinc-600 dark:text-zinc-400 px-4 py-2">
               {t("messages.users")}
             </p>
             {searchResults.map((u) => (
@@ -3146,10 +3228,10 @@ export default function Messages() {
               >
                 <Avatar src={u.avatarUrl} name={u.displayName} size="sm" />
                 <div className="flex-1 text-left min-w-0">
-                  <p className="font-medium text-gray-900 dark:text-white text-sm truncate">
+                  <p className="font-medium text-zinc-900 dark:text-white text-sm truncate">
                     {u.displayName}
                   </p>
-                  <p className="text-xs text-gray-500 truncate">
+                  <p className="text-xs text-zinc-500 truncate">
                     @{u.username}
                   </p>
                 </div>
@@ -3161,7 +3243,7 @@ export default function Messages() {
         <div className="flex-1 overflow-y-auto p-2 space-y-1 min-h-0">
           {loadingConvs && (
             <div className="flex justify-center py-8">
-              <Loader2 size={24} className="animate-spin text-indigo-600" />
+              <Loader2 size={24} className="animate-spin text-emerald-600" />
             </div>
           )}
           {!loadingConvs && filteredConversations.length === 0 && (
@@ -3169,15 +3251,15 @@ export default function Messages() {
               {convTab === "archived" ? (
                 <Archive
                   size={42}
-                  className="text-slate-400 dark:text-slate-600 mb-3"
+                  className="text-zinc-400 dark:text-zinc-600 mb-3"
                 />
               ) : (
                 <MessageCircle
                   size={48}
-                  className="text-slate-300 dark:text-slate-700 mb-3"
+                  className="text-zinc-300 dark:text-zinc-700 mb-3"
                 />
               )}
-              <p className="text-sm text-slate-600 dark:text-slate-400">
+              <p className="text-sm text-zinc-600 dark:text-zinc-400">
                 {convTab === "archived"
                   ? t("messages.noArchivedConversations")
                   : t("messages.noMessages")}
@@ -3212,12 +3294,12 @@ export default function Messages() {
           <div className="flex-1 flex flex-col items-center justify-center text-center px-6">
             <MessageCircle
               size={96}
-              className="text-gray-200 dark:text-gray-700 mb-6"
+              className="text-zinc-200 dark:text-zinc-700 mb-6"
             />
-            <h2 className="text-4xl font-bold text-gray-700 dark:text-gray-300 mb-4">
+            <h2 className="text-4xl font-bold text-zinc-700 dark:text-zinc-300 mb-4">
               {t("messages.selectChat")}
             </h2>
-            <p className="text-lg text-gray-500 dark:text-gray-400">
+            <p className="text-lg text-zinc-500 dark:text-zinc-400">
               {t("messages.startChatDesc")}
             </p>
           </div>
@@ -3227,18 +3309,18 @@ export default function Messages() {
             {pinnedMessage && (
               <div className="bg-white/60 dark:bg-white/5 backdrop-blur-xl px-4 lg:px-8 py-2 flex items-center justify-between gap-3 border-b border-white/20 dark:border-white/10 sticky top-0 z-20 shrink-0">
                 <div className="flex items-center gap-2 flex-1 min-w-0">
-                  <Pin size={16} className="text-indigo-600 shrink-0" />
-                  <span className="text-sm font-medium text-gray-900 dark:text-white truncate">
+                  <Pin size={16} className="text-emerald-600 shrink-0" />
+                  <span className="text-sm font-medium text-zinc-900 dark:text-white truncate">
                     {t("messages.pinnedMsg")}:
                   </span>
-                  <span className="text-sm text-gray-700 dark:text-gray-300 truncate flex-1">
+                  <span className="text-sm text-zinc-700 dark:text-zinc-300 truncate flex-1">
                     {pinnedMessage.content?.substring(0, 50)}...
                   </span>
                 </div>
                 <div className="flex items-center gap-1 shrink-0">
                   <button
                     onClick={handleScrollToPin}
-                    className="px-2 py-1 text-xs font-medium text-indigo-600 hover:bg-indigo-100 dark:hover:bg-indigo-900/30 rounded-lg transition-colors"
+                    className="px-2 py-1 text-xs font-medium text-emerald-600 hover:bg-emerald-100 dark:hover:bg-emerald-900/30 rounded-lg transition-colors"
                   >
                     {t("common.view")}
                   </button>
@@ -3255,35 +3337,30 @@ export default function Messages() {
             {/* Header */}
             <div className="bg-white/60 dark:bg-white/5 backdrop-blur-xl border-b border-white/20 dark:border-white/10 px-4 lg:px-8 py-3 flex items-center justify-between sticky top-0 z-10 shrink-0">
               <div className="flex items-center gap-3 flex-1 min-w-0">
-                <Avatar
-                  src={
-                    activeConv?.isGroup
-                      ? activeConv?.groupAvatarUrl ||
-                        activeConv?.participants?.[0]?.avatarUrl
-                      : otherUser?.avatarUrl
-                  }
-                  name={
-                    activeConv?.isGroup
-                      ? activeConv?.groupName
-                      : otherNickname || otherUser?.displayName
-                  }
-                  size="md"
-                  online={isOnline && !activeConv?.isGroup}
-                />
+                {activeConv?.isGroup ? (
+                  <GroupAvatar conversation={activeConv} size="md" />
+                ) : (
+                  <Avatar
+                    src={otherUser?.avatarUrl || ""}
+                    name={otherNickname || otherUser?.displayName}
+                    size="md"
+                    online={isOnline}
+                  />
+                )}
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
-                    <p className="font-semibold text-slate-900 dark:text-slate-100 truncate">
+                    <p className="font-semibold text-zinc-900 dark:text-zinc-100 truncate">
                       {activeConv?.isGroup
                         ? activeConv?.groupName
                         : otherNickname || otherUser?.displayName || "User"}
                     </p>
                     {otherNickname && otherUser?.displayName && (
-                      <span className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                      <span className="text-xs text-zinc-500 dark:text-zinc-400 truncate">
                         ({otherUser.displayName})
                       </span>
                     )}
                   </div>
-                  <p className="text-xs text-slate-600 dark:text-slate-400">
+                  <p className="text-xs text-zinc-600 dark:text-zinc-400">
                     {getPresenceLabel()}
                   </p>
                 </div>
@@ -3296,7 +3373,7 @@ export default function Messages() {
                 >
                   <Search
                     size={20}
-                    className="text-slate-700 dark:text-slate-300"
+                    className="text-zinc-700 dark:text-zinc-300"
                   />
                 </button>
                 {!activeConv?.isGroup && otherUser && (
@@ -3309,7 +3386,7 @@ export default function Messages() {
                   >
                     <Tag
                       size={20}
-                      className="text-slate-700 dark:text-slate-300"
+                      className="text-zinc-700 dark:text-zinc-300"
                     />
                   </button>
                 )}
@@ -3320,7 +3397,7 @@ export default function Messages() {
                 >
                   <History
                     size={20}
-                    className="text-slate-700 dark:text-slate-300"
+                    className="text-zinc-700 dark:text-zinc-300"
                   />
                 </button>
                 <button
@@ -3331,7 +3408,7 @@ export default function Messages() {
                 >
                   <Phone
                     size={20}
-                    className="text-slate-700 dark:text-slate-300"
+                    className="text-zinc-700 dark:text-zinc-300"
                   />
                 </button>
                 <button
@@ -3342,7 +3419,7 @@ export default function Messages() {
                 >
                   <Video
                     size={20}
-                    className="text-slate-700 dark:text-slate-300"
+                    className="text-zinc-700 dark:text-zinc-300"
                   />
                 </button>
                 {activeConv?.isGroup && (
@@ -3353,7 +3430,7 @@ export default function Messages() {
                   >
                     <Users
                       size={20}
-                      className="text-slate-700 dark:text-slate-300"
+                      className="text-zinc-700 dark:text-zinc-300"
                     />
                   </button>
                 )}
@@ -3362,13 +3439,13 @@ export default function Messages() {
 
             {/* Reply preview */}
             {replyingTo && (
-              <div className="bg-white/50 dark:bg-white/10 px-4 lg:px-8 py-2 border-l-2 border-indigo-400 flex items-center justify-between">
+              <div className="bg-white/50 dark:bg-white/10 px-4 lg:px-8 py-2 border-l-2 border-emerald-400 flex items-center justify-between">
                 <div className="flex-1 min-w-0">
-                  <p className="text-xs font-medium text-indigo-600 dark:text-indigo-400">
+                  <p className="text-xs font-medium text-emerald-600 dark:text-emerald-400">
                     {t("messages.replyingTo")}:{" "}
                     {replyingTo.senderName || "User"}
                   </p>
-                  <p className="text-sm text-gray-700 dark:text-gray-300 italic truncate">
+                  <p className="text-sm text-zinc-700 dark:text-zinc-300 italic truncate">
                     {replyingTo.content}
                   </p>
                 </div>
@@ -3392,16 +3469,16 @@ export default function Messages() {
             >
               {loadingMsgs && (
                 <div className="flex justify-center py-8">
-                  <Loader2 size={32} className="animate-spin text-indigo-600" />
+                  <Loader2 size={32} className="animate-spin text-emerald-600" />
                 </div>
               )}
               {!loadingMsgs && messages.length === 0 && (
                 <div className="flex flex-col items-center justify-center h-full py-16">
                   <Heart
                     size={48}
-                    className="text-gray-300 dark:text-gray-600 mb-3"
+                    className="text-zinc-300 dark:text-zinc-600 mb-3"
                   />
-                  <p className="text-gray-500 dark:text-gray-400">
+                  <p className="text-zinc-500 dark:text-zinc-400">
                     {t("messages.startConversation")}
                   </p>
                 </div>
@@ -3455,7 +3532,7 @@ export default function Messages() {
                       }
                     >
                       {!isMe && activeConv?.isGroup && showAvatar && (
-                        <p className="text-xs text-gray-500 dark:text-gray-400 mb-0.5 ml-1">
+                        <p className="text-xs text-zinc-500 dark:text-zinc-400 mb-0.5 ml-1">
                           {senderInfo?.displayName || "User"}
                         </p>
                       )}
@@ -3465,7 +3542,7 @@ export default function Messages() {
                           <input
                             value={editContent}
                             onChange={(e) => setEditContent(e.target.value)}
-                            className="px-3 py-2 rounded-xl border border-indigo-400 text-sm outline-none dark:bg-gray-800 dark:text-white min-w-[200px]"
+                            className="px-3 py-2 rounded-xl border border-emerald-400 text-sm outline-none dark:bg-zinc-800 dark:text-white min-w-[200px]"
                             onKeyDown={(e) => {
                               if (e.key === "Enter") handleSaveEdit();
                               if (e.key === "Escape") setEditingMessageId(null);
@@ -3475,13 +3552,13 @@ export default function Messages() {
                           <button
                             onClick={handleSaveEdit}
                             disabled={editLoading}
-                            className="text-indigo-600 text-sm font-medium hover:text-indigo-700"
+                            className="text-emerald-600 text-sm font-medium hover:text-emerald-700"
                           >
                             {t("common.save")}
                           </button>
                           <button
                             onClick={() => setEditingMessageId(null)}
-                            className="text-gray-500 text-sm hover:text-gray-700"
+                            className="text-zinc-500 text-sm hover:text-zinc-700"
                           >
                             {t("common.cancel")}
                           </button>
@@ -3491,8 +3568,8 @@ export default function Messages() {
                           className={
                             "group relative px-3.5 py-2.5 rounded-2xl " +
                             (isMe
-                              ? "bg-gradient-to-r from-indigo-600 to-purple-600 text-white"
-                              : "bg-white/80 dark:bg-white/10 text-gray-900 dark:text-white") +
+                              ? "bg-gradient-to-r from-emerald-600 to-teal-600 text-white"
+                              : "bg-white/80 dark:bg-white/10 text-zinc-900 dark:text-white") +
                             (isDeleted ? " opacity-60" : "")
                           }
                         >
@@ -3525,7 +3602,7 @@ export default function Messages() {
                             <span
                               className={
                                 "text-[10px] mt-0.5 block " +
-                                (isMe ? "text-indigo-200" : "text-gray-400")
+                                (isMe ? "text-emerald-200" : "text-zinc-400")
                               }
                             >
                               {t("messages.edited")}
@@ -3561,7 +3638,7 @@ export default function Messages() {
                                     className={
                                       "text-xs px-1.5 py-0.5 rounded-full border transition-colors " +
                                       (msg.reactions?.[currentUser.id] === emoji
-                                        ? "bg-indigo-100 dark:bg-indigo-900/40 border-indigo-400 text-indigo-700 dark:text-indigo-300 font-medium"
+                                        ? "bg-emerald-100 dark:bg-emerald-900/40 border-emerald-400 text-emerald-700 dark:text-emerald-300 font-medium"
                                         : "bg-white/50 dark:bg-white/20 border-white/30 dark:border-white/10")
                                     }
                                   >
@@ -3580,7 +3657,7 @@ export default function Messages() {
                                 (isMe
                                   ? "right-full mr-1.5"
                                   : "left-full ml-1.5") +
-                                " top-0 hidden group-hover:flex gap-0.5 items-center bg-white/80 dark:bg-gray-800/80 backdrop-blur-md px-1.5 py-1 rounded-xl border border-white/30 dark:border-white/10 shadow-lg shadow-black/10"
+                                " top-0 hidden group-hover:flex gap-0.5 items-center bg-white/80 dark:bg-zinc-800/80 backdrop-blur-md px-1.5 py-1 rounded-xl border border-white/30 dark:border-white/10 shadow-lg shadow-black/10"
                               }
                             >
                               <button
@@ -3593,7 +3670,7 @@ export default function Messages() {
                                 className="p-1 rounded hover:bg-white/50 dark:hover:bg-white/10 transition-colors"
                                 title={t("messages.addReaction")}
                               >
-                                😊
+                                <Smile size={18} />
                               </button>
                               <button
                                 onClick={() =>
@@ -3610,7 +3687,7 @@ export default function Messages() {
                               >
                                 <Reply
                                   size={14}
-                                  className="text-gray-600 dark:text-gray-300"
+                                  className="text-zinc-600 dark:text-zinc-300"
                                 />
                               </button>
                               {!activeConv?.isGroup && (
@@ -3626,7 +3703,7 @@ export default function Messages() {
                                 >
                                   <Share2
                                     size={14}
-                                    className="text-gray-600 dark:text-gray-300"
+                                    className="text-zinc-600 dark:text-zinc-300"
                                   />
                                 </button>
                               )}
@@ -3638,7 +3715,7 @@ export default function Messages() {
                                 >
                                   <Pin
                                     size={14}
-                                    className="text-gray-600 dark:text-gray-300"
+                                    className="text-zinc-600 dark:text-zinc-300"
                                   />
                                 </button>
                               )}
@@ -3650,17 +3727,17 @@ export default function Messages() {
                                 >
                                   <Edit
                                     size={14}
-                                    className="text-gray-600 dark:text-gray-300"
+                                    className="text-zinc-600 dark:text-zinc-300"
                                   />
                                 </button>
                               )}
                               {isMe && (
                                 <button
                                   onClick={() => handleUnsendMessage(msg.id)}
-                                  className="p-1 rounded hover:bg-blue-100 dark:hover:bg-blue-900/20 transition-colors"
+                                  className="p-1 rounded hover:bg-teal-100 dark:hover:bg-teal-900/20 transition-colors"
                                   title={t("messages.unsend")}
                                 >
-                                  <Undo2 size={14} className="text-blue-600" />
+                                  <Undo2 size={14} className="text-teal-600" />
                                 </button>
                               )}
                               {isMe && (
@@ -3684,14 +3761,14 @@ export default function Messages() {
                           (isMe ? "flex-row-reverse" : "flex-row")
                         }
                       >
-                        <span className="text-[11px] text-gray-400 dark:text-gray-500 px-1">
+                        <span className="text-[11px] text-zinc-400 dark:text-zinc-500 px-1">
                           {new Date(msg.createdAt).toLocaleTimeString("vi-VN", {
                             hour: "2-digit",
                             minute: "2-digit",
                           })}
                         </span>
                         {isLastOwn && isLastMsgRead && (
-                          <span className="text-[11px] text-indigo-500 dark:text-indigo-400 font-medium">
+                          <span className="text-[11px] text-emerald-500 dark:text-emerald-400 font-medium">
                             {t("messages.seen")}
                           </span>
                         )}
@@ -3723,15 +3800,15 @@ export default function Messages() {
                   />
                   <div className="flex items-center gap-1 bg-white/60 dark:bg-white/10 backdrop-blur-md rounded-full px-3 py-2 shadow-sm border border-white/20 dark:border-white/10">
                     <span
-                      className="w-1.5 h-1.5 bg-gray-400 rounded-full animate-bounce"
+                      className="w-1.5 h-1.5 bg-zinc-400 rounded-full animate-bounce"
                       style={{ animationDelay: "0ms" }}
                     />
                     <span
-                      className="w-1.5 h-1.5 bg-gray-400 rounded-full animate-bounce"
+                      className="w-1.5 h-1.5 bg-zinc-400 rounded-full animate-bounce"
                       style={{ animationDelay: "150ms" }}
                     />
                     <span
-                      className="w-1.5 h-1.5 bg-gray-400 rounded-full animate-bounce"
+                      className="w-1.5 h-1.5 bg-zinc-400 rounded-full animate-bounce"
                       style={{ animationDelay: "300ms" }}
                     />
                   </div>
@@ -3740,10 +3817,15 @@ export default function Messages() {
             )}
 
             {/* Attachment previews */}
+            {attachmentUploadError && (
+              <p className="px-4 lg:px-8 py-2 text-sm text-red-600 dark:text-red-400" role="alert">
+                {attachmentUploadError}
+              </p>
+            )}
             {attachments.length > 0 && (
               <div className="px-4 lg:px-8 py-2 border-t border-white/20 dark:border-white/10 bg-white/40 dark:bg-white/5 backdrop-blur-md shrink-0">
                 <div className="flex flex-wrap gap-2 items-center">
-                  <span className="text-xs text-gray-500">
+                  <span className="text-xs text-zinc-500">
                     {attachments.filter((a) => !a.uploading).length}/10{" "}
                     {t("messages.files")}
                   </span>
@@ -3753,7 +3835,7 @@ export default function Messages() {
                         <div className="w-16 h-16 bg-white/50 dark:bg-white/10 rounded-lg flex items-center justify-center">
                           <Loader2
                             size={20}
-                            className="animate-spin text-indigo-500"
+                            className="animate-spin text-emerald-500"
                           />
                         </div>
                       ) : (
@@ -3803,7 +3885,7 @@ export default function Messages() {
                 {blockStatus.isBlocked && (
                   <button
                     onClick={handleUnblockActiveUser}
-                    className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 text-white text-xs font-semibold hover:scale-[1.02] transition-transform shrink-0"
+                    className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 text-white text-xs font-semibold hover:scale-[1.02] transition-transform shrink-0"
                   >
                     {t("messages.unblock")}
                   </button>
@@ -3820,7 +3902,7 @@ export default function Messages() {
                   disabled={
                     isChatBlocked || uploadingFile || attachments.length >= 10
                   }
-                  className="p-2.5 rounded-full hover:bg-white/50 dark:hover:bg-white/20 text-slate-600 dark:text-slate-400 disabled:opacity-40 shrink-0 transition-colors"
+                  className="p-2.5 rounded-full hover:bg-white/50 dark:hover:bg-white/20 text-zinc-600 dark:text-zinc-400 disabled:opacity-40 shrink-0 transition-colors"
                   title={t("messages.attach")}
                 >
                   <Plus size={20} />
@@ -3829,7 +3911,7 @@ export default function Messages() {
                   ref={fileInputRef}
                   type="file"
                   multiple
-                  accept="image/*,video/*,.pdf,.docx,.doc,.zip,.rar"
+                  accept="image/jpeg,image/png,image/webp,image/gif,video/*,.pdf,.docx,.doc,.zip,.rar"
                   className="hidden"
                   onChange={handleFileSelect}
                 />
@@ -3845,7 +3927,7 @@ export default function Messages() {
                       : "Aa"
                   }
                   disabled={isChatBlocked || sending}
-                  className="flex-1 px-4 py-2.5 bg-white/50 dark:bg-white/5 rounded-full text-sm outline-none focus:ring-2 focus:ring-indigo-400/60 text-slate-900 dark:text-slate-100 border border-white/20 dark:border-white/10 transition-all disabled:opacity-50"
+                  className="flex-1 px-4 py-2.5 bg-white/50 dark:bg-white/5 rounded-full text-sm outline-none focus:ring-2 focus:ring-emerald-400/60 text-zinc-900 dark:text-zinc-100 border border-white/20 dark:border-white/10 transition-all disabled:opacity-50"
                   onKeyDown={(e) => {
                     if (e.key === "Enter" && !e.shiftKey) {
                       e.preventDefault();
@@ -3863,7 +3945,7 @@ export default function Messages() {
                     sending ||
                     uploadingFile
                   }
-                  className="p-2.5 rounded-full bg-gradient-to-r from-indigo-600 to-purple-600 text-white hover:shadow-lg hover:shadow-indigo-400/30 disabled:opacity-40 shrink-0 transition-all"
+                  className="p-2.5 rounded-full bg-gradient-to-r from-emerald-600 to-teal-600 text-white hover:shadow-lg hover:shadow-emerald-400/30 disabled:opacity-40 shrink-0 transition-all"
                 >
                   {sending ? (
                     <Loader2 size={20} className="animate-spin" />
@@ -3884,7 +3966,7 @@ export default function Messages() {
           onClick={() => setReactionsModal({ show: false, messageId: null })}
         >
           <div
-            className="bg-white/80 dark:bg-gray-800/80 backdrop-blur-md rounded-2xl shadow-2xl shadow-black/20 p-3 flex gap-2 border border-white/30 dark:border-white/10"
+            className="bg-white/80 dark:bg-zinc-800/80 backdrop-blur-md rounded-2xl shadow-2xl shadow-black/20 p-3 flex gap-2 border border-white/30 dark:border-white/10"
             onClick={(e) => e.stopPropagation()}
           >
             {EMOJI_LIST.map((emoji) => (

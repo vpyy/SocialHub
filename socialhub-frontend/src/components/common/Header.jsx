@@ -25,11 +25,11 @@ export default function Header({ user }) {
   return (
     <header className="md:hidden sticky top-3 z-40 mx-3 glass-strong px-3 sm:px-4 py-2.5 flex items-center justify-between gap-2">
       <Link to="/" className="flex items-center gap-2 min-w-0">
-        <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-indigo-500 to-purple-500 flex items-center justify-center text-white shadow-md shadow-indigo-500/30 shrink-0">
+        <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-emerald-500 to-teal-500 flex items-center justify-center text-white shadow-md shadow-emerald-500/30 shrink-0">
           <span className="material-symbols-outlined fill-icon !text-[18px]">hub</span>
         </div>
         {/* Thu nhỏ/ẩn chữ khi hẹp để không đè nav */}
-        <span className="font-bold tracking-tight text-slate-900 dark:text-slate-100 text-sm truncate hidden min-[380px]:inline">SocialHub</span>
+        <span className="font-bold tracking-tight text-zinc-900 dark:text-zinc-100 text-sm truncate hidden min-[380px]:inline">SocialHub</span>
       </Link>
 
       <nav className="flex items-center gap-0.5 sm:gap-1 shrink-0">
@@ -41,8 +41,8 @@ export default function Header({ user }) {
             className={cn(
               'relative p-2 rounded-xl transition-colors',
               active
-                ? 'bg-gradient-to-r from-indigo-500 to-purple-500 text-white shadow-md shadow-indigo-500/25'
-                : 'text-slate-700 dark:text-slate-300 hover:bg-white/50 dark:hover:bg-white/10'
+                ? 'bg-gradient-to-r from-emerald-500 to-teal-500 text-white shadow-md shadow-emerald-500/25'
+                : 'text-zinc-700 dark:text-zinc-300 hover:bg-white/50 dark:hover:bg-white/10'
             )}
           >
             <Icon size={20} strokeWidth={1.75} />

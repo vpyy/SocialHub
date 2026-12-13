@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { MessageCircle, Trash2 } from 'lucide-react'
+import { ChevronDown, ChevronRight, MessageCircle, Trash2 } from 'lucide-react'
+import Avatar from './ui/Avatar'
 
 export default function CommentItem({ comment, onDelete, onReply, currentUserId, level = 0 }) {
   const { t } = useTranslation()
@@ -53,14 +54,15 @@ export default function CommentItem({ comment, onDelete, onReply, currentUserId,
     <div className={`flex gap-2.5 py-2 ${isReply ? 'relative' : ''}`}>
       {/* Connector line for replies */}
       {isReply && (
-        <div className="absolute left-4 top-0 bottom-0 w-0.5 bg-gradient-to-b from-indigo-200/50 to-transparent dark:from-indigo-500/30 dark:to-transparent" />
+        <div className="absolute left-4 top-0 bottom-0 w-0.5 bg-gradient-to-b from-emerald-200/50 to-transparent dark:from-emerald-500/30 dark:to-transparent" />
       )}
 
       {/* Avatar */}
-      <img
-        src={comment.authorAvatarUrl || 'https://via.placeholder.com/32'}
-        alt={comment.authorDisplayName}
-        className="w-8 h-8 rounded-full object-cover flex-shrink-0 border border-white/40 dark:border-white/10 shadow-sm"
+      <Avatar
+        src={comment.authorAvatarUrl || ''}
+        name={comment.authorDisplayName || comment.authorUsername}
+        size="sm"
+        className="shadow-sm"
       />
 
       <div className="flex-1 min-w-0">
@@ -68,15 +70,15 @@ export default function CommentItem({ comment, onDelete, onReply, currentUserId,
         <div className="card-glass p-3 rounded-xl mb-1">
           <div className="flex items-start justify-between gap-2 mb-1">
             <div className="flex items-center gap-2 min-w-0">
-              <span className="font-semibold text-sm text-slate-900 dark:text-white truncate">
+              <span className="font-semibold text-sm text-zinc-900 dark:text-white truncate">
                 {comment.authorDisplayName || comment.authorUsername || 'Unknown'}
               </span>
-              <span className="text-xs text-slate-500 dark:text-slate-400 shrink-0">
+              <span className="text-xs text-zinc-500 dark:text-zinc-400 shrink-0">
                 {formatTimestamp(comment.createdAt)}
               </span>
             </div>
           </div>
-          <p className="text-sm text-slate-700 dark:text-slate-200 leading-relaxed break-words">
+          <p className="text-sm text-zinc-700 dark:text-zinc-200 leading-relaxed break-words">
             {comment.content}
           </p>
         </div>
@@ -86,7 +88,7 @@ export default function CommentItem({ comment, onDelete, onReply, currentUserId,
           {canReply && (
             <button
               onClick={() => setShowReplyInput(!showReplyInput)}
-              className="text-indigo-600 dark:text-indigo-400 hover:text-indigo-700 dark:hover:text-indigo-300 font-semibold transition-colors flex items-center gap-1"
+              className="text-emerald-600 dark:text-emerald-400 hover:text-emerald-700 dark:hover:text-emerald-300 font-semibold transition-colors flex items-center gap-1"
             >
               <MessageCircle size={14} />
               Trả lời
@@ -106,9 +108,10 @@ export default function CommentItem({ comment, onDelete, onReply, currentUserId,
           {hasReplies && (
             <button
               onClick={() => setShowReplies(!showReplies)}
-              className="text-slate-600 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-300 font-semibold transition-colors"
+              className="text-zinc-600 dark:text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-300 font-semibold transition-colors"
             >
-              {showReplies ? '▼' : '▶'} {comment.replies.length} phản hồi
+              {showReplies ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+              {comment.replies.length} phản hồi
             </button>
           )}
         </div>
@@ -116,11 +119,7 @@ export default function CommentItem({ comment, onDelete, onReply, currentUserId,
         {/* Reply input box — inline */}
         {showReplyInput && (
           <div className="mt-3 flex items-start gap-2 p-2 bg-white/30 dark:bg-white/5 rounded-lg">
-            <img
-              src="https://via.placeholder.com/32"
-              alt="Current user"
-              className="w-8 h-8 rounded-full object-cover border border-white/40 dark:border-white/10 shadow-sm flex-shrink-0"
-            />
+            <Avatar src="" name="User" size="sm" className="shadow-sm" />
             <div className="flex-1 relative flex items-center gap-1">
               <input
                 type="text"
@@ -129,12 +128,12 @@ export default function CommentItem({ comment, onDelete, onReply, currentUserId,
                 onKeyPress={(e) => e.key === 'Enter' && !e.shiftKey && handleSubmitReply()}
                 placeholder="Viết phản hồi…"
                 disabled={isSubmitting}
-                className="flex-1 py-2 pl-3 pr-9 bg-white/60 dark:bg-white/10 rounded-full text-sm border border-white/30 dark:border-white/10 focus:outline-none focus:border-indigo-400/60 focus:ring-1 focus:ring-indigo-400/60 disabled:opacity-50 dark:text-white dark:placeholder-slate-400 transition-all"
+                className="flex-1 py-2 pl-3 pr-9 bg-white/60 dark:bg-white/10 rounded-full text-sm border border-white/30 dark:border-white/10 focus:outline-none focus:border-emerald-400/60 focus:ring-1 focus:ring-emerald-400/60 disabled:opacity-50 dark:text-white dark:placeholder-zinc-400 transition-all"
               />
               <button
                 onClick={handleSubmitReply}
                 disabled={isSubmitting || !replyContent.trim()}
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-indigo-600 dark:text-indigo-400 hover:text-indigo-700 dark:hover:text-indigo-300 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-emerald-600 dark:text-emerald-400 hover:text-emerald-700 dark:hover:text-emerald-300 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
                 title="Gửi"
               >
                 <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
@@ -147,7 +146,7 @@ export default function CommentItem({ comment, onDelete, onReply, currentUserId,
 
         {/* Nested replies */}
         {showReplies && hasReplies && (
-          <div className="mt-2 ml-2 space-y-0 border-l border-indigo-200/40 dark:border-indigo-500/20 pl-2">
+          <div className="mt-2 ml-2 space-y-0 border-l border-emerald-200/40 dark:border-emerald-500/20 pl-2">
             {comment.replies.map((reply) => (
               <CommentItem
                 key={reply.id}

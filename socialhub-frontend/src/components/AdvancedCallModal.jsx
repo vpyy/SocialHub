@@ -129,11 +129,11 @@ export default function AdvancedCallModal({
   const isVideoConnected = callState.type === 'VIDEO' && isConnected
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center overflow-hidden bg-slate-950/90 backdrop-blur-md">
+    <div className="fixed inset-0 z-50 flex items-center justify-center overflow-hidden bg-zinc-950/90 backdrop-blur-md">
       {/* Ambient Glassmorphism Gradient & Blobs */}
-      <div className="absolute inset-0 bg-gradient-to-br from-slate-950 via-indigo-950 to-purple-950 pointer-events-none" />
-      <div className="absolute -top-24 -left-24 w-96 h-96 rounded-full bg-indigo-500/25 blur-3xl pointer-events-none" />
-      <div className="absolute -bottom-24 -right-24 w-96 h-96 rounded-full bg-purple-500/25 blur-3xl pointer-events-none" />
+      <div className="absolute inset-0 bg-gradient-to-br from-zinc-950 via-emerald-950 to-teal-950 pointer-events-none" />
+      <div className="absolute -top-24 -left-24 w-96 h-96 rounded-full bg-emerald-500/25 blur-3xl pointer-events-none" />
+      <div className="absolute -bottom-24 -right-24 w-96 h-96 rounded-full bg-teal-500/25 blur-3xl pointer-events-none" />
 
       {/* Video containers */}
       <div className="absolute inset-0 flex items-center justify-center">
@@ -174,7 +174,7 @@ export default function AdvancedCallModal({
       >
         {/* Top section - Glass User info & Status */}
         <div
-          className={`text-center text-slate-100 bg-white/10 backdrop-blur-xl border border-white/20 shadow-2xl shadow-black/30 transition-all ${
+          className={`text-center text-zinc-100 bg-white/10 backdrop-blur-xl border border-white/20 shadow-2xl shadow-black/30 transition-all ${
             isVideoConnected
               ? 'rounded-2xl px-6 py-3 flex items-center gap-4'
               : 'rounded-3xl px-8 py-7 max-w-sm w-full mt-6'
@@ -184,7 +184,7 @@ export default function AdvancedCallModal({
             <div
               className={`${
                 isVideoConnected ? 'w-12 h-12' : 'w-24 h-24 mx-auto'
-              } rounded-full bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center overflow-hidden border-2 border-white/40 shadow-lg`}
+              } rounded-full bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center overflow-hidden border-2 border-white/40 shadow-lg`}
             >
               {otherUser?.avatarUrl ? (
                 <img
@@ -208,15 +208,15 @@ export default function AdvancedCallModal({
             {/* Status message */}
             <div className={isVideoConnected ? '' : 'mb-2'}>
               {isIncoming && (
-                <p className="text-sm sm:text-base text-indigo-200 animate-pulse">{t('messages.incomingCall')}...</p>
+                <p className="text-sm sm:text-base text-emerald-200 animate-pulse">{t('messages.incomingCall')}...</p>
               )}
               {isCalling && state !== CALL_STATES.CONNECTING && (
-                <p className="text-sm sm:text-base text-indigo-200 animate-pulse">
+                <p className="text-sm sm:text-base text-emerald-200 animate-pulse">
                   {callState.type === 'VOICE' ? t('messages.voiceCall') : t('messages.videoCall')}...
                 </p>
               )}
               {state === CALL_STATES.CONNECTING && (
-                <p className="text-sm sm:text-base text-indigo-200 animate-pulse">{t('common.loading')}</p>
+                <p className="text-sm sm:text-base text-emerald-200 animate-pulse">{t('common.loading')}</p>
               )}
               {isConnected && (
                 <p className="text-base sm:text-lg font-semibold text-emerald-300">{duration}</p>
@@ -233,7 +233,7 @@ export default function AdvancedCallModal({
             </div>
 
             {!isVideoConnected && (
-              <p className="text-slate-300 text-xs sm:text-sm flex items-center justify-center gap-1.5 mt-1">
+              <p className="text-zinc-300 text-xs sm:text-sm flex items-center justify-center gap-1.5 mt-1">
                 {callState.type === 'VOICE' ? <Mic size={15} /> : <Video size={15} />}
                 <span>{callState.type === 'VOICE' ? t('messages.voiceCall') : t('messages.videoCall')}</span>
               </p>
@@ -304,7 +304,7 @@ export default function AdvancedCallModal({
                   onClick={handlePiPClick}
                   className={`w-12 h-12 sm:w-14 sm:h-14 rounded-2xl flex items-center justify-center transition-all hover:scale-105 border ${
                     isPiPEnabled
-                      ? 'bg-gradient-to-r from-indigo-600 to-purple-600 border-indigo-400/50'
+                      ? 'bg-gradient-to-r from-emerald-600 to-teal-600 border-emerald-400/50'
                       : 'bg-white/15 hover:bg-white/25 border-white/20'
                   } text-white`}
                   title="Picture in Picture"

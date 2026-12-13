@@ -108,6 +108,61 @@ class UserControllerTest extends AbstractApiTest {
                 .andExpect(status().isBadRequest());
     }
 
+    @Test
+    @DisplayName("PUT /users/me — rejects embedded base64 and oversized image URLs")
+    void updateProfile_rejectsInvalidImageUrls() throws Exception {
+        mockMvc.perform(put("/api/users/me")
+                        .header("Authorization", "Bearer " + pairA.token())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("avatarUrl", "data:image/png;base64,AAAA"))))
+                .andExpect(status().isBadRequest());
+
+        mockMvc.perform(put("/api/users/me")
+                        .header("Authorization", "Bearer " + pairA.token())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("cover", "x".repeat(600)))))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @DisplayName("PUT /users/me/avatar — accepts relative URLs and an empty URL clears the avatar")
+    void updateAvatar_acceptsRelativeUrlAndClears() throws Exception {
+        mockMvc.perform(put("/api/users/me/avatar")
+                        .header("Authorization", "Bearer " + pairA.token())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("avatarUrl", "/uploads/images/x.png"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.avatarUrl", is("/uploads/images/x.png")));
+
+        mockMvc.perform(put("/api/users/me/avatar")
+                        .header("Authorization", "Bearer " + pairA.token())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("avatarUrl", ""))))
+                .andExpect(status().isOk());
+
+        User saved = userRepository.findById(pairA.user().getId()).orElseThrow();
+        org.junit.jupiter.api.Assertions.assertNull(saved.getAvatarUrl());
+    }
+
+    @Test
+    @DisplayName("PUT /users/me/cover — accepts empty URL and rejects data URLs")
+    void updateCover_allowsClearAndRejectsDataUrl() throws Exception {
+        mockMvc.perform(put("/api/users/me/cover")
+                        .header("Authorization", "Bearer " + pairA.token())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("coverUrl", "data:image/png;base64,AAAA"))))
+                .andExpect(status().isBadRequest());
+
+        mockMvc.perform(put("/api/users/me/cover")
+                        .header("Authorization", "Bearer " + pairA.token())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("coverUrl", ""))))
+                .andExpect(status().isOk());
+
+        User saved = userRepository.findById(pairA.user().getId()).orElseThrow();
+        org.junit.jupiter.api.Assertions.assertNull(saved.getCoverUrl());
+    }
+
     // ══════════════════════════════════════════════════════════════════════════
     // POST /api/users/{id}/follow — Follow Toggle
     // ══════════════════════════════════════════════════════════════════════════

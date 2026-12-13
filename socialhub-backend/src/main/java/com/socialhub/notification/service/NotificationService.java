@@ -12,6 +12,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
 
+import java.time.Instant;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -161,23 +162,43 @@ public class NotificationService {
     /**
      * Create comment notification
      */
-    public void createCommentNotification(String userId, String postId, String commentId, String commentText) {
-        try {
-            log.info("[Notification] Creating comment notification for user: {}", userId);
-        } catch (Exception e) {
-            log.error("[Notification] Failed to create comment notification: {}", e.getMessage(), e);
-        }
+    public void createCommentNotification(
+            String actorId,
+            String recipientId,
+            String postId,
+            String commentId) {
+        createInteractionNotification(actorId, recipientId, "COMMENT", postId, commentId);
     }
 
     /**
      * Create like notification
      */
-    public void createLikeNotification(String userId, String postId, String postOwnerId) {
-        try {
-            log.info("[Notification] Creating like notification for user: {}", postOwnerId);
-        } catch (Exception e) {
-            log.error("[Notification] Failed to create like notification: {}", e.getMessage(), e);
+    public void createLikeNotification(String actorId, String recipientId, String postId) {
+        createInteractionNotification(actorId, recipientId, "LIKE", postId, null);
+    }
+
+    private void createInteractionNotification(
+            String actorId,
+            String recipientId,
+            String type,
+            String postId,
+            String commentId) {
+        if (actorId == null || recipientId == null || recipientId.equals(actorId)) {
+            return;
         }
+
+        notificationRepository.save(Notification.builder()
+                .recipientId(recipientId)
+                .actorId(actorId)
+                .type(type)
+                .postId(postId)
+                .commentId(commentId)
+                .isRead(false)
+                .createdAt(Instant.now())
+                .build());
+
+        log.info("[Notification] Created {} notification for user {} from actor {}",
+                type, recipientId, actorId);
     }
 
     /**

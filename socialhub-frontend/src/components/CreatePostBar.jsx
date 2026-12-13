@@ -1,6 +1,9 @@
 import { useState, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import postService from "../services/postService";
+import Avatar from "./ui/Avatar";
+import ImageWithFallback from "./ui/ImageWithFallback";
+import { getImageUploadError, validateImageFile } from "../utils/imageUpload";
 import {
   X,
   Image as ImageIcon,
@@ -27,6 +30,7 @@ export default function CreatePostBar({ onPostCreated }) {
   const [uploading, setUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
   const [uploadingFile, setUploadingFile] = useState(""); // Current file being uploaded
+  const [imageUploadError, setImageUploadError] = useState("");
 
   // Video preview state
   const [videoPreview, setVideoPreview] = useState(null); // {url, file}
@@ -64,7 +68,11 @@ export default function CreatePostBar({ onPostCreated }) {
   // Submit post
   const handleSubmit = async () => {
     if (!content.trim() && mediaUrls.length === 0 && !videoPreview) {
-      alert(t("post.writeComment") || "Vui lòng nhập nội dung hoặc thêm media");
+      alert(
+        t("post.writeComment", {
+          defaultValue: "Vui lòng nhập nội dung hoặc thêm media",
+        }),
+      );
       return;
     }
 
@@ -83,7 +91,7 @@ export default function CreatePostBar({ onPostCreated }) {
         setUploading(true);
         setUploadingFile(videoPreview.file.name);
         try {
-          const response = await postService.uploadMedia(videoPreview.file);
+          const response = await postService.uploadMedia(videoPreview.file, "video");
           const uploadedData = response?.data || response;
           if (uploadedData.url) {
             finalMedia.push({ type: "VIDEO", url: uploadedData.url });
@@ -132,30 +140,24 @@ export default function CreatePostBar({ onPostCreated }) {
 
   // Handle image file upload
   const handleImageUpload = async (event) => {
-    const files = Array.from(event.target.files);
+    const files = Array.from(event.target.files || []);
     if (!files.length) return;
 
+    const validationError = files
+      .map((file) => validateImageFile(file, t))
+      .find(Boolean);
+    if (validationError) {
+      setImageUploadError(validationError);
+      if (imageFileInputRef.current) imageFileInputRef.current.value = "";
+      return;
+    }
+
+    setImageUploadError("");
     setUploading(true);
     setUploadProgress(0);
 
     try {
-      // Filter for image files only
-      const imageFiles = files.filter((f) => f.type.startsWith("image/"));
-
-      if (imageFiles.length === 0) {
-        alert("Vui lòng chọn file hình ảnh");
-        setUploading(false);
-        return;
-      }
-
-      // Validate file size (max 10MB per file)
-      for (const file of imageFiles) {
-        if (file.size > 10 * 1024 * 1024) {
-          alert(`"${file.name}" quá lớn (tối đa 10 MB)`);
-          setUploading(false);
-          return;
-        }
-      }
+      const imageFiles = files;
 
       // Upload multiple files
       const uploadedMediaList = [];
@@ -166,18 +168,20 @@ export default function CreatePostBar({ onPostCreated }) {
           const uploadedData = response?.data || response;
           if (uploadedData.url) {
             uploadedMediaList.push({ type: "IMAGE", url: uploadedData.url });
+          } else {
+            setImageUploadError(t("imageUpload.uploadFailed"));
           }
           setUploadProgress(Math.round(((i + 1) / imageFiles.length) * 100));
         } catch (err) {
           console.error(`Failed to upload ${imageFiles[i].name}:`, err);
-          alert(`Không thể tải lên "${imageFiles[i].name}"`);
+          setImageUploadError(getImageUploadError(err, t));
         }
       }
 
       setMediaUrls((prev) => [...prev, ...uploadedMediaList]);
     } catch (error) {
       console.error("Upload error:", error);
-      alert("Lỗi tải lên. Vui lòng thử lại.");
+      setImageUploadError(getImageUploadError(error, t));
     } finally {
       setUploading(false);
       setUploadProgress(0);
@@ -271,36 +275,34 @@ export default function CreatePostBar({ onPostCreated }) {
   return (
     <>
       {/* Trigger bar - Modern glass design */}
-      <div className="bg-white/80 dark:bg-slate-800/80 backdrop-blur-xl rounded-2xl p-5 shadow-lg border border-white/20 dark:border-slate-700/50 mb-6">
+      <div className="bg-white/80 dark:bg-zinc-800/80 backdrop-blur-xl rounded-2xl p-5 shadow-lg border border-white/20 dark:border-zinc-700/50">
         <div className="flex items-center gap-4">
-          <img
-            src={
-              currentUser.avatarUrl ||
-              `https://ui-avatars.com/api/?name=${encodeURIComponent(currentUser.displayName || "U")}&background=4F46E5&color=fff&bold=true`
-            }
-            alt="avatar"
-            className="w-12 h-12 rounded-full object-cover ring-4 ring-indigo-500/20 shadow-md"
+          <Avatar
+            src={currentUser.avatarUrl || ""}
+            name={currentUser.displayName || currentUser.username}
+            size="lg"
+            className="ring-4 ring-emerald-500/20 shadow-md"
           />
           <button
             onClick={() => setShowModal(true)}
-            className="flex-1 py-3 px-5 bg-gradient-to-r from-slate-100 to-slate-50 dark:from-slate-700 dark:to-slate-800 hover:from-slate-200 hover:to-slate-100 dark:hover:from-slate-600 dark:hover:to-slate-700 text-slate-600 dark:text-slate-300 text-left rounded-full transition-all duration-200 text-base font-medium shadow-sm border border-slate-200 dark:border-slate-600"
+            className="flex-1 py-3 px-5 bg-gradient-to-r from-zinc-100 to-zinc-50 dark:from-zinc-700 dark:to-zinc-800 hover:from-zinc-200 hover:to-zinc-100 dark:hover:from-zinc-600 dark:hover:to-zinc-700 text-zinc-600 dark:text-zinc-300 text-left rounded-full transition-all duration-200 text-base font-medium shadow-sm border border-zinc-200 dark:border-zinc-600"
           >
-            {t("post.whatsOnMind") || "Bạn đang nghĩ gì?"}
+            {t("post.whatsOnMind", { defaultValue: "Bạn đang nghĩ gì?" })}
           </button>
         </div>
 
         {/* Quick actions */}
-        <div className="flex items-center gap-3 mt-4 pt-4 border-t border-slate-200 dark:border-slate-700">
+        <div className="flex items-center gap-3 mt-4 pt-4 border-t border-zinc-200 dark:border-zinc-700">
           <button
             onClick={() => setShowModal(true)}
-            className="flex items-center gap-2 px-4 py-2 rounded-xl hover:bg-indigo-50 dark:hover:bg-indigo-900/20 text-indigo-600 dark:text-indigo-400 font-medium transition-colors text-sm"
+            className="flex items-center gap-2 px-4 py-2 rounded-xl hover:bg-emerald-50 dark:hover:bg-emerald-900/20 text-emerald-600 dark:text-emerald-400 font-medium transition-colors text-sm"
           >
             <ImageIcon size={20} />
             <span>Ảnh</span>
           </button>
           <button
             onClick={() => setShowModal(true)}
-            className="flex items-center gap-2 px-4 py-2 rounded-xl hover:bg-purple-50 dark:hover:bg-purple-900/20 text-purple-600 dark:text-purple-400 font-medium transition-colors text-sm"
+            className="flex items-center gap-2 px-4 py-2 rounded-xl hover:bg-teal-50 dark:hover:bg-teal-900/20 text-teal-600 dark:text-teal-400 font-medium transition-colors text-sm"
           >
             <Video size={20} />
             <span>Video</span>
@@ -311,16 +313,16 @@ export default function CreatePostBar({ onPostCreated }) {
       {/* Modal - Redesigned */}
       {showModal && (
         <div className="fixed inset-0 bg-black/40 dark:bg-black/60 backdrop-blur-md flex items-center justify-center z-50 p-4 animate-fade-in">
-          <div className="bg-white dark:bg-slate-800 rounded-3xl max-w-2xl w-full max-h-[90vh] overflow-hidden flex flex-col shadow-2xl border border-slate-200 dark:border-slate-700">
+          <div className="bg-white dark:bg-zinc-800 rounded-3xl max-w-2xl w-full max-h-[90vh] overflow-hidden flex flex-col shadow-2xl border border-zinc-200 dark:border-zinc-700">
             {/* Header */}
-            <div className="p-6 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between shrink-0 bg-gradient-to-r from-indigo-50 to-purple-50 dark:from-slate-800 dark:to-slate-800">
-              <h2 className="text-2xl font-bold bg-gradient-to-r from-indigo-600 to-purple-600 bg-clip-text text-transparent">
-                {t("feed.createPost") || "Tạo bài viết"}
+            <div className="p-6 border-b border-zinc-200 dark:border-zinc-700 flex items-center justify-between shrink-0 bg-gradient-to-r from-emerald-50 to-teal-50 dark:from-zinc-800 dark:to-zinc-800">
+              <h2 className="text-2xl font-bold bg-gradient-to-r from-emerald-600 to-teal-600 bg-clip-text text-transparent">
+                {t("feed.createPost", { defaultValue: "Tạo bài viết" })}
               </h2>
               <button
                 onClick={handleClose}
                 disabled={isSubmitting || uploading}
-                className="text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 p-2 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-full transition-all disabled:opacity-50"
+                className="text-zinc-500 dark:text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 p-2 hover:bg-zinc-100 dark:hover:bg-zinc-700 rounded-full transition-all disabled:opacity-50"
               >
                 <X size={24} />
               </button>
@@ -330,16 +332,14 @@ export default function CreatePostBar({ onPostCreated }) {
             <div className="p-6 overflow-y-auto flex-1 space-y-5">
               {/* User info row */}
               <div className="flex items-center gap-4">
-                <img
-                  src={
-                    currentUser.avatarUrl ||
-                    `https://ui-avatars.com/api/?name=${encodeURIComponent(currentUser.displayName || "U")}&background=4F46E5&color=fff&bold=true`
-                  }
-                  alt="avatar"
-                  className="w-14 h-14 rounded-full object-cover ring-4 ring-indigo-500/20 shadow-md"
+                <Avatar
+                  src={currentUser.avatarUrl || ""}
+                  name={currentUser.displayName || currentUser.username}
+                  size="xl"
+                  className="w-14 h-14 ring-4 ring-emerald-500/20 shadow-md"
                 />
                 <div>
-                  <p className="font-bold text-slate-900 dark:text-white text-lg">
+                  <p className="font-bold text-zinc-900 dark:text-white text-lg">
                     {currentUser.displayName || currentUser.username || "User"}
                   </p>
 
@@ -354,7 +354,7 @@ export default function CreatePostBar({ onPostCreated }) {
                         setVisibility(options[nextIndex]);
                       }}
                       disabled={isSubmitting || uploading}
-                      className="flex items-center gap-2 px-3 py-1.5 bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 rounded-lg transition-colors cursor-pointer font-medium text-sm text-slate-700 dark:text-slate-200 disabled:opacity-50"
+                      className="flex items-center gap-2 px-3 py-1.5 bg-zinc-100 dark:bg-zinc-700 hover:bg-zinc-200 dark:hover:bg-zinc-600 rounded-lg transition-colors cursor-pointer font-medium text-sm text-zinc-700 dark:text-zinc-200 disabled:opacity-50"
                     >
                       {visibility === "PUBLIC" && (
                         <>
@@ -362,16 +362,16 @@ export default function CreatePostBar({ onPostCreated }) {
                             size={16}
                             className="text-green-600 dark:text-green-400"
                           />
-                          <span>{t("post.public") || "Công khai"}</span>
+                          <span>{t("post.public", { defaultValue: "Công khai" })}</span>
                         </>
                       )}
                       {visibility === "FOLLOWERS" && (
                         <>
                           <Users
                             size={16}
-                            className="text-blue-600 dark:text-blue-400"
+                            className="text-teal-600 dark:text-teal-400"
                           />
-                          <span>{t("post.followers") || "Người theo dõi"}</span>
+                          <span>{t("post.followers", { defaultValue: "Người theo dõi" })}</span>
                         </>
                       )}
                       {visibility === "PRIVATE" && (
@@ -380,7 +380,7 @@ export default function CreatePostBar({ onPostCreated }) {
                             size={16}
                             className="text-orange-600 dark:text-orange-400"
                           />
-                          <span>{t("post.onlyMe") || "Chỉ mình tôi"}</span>
+                          <span>{t("post.onlyMe", { defaultValue: "Chỉ mình tôi" })}</span>
                         </>
                       )}
                     </button>
@@ -392,14 +392,14 @@ export default function CreatePostBar({ onPostCreated }) {
               <textarea
                 value={content}
                 onChange={(e) => setContent(e.target.value)}
-                placeholder={t("post.whatsOnMind") || "Bạn đang nghĩ gì?"}
+                placeholder={t("post.whatsOnMind", { defaultValue: "Bạn đang nghĩ gì?" })}
                 disabled={isSubmitting || uploading}
-                className="w-full min-h-[140px] p-4 bg-slate-50 dark:bg-slate-900/50 text-slate-800 dark:text-white text-lg resize-none focus:outline-none placeholder:text-slate-400 dark:placeholder:text-slate-500 rounded-2xl border-2 border-transparent focus:border-indigo-500/50 transition-all disabled:opacity-50"
+                className="w-full min-h-[140px] p-4 bg-zinc-50 dark:bg-zinc-900/50 text-zinc-800 dark:text-white text-lg resize-none focus:outline-none placeholder:text-zinc-400 dark:placeholder:text-zinc-500 rounded-2xl border-2 border-transparent focus:border-emerald-500/50 transition-all disabled:opacity-50"
               />
 
               {/* Video preview */}
               {videoPreview && (
-                <div className="relative rounded-2xl overflow-hidden bg-black group border-2 border-slate-200 dark:border-slate-700">
+                <div className="relative rounded-2xl overflow-hidden bg-black group border-2 border-zinc-200 dark:border-zinc-700">
                   <video
                     ref={videoPreviewRef}
                     src={videoPreview.url}
@@ -445,12 +445,12 @@ export default function CreatePostBar({ onPostCreated }) {
                   {mediaUrls.map((media, i) => (
                     <div
                       key={i}
-                      className="relative group rounded-xl overflow-hidden border-2 border-slate-200 dark:border-slate-700 shadow-md"
+                      className="relative group rounded-xl overflow-hidden border-2 border-zinc-200 dark:border-zinc-700 shadow-md"
                     >
-                      <img
+                      <ImageWithFallback
                         src={media.url}
                         alt={`Preview ${i + 1}`}
-                        className="w-full h-48 object-cover"
+                        className="w-full h-48"
                       />
                       <button
                         onClick={() => handleRemoveMedia(i)}
@@ -466,25 +466,25 @@ export default function CreatePostBar({ onPostCreated }) {
               )}
 
               {/* Media upload section - Redesigned */}
-              <div className="p-5 bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-900 dark:to-slate-800 rounded-2xl border-2 border-dashed border-slate-300 dark:border-slate-600">
-                <p className="text-sm font-bold text-slate-700 dark:text-slate-300 mb-4">
+              <div className="p-5 bg-gradient-to-br from-zinc-50 to-zinc-100 dark:from-zinc-900 dark:to-zinc-800 rounded-2xl border-2 border-dashed border-zinc-300 dark:border-zinc-600">
+                <p className="text-sm font-bold text-zinc-700 dark:text-zinc-300 mb-4">
                   Thêm vào bài viết
                 </p>
 
                 <div className="flex flex-wrap gap-3 items-center">
                   {/* Image upload button */}
-                  <label className="flex items-center gap-2.5 px-5 py-3 bg-white dark:bg-slate-700 hover:bg-indigo-50 dark:hover:bg-slate-600 border-2 border-slate-200 dark:border-slate-600 hover:border-indigo-500 dark:hover:border-indigo-500 rounded-xl cursor-pointer transition-all shadow-sm group">
+                  <label className="flex items-center gap-2.5 px-5 py-3 bg-white dark:bg-zinc-700 hover:bg-emerald-50 dark:hover:bg-zinc-600 border-2 border-zinc-200 dark:border-zinc-600 hover:border-emerald-500 dark:hover:border-emerald-500 rounded-xl cursor-pointer transition-all shadow-sm group">
                     <ImageIcon
                       size={22}
-                      className="text-indigo-600 dark:text-indigo-400 group-hover:scale-110 transition-transform"
+                      className="text-emerald-600 dark:text-emerald-400 group-hover:scale-110 transition-transform"
                     />
-                    <span className="text-sm font-semibold text-slate-700 dark:text-slate-200">
-                      {t("post.addPhoto") || "Ảnh"}
+                    <span className="text-sm font-semibold text-zinc-700 dark:text-zinc-200">
+                      {t("post.addPhoto", { defaultValue: "Ảnh" })}
                     </span>
                     <input
                       ref={imageFileInputRef}
                       type="file"
-                      accept="image/*"
+                      accept="image/jpeg,image/png,image/webp,image/gif"
                       multiple
                       onChange={handleImageUpload}
                       disabled={isSubmitting || uploading || videoPreview}
@@ -493,12 +493,12 @@ export default function CreatePostBar({ onPostCreated }) {
                   </label>
 
                   {/* Video upload button */}
-                  <label className="flex items-center gap-2.5 px-5 py-3 bg-white dark:bg-slate-700 hover:bg-purple-50 dark:hover:bg-slate-600 border-2 border-slate-200 dark:border-slate-600 hover:border-purple-500 dark:hover:border-purple-500 rounded-xl cursor-pointer transition-all shadow-sm group">
+                  <label className="flex items-center gap-2.5 px-5 py-3 bg-white dark:bg-zinc-700 hover:bg-teal-50 dark:hover:bg-zinc-600 border-2 border-zinc-200 dark:border-zinc-600 hover:border-teal-500 dark:hover:border-teal-500 rounded-xl cursor-pointer transition-all shadow-sm group">
                     <Video
                       size={22}
-                      className="text-purple-600 dark:text-purple-400 group-hover:scale-110 transition-transform"
+                      className="text-teal-600 dark:text-teal-400 group-hover:scale-110 transition-transform"
                     />
-                    <span className="text-sm font-semibold text-slate-700 dark:text-slate-200">
+                    <span className="text-sm font-semibold text-zinc-700 dark:text-zinc-200">
                       Video
                     </span>
                     <input
@@ -518,17 +518,17 @@ export default function CreatePostBar({ onPostCreated }) {
 
                   {/* Upload progress indicator */}
                   {uploading && (
-                    <div className="flex items-center gap-2.5 px-5 py-3 bg-indigo-50 dark:bg-indigo-900/30 rounded-xl border-2 border-indigo-200 dark:border-indigo-700">
+                    <div className="flex items-center gap-2.5 px-5 py-3 bg-emerald-50 dark:bg-emerald-900/30 rounded-xl border-2 border-emerald-200 dark:border-emerald-700">
                       <Loader2
                         size={20}
-                        className="animate-spin text-indigo-600 dark:text-indigo-400"
+                        className="animate-spin text-emerald-600 dark:text-emerald-400"
                       />
                       <div className="text-sm">
-                        <p className="font-semibold text-indigo-700 dark:text-indigo-300">
+                        <p className="font-semibold text-emerald-700 dark:text-emerald-300">
                           Đang tải lên... {uploadProgress}%
                         </p>
                         {uploadingFile && (
-                          <p className="text-xs text-indigo-600 dark:text-indigo-400 mt-0.5 truncate max-w-[200px]">
+                          <p className="text-xs text-emerald-600 dark:text-emerald-400 mt-0.5 truncate max-w-[200px]">
                             {uploadingFile}
                           </p>
                         )}
@@ -537,17 +537,23 @@ export default function CreatePostBar({ onPostCreated }) {
                   )}
                 </div>
 
+                {imageUploadError && (
+                  <p className="mt-3 text-sm text-red-600 dark:text-red-400" role="alert">
+                    {imageUploadError}
+                  </p>
+                )}
+
                 {/* Hints */}
-                <div className="mt-3 text-xs text-slate-500 dark:text-slate-400 space-y-1">
-                  <p>• Ảnh: JPG, PNG (tối đa 10 MB mỗi file)</p>
+                <div className="mt-3 text-xs text-zinc-500 dark:text-zinc-400 space-y-1">
+                  <p>• Ảnh: JPEG, PNG, WebP, GIF (tối đa 10 MB mỗi file)</p>
                   <p>• Video: MP4, MOV, AVI (tối đa 100 MB)</p>
                   {videoPreview && (
-                    <p className="text-purple-600 dark:text-purple-400">
+                    <p className="text-teal-600 dark:text-teal-400">
                       • Chỉ có thể đăng 1 video mỗi bài
                     </p>
                   )}
                   {mediaUrls.length > 0 && (
-                    <p className="text-indigo-600 dark:text-indigo-400">
+                    <p className="text-emerald-600 dark:text-emerald-400">
                       • Không thể thêm video khi đã có ảnh
                     </p>
                   )}
@@ -555,19 +561,19 @@ export default function CreatePostBar({ onPostCreated }) {
               </div>
 
               {/* Hashtag input - Redesigned */}
-              <div className="p-4 bg-slate-50 dark:bg-slate-900/50 rounded-2xl border-2 border-slate-200 dark:border-slate-700 focus-within:border-indigo-500 dark:focus-within:border-indigo-500 transition-all">
+              <div className="p-4 bg-zinc-50 dark:bg-zinc-900/50 rounded-2xl border-2 border-zinc-200 dark:border-zinc-700 focus-within:border-emerald-500 dark:focus-within:border-emerald-500 transition-all">
                 <div className="flex items-center gap-2 flex-wrap min-h-[40px]">
-                  <Hash size={20} className="text-indigo-500 flex-shrink-0" />
+                  <Hash size={20} className="text-emerald-500 flex-shrink-0" />
                   {hashtags.map((tag) => (
                     <span
                       key={tag}
-                      className="flex items-center gap-1.5 px-3 py-1.5 bg-gradient-to-r from-indigo-100 to-purple-100 dark:from-indigo-900/40 dark:to-purple-900/40 text-indigo-700 dark:text-indigo-300 rounded-full text-sm font-semibold shadow-sm"
+                      className="flex items-center gap-1.5 px-3 py-1.5 bg-gradient-to-r from-emerald-100 to-teal-100 dark:from-emerald-900/40 dark:to-teal-900/40 text-emerald-700 dark:text-emerald-300 rounded-full text-sm font-semibold shadow-sm"
                     >
                       #{tag}
                       <button
                         type="button"
                         onClick={() => removeHashtag(tag)}
-                        className="text-indigo-500 dark:text-indigo-400 hover:text-red-500 dark:hover:text-red-400 leading-none font-bold transition-colors"
+                        className="text-emerald-500 dark:text-emerald-400 hover:text-red-500 dark:hover:text-red-400 leading-none font-bold transition-colors"
                       >
                         ×
                       </button>
@@ -585,20 +591,20 @@ export default function CreatePostBar({ onPostCreated }) {
                       hashtags.length === 0 ? "Thêm hashtag (Enter)" : ""
                     }
                     disabled={isSubmitting || uploading}
-                    className="flex-1 min-w-[150px] bg-transparent text-base outline-none placeholder:text-slate-400 dark:placeholder:text-slate-500 disabled:opacity-50 dark:text-white"
+                    className="flex-1 min-w-[150px] bg-transparent text-base outline-none placeholder:text-zinc-400 dark:placeholder:text-zinc-500 disabled:opacity-50 dark:text-white"
                   />
                 </div>
               </div>
             </div>
 
             {/* Footer - Redesigned */}
-            <div className="p-6 border-t border-slate-200 dark:border-slate-700 flex justify-end gap-3 shrink-0 bg-slate-50 dark:bg-slate-900/50">
+            <div className="p-6 border-t border-zinc-200 dark:border-zinc-700 flex justify-end gap-3 shrink-0 bg-zinc-50 dark:bg-zinc-900/50">
               <button
                 onClick={handleClose}
                 disabled={isSubmitting || uploading}
-                className="px-6 py-3 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-xl transition-all disabled:opacity-50 font-semibold"
+                className="px-6 py-3 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-200 dark:hover:bg-zinc-700 rounded-xl transition-all disabled:opacity-50 font-semibold"
               >
-                {t("common.cancel") || "Hủy"}
+                {t("common.cancel", { defaultValue: "Hủy" })}
               </button>
               <button
                 onClick={handleSubmit}
@@ -607,17 +613,17 @@ export default function CreatePostBar({ onPostCreated }) {
                   uploading ||
                   (!content.trim() && mediaUrls.length === 0 && !videoPreview)
                 }
-                className="px-8 py-3 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white rounded-xl disabled:opacity-40 disabled:cursor-not-allowed transition-all font-bold shadow-lg hover:shadow-xl disabled:hover:shadow-lg transform hover:scale-105 disabled:hover:scale-100"
+                className="px-8 py-3 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white rounded-xl disabled:opacity-40 disabled:cursor-not-allowed transition-all font-bold shadow-lg hover:shadow-xl disabled:hover:shadow-lg transform hover:scale-105 disabled:hover:scale-100"
               >
                 {isSubmitting ? (
                   <span className="flex items-center gap-2">
                     <Loader2 size={20} className="animate-spin" />
-                    {t("post.posting") || "Đang đăng..."}
+                    {t("post.posting", { defaultValue: "Đang đăng..." })}
                   </span>
                 ) : (
                   <span className="flex items-center gap-2">
                     <Sparkles size={20} />
-                    {t("post.post") || "Đăng bài"}
+                    {t("post.post", { defaultValue: "Đăng bài" })}
                   </span>
                 )}
               </button>
