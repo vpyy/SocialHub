@@ -1,8 +1,6 @@
 import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useTheme } from "../hooks/useTheme";
-import { useAuth } from "../context/AuthContext";
 import userService from "../services/userService";
 import blockService from "../services/blockService";
 import api from "../services/api";
@@ -23,10 +21,8 @@ import {
 } from "lucide-react";
 
 export default function Settings() {
-  const navigate = useNavigate();
   const { i18n, t } = useTranslation();
   const { isDark, toggleTheme } = useTheme();
-  const { logout } = useAuth();
 
   const [user, setUser] = useState(null);
   const [activeTab, setActiveTab] = useState("display");
@@ -151,19 +147,23 @@ export default function Settings() {
 
   const handlePasswordChange = async () => {
     if (!currentPassword) {
-      setPasswordError("Nhập mật khẩu hiện tại");
+      setPasswordError(t("auth.enterCurrentPassword"));
       return;
     }
     if (!newPassword) {
-      setPasswordError("Nhập mật khẩu mới");
+      setPasswordError(t("auth.enterNewPassword"));
       return;
     }
     if (newPassword.length < 8) {
-      setPasswordError("Mật khẩu phải ≥ 8 ký tự");
+      setPasswordError(t("auth.passwordMinLength"));
+      return;
+    }
+    if (newPassword === currentPassword) {
+      setPasswordError(t("auth.newPasswordSameAsCurrent"));
       return;
     }
     if (newPassword !== confirmPassword) {
-      setPasswordError("Mật khẩu xác nhận không khớp");
+      setPasswordError(t("auth.passwordConfirmMismatch"));
       return;
     }
 
@@ -173,19 +173,17 @@ export default function Settings() {
 
     try {
       await userService.changePassword(currentPassword, newPassword);
-      setPasswordSuccess("✅ Mật khẩu đã thay đổi. Đăng nhập lại...");
+      setPasswordSuccess(t("auth.changePasswordSuccess"));
       setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");
-      setTimeout(() => {
-        // Use logout from AuthContext for proper cleanup
-        logout();
-        navigate("/login");
-      }, 2000);
+      setTimeout(() => setPasswordSuccess(""), 5000);
     } catch (error) {
       console.error("Error:", error);
       setPasswordError(
-        error.response?.data?.message || t("auth.changePasswordFailed"),
+        error.response?.data?.errors?.[0]?.message ||
+          error.response?.data?.message ||
+          t("auth.changePasswordFailed"),
       );
     } finally {
       setPasswordLoading(false);
@@ -656,8 +654,7 @@ export default function Settings() {
                       {t("auth.changePassword")}
                     </h2>
                     <p className="text-sm text-zinc-600 dark:text-zinc-400 mb-4">
-                      Vì lý do bảo mật, bạn sẽ cần đăng nhập lại sau khi thay
-                      đổi.
+                      {t("auth.changePasswordDesc")}
                     </p>
 
                     {passwordError && (
@@ -675,7 +672,7 @@ export default function Settings() {
                       {/* Current Password */}
                       <div className="relative">
                         <label className="block text-sm font-medium text-zinc-900 dark:text-white mb-1.5">
-                          {t("auth.password")}
+                          {t("auth.currentPassword")}
                         </label>
                         <div className="relative">
                           <input
@@ -706,7 +703,7 @@ export default function Settings() {
                       {/* New Password */}
                       <div className="relative">
                         <label className="block text-sm font-medium text-zinc-900 dark:text-white mb-1.5">
-                          {t("auth.password")}
+                          {t("auth.newPassword")}
                         </label>
                         <div className="relative">
                           <input

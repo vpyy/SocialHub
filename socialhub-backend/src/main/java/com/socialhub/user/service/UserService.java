@@ -285,6 +285,11 @@ public class UserService {
             throw new ValidationException("Mật khẩu hiện tại không chính xác");
         }
 
+        // Prevent reusing current password
+        if (passwordEncoder.matches(newPassword, user.getPasswordHash())) {
+            throw new ValidationException("Mật khẩu mới không được trùng với mật khẩu hiện tại");
+        }
+
         // Encode and set new password
         user.setPasswordHash(passwordEncoder.encode(newPassword));
         user.setUpdatedAt(Instant.now());

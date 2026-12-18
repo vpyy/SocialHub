@@ -284,6 +284,20 @@ class UserControllerTest extends AbstractApiTest {
     }
 
     @Test
+    @DisplayName("PUT /users/me/password — 400 when new password same as current")
+    void changePassword_400_sameAsCurrent() throws Exception {
+        Map<String, String> body = Map.of(
+                "currentPassword", "Password123!",
+                "newPassword", "Password123!");
+
+        mockMvc.perform(put("/api/users/me/password")
+                        .header("Authorization", "Bearer " + pairA.token())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(body)))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     @DisplayName("PUT /users/me/password — 400 when new password too short")
     void changePassword_400_shortNew() throws Exception {
         Map<String, String> body = Map.of(

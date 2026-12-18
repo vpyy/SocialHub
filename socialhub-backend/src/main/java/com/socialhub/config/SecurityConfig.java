@@ -66,7 +66,6 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST, "/api/auth/resend-verification").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/auth/forgot-password").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/auth/reset-password").permitAll()
-                .requestMatchers(HttpMethod.POST, "/api/auth/oauth/google").permitAll()
                 
                 // Public call endpoints
                 .requestMatchers(HttpMethod.GET, "/api/calls/ice-servers").permitAll()

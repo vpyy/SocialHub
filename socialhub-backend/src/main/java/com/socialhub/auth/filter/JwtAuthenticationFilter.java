@@ -95,8 +95,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 path.equals("/api/auth/verify-email") ||
                 path.equals("/api/auth/resend-verification") ||
                 path.equals("/api/auth/forgot-password") ||
-                path.equals("/api/auth/reset-password") ||
-                path.equals("/api/auth/oauth/google");
+                path.equals("/api/auth/reset-password");
     }
 
     /**
