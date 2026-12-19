@@ -254,6 +254,7 @@ export default function Profile() {
   useEffect(() => {
     fetchProfile();
     setActiveTab("posts");
+    setModalType(null);
   }, [fetchProfile]);
 
   // ──────────────────────────────────────────────────────
@@ -1251,6 +1252,7 @@ export default function Profile() {
                         isCurrentUser={currentUser?.id === u.id || u.isSelf}
                         actionLoading={actionLoadingId === u.id}
                         onToggleFollow={() => handleToggleFollowUserInList(u)}
+                        onNavigate={() => setModalType(null)}
                       />
                     ))}
                   </div>
@@ -1293,6 +1295,7 @@ export default function Profile() {
                       isCurrentUser={currentUser?.id === u.id || u.isSelf}
                       actionLoading={actionLoadingId === u.id}
                       onToggleFollow={() => handleToggleFollowUserInList(u)}
+                      onNavigate={() => setModalType(null)}
                     />
                   ))}
                 </div>
@@ -1550,12 +1553,20 @@ function UserFollowCard({
   isCurrentUser,
   actionLoading,
   onToggleFollow,
+  onNavigate,
 }) {
+  const navigate = useNavigate();
+
+  const handleProfileClick = () => {
+    if (onNavigate) onNavigate();
+    navigate(`/profile/${user.username}`);
+  };
+
   return (
     <div className="p-4 hover:bg-white/40 dark:hover:bg-white/10 transition-colors flex items-center justify-between gap-4 backdrop-blur-sm">
-      <Link
-        to={`/profile/${user.username}`}
-        className="flex items-center gap-3 flex-1 min-w-0 group"
+      <button
+        onClick={handleProfileClick}
+        className="flex items-center gap-3 flex-1 min-w-0 group text-left"
       >
         <Avatar
           src={user.avatarUrl || user.avatar || ""}
@@ -1576,7 +1587,7 @@ function UserFollowCard({
             </p>
           )}
         </div>
-      </Link>
+      </button>
 
       {!isCurrentUser && (
         <button
