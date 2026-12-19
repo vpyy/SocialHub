@@ -212,7 +212,7 @@ export default function Notifications() {
   }, [displayed])
 
   return (
-    <section className="w-full max-w-4xl mx-auto h-full min-h-0 pb-24 px-3 sm:px-4 flex flex-col">
+    <section className="w-full max-w-4xl mx-auto h-full min-h-0 pb-6 px-3 sm:px-4 flex flex-col">
       {/* Sticky Glass Header */}
       <header className="sticky top-0 z-20 mb-5 rounded-2xl bg-white/60 dark:bg-white/5 backdrop-blur-xl border border-white/40 dark:border-white/10 shadow-lg shadow-black/5 px-4 md:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">

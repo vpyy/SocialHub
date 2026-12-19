@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { ChevronLeft, AlertCircle, FileText } from "lucide-react";
 import postService from "../services/postService";
 import PostCard from "../components/PostCard";
+import { formatPostTimestamp } from "../utils/dateUtils";
 
 export default function PostDetail() {
   const { id } = useParams();
@@ -77,29 +78,14 @@ export default function PostDetail() {
       isLiked: backendPost.likedByCurrentUser || false,
       repostedByCurrentUser: backendPost.repostedByCurrentUser || false,
       isReposted: backendPost.repostedByCurrentUser || false, // Keep for backward compatibility
-      isBookmarked: backendPost.isBookmarkedByCurrentUser || false,
+      isBookmarked: backendPost.bookmarkedByCurrentUser ?? backendPost.isBookmarkedByCurrentUser ?? backendPost.isBookmarked ?? backendPost.bookmarked ?? false,
       createdAt: formatTimestamp(backendPost.createdAt),
       privacy: backendPost.visibility?.toLowerCase() || "public",
       hashtags: backendPost.hashtags || [],
     };
   };
 
-  const formatTimestamp = (timestamp) => {
-    if (!timestamp) return "Vừa xong";
-
-    const now = new Date();
-    const postTime = new Date(timestamp);
-    const diffMs = now - postTime;
-    const diffMins = Math.floor(diffMs / 60000);
-    const diffHours = Math.floor(diffMins / 60);
-    const diffDays = Math.floor(diffHours / 24);
-
-    if (diffMins < 1) return "Vừa xong";
-    if (diffMins < 60) return `${diffMins}m`;
-    if (diffHours < 24) return `${diffHours}h`;
-    if (diffDays < 7) return `${diffDays}d`;
-    return postTime.toLocaleDateString("vi-VN");
-  };
+  const formatTimestamp = formatPostTimestamp;
 
   return (
     <section className="flex-1 w-full max-w-3xl mx-auto border-x border-white/20 dark:border-white/5 h-full min-h-0 pb-20">

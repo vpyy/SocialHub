@@ -1,4 +1,4 @@
-﻿import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "../context/AuthContext";
@@ -12,7 +12,6 @@ import {
   Users,
   Heart,
   Share2,
-  Bookmark,
   Calendar,
   Check,
   X,
@@ -24,10 +23,10 @@ import userService from "../services/userService";
 import postService from "../services/postService";
 import chatService from "../services/chatService";
 import blockService from "../services/blockService";
-import bookmarkService from "../services/bookmarkService";
 import Avatar from "../components/ui/Avatar";
 import ImageWithFallback from "../components/ui/ImageWithFallback";
 import { getImageUploadError, validateImageFile } from "../utils/imageUpload";
+import { formatPostTimestamp } from "../utils/dateUtils";
 
 // CSS to hide scrollbar
 const scrollbarHideStyle = `
@@ -68,7 +67,7 @@ export default function Profile() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  // Tabs state: 'posts' | 'reposts' | 'liked' | 'bookmarks' (bookmarks only if isSelf)
+  // Tabs state: 'posts' | 'reposts' | 'liked'
   const [activeTab, setActiveTab] = useState("posts");
 
   // Modal state for followers/following
@@ -88,11 +87,6 @@ export default function Profile() {
   const [likedPosts, setLikedPosts] = useState([]);
   const [likedPostsLoading, setLikedPostsLoading] = useState(false);
   const [likedPostsLoaded, setLikedPostsLoaded] = useState(false);
-
-  // Bookmarks (for own profile only)
-  const [bookmarks, setBookmarks] = useState([]);
-  const [bookmarksLoading, setBookmarksLoading] = useState(false);
-  const [bookmarksLoaded, setBookmarksLoaded] = useState(false);
 
   // Followers & Following lists
   const [followers, setFollowers] = useState([]);
@@ -211,10 +205,8 @@ export default function Profile() {
     setFollowing([]);
     setRepostsLoaded(false);
     setLikedPostsLoaded(false);
-    setBookmarksLoaded(false);
     setReposts([]);
     setLikedPosts([]);
-    setBookmarks([]);
     setPostsPage(0);
     setPosts([]);
     setPostsHasMore(true);
@@ -285,9 +277,9 @@ export default function Profile() {
         const content = data?.content || [];
 
         // Convert backend format to frontend format
-        const convertedPosts = content.map((backendPost) =>
-          convertToFrontendFormat(backendPost),
-        );
+        const convertedPosts = content
+          .filter(Boolean)
+          .map((backendPost) => convertToFrontendFormat(backendPost));
 
         if (pageNum === 0) {
           setPosts(convertedPosts);
@@ -348,7 +340,7 @@ export default function Profile() {
       isLiked: backendPost.likedByCurrentUser || false,
       repostedByCurrentUser: backendPost.repostedByCurrentUser || false,
       isReposted: backendPost.repostedByCurrentUser || false, // Keep for backward compatibility
-      isBookmarked: false, // Will be loaded separately if needed
+      isBookmarked: backendPost.bookmarkedByCurrentUser ?? backendPost.isBookmarked ?? backendPost.bookmarked ?? false,
       createdAt: formatTimestamp(backendPost.createdAt),
       privacy: backendPost.visibility?.toLowerCase() || "public",
       hashtags: backendPost.hashtags || [],
@@ -356,34 +348,7 @@ export default function Profile() {
   };
 
   // Format timestamp
-  const formatTimestamp = (timestamp) => {
-    if (!timestamp) return "Vừa xong";
-
-    try {
-      const now = new Date();
-      const postTime = new Date(timestamp);
-
-      // Check if date is valid
-      if (isNaN(postTime.getTime())) {
-        console.warn("Invalid timestamp:", timestamp);
-        return "Vừa xong";
-      }
-
-      const diffMs = now - postTime;
-      const diffMins = Math.floor(diffMs / 60000);
-      const diffHours = Math.floor(diffMins / 60);
-      const diffDays = Math.floor(diffHours / 24);
-
-      if (diffMins < 1) return "Vừa xong";
-      if (diffMins < 60) return `${diffMins} phút trước`;
-      if (diffHours < 24) return `${diffHours} giờ trước`;
-      if (diffDays < 7) return `${diffDays} ngày trước`;
-      return postTime.toLocaleDateString("vi-VN");
-    } catch (error) {
-      console.error("Error formatting timestamp:", timestamp, error);
-      return "Vừa xong";
-    }
-  };
+  const formatTimestamp = formatPostTimestamp;
 
   // Auto-fetch posts when activeTab is "posts"
   useEffect(() => {
@@ -442,7 +407,9 @@ export default function Profile() {
             : data?.data?.content || data?.content || [];
           // Convert backend format to frontend format
           const convertedReposts = Array.isArray(content)
-            ? content.map((backendPost) => convertToFrontendFormat(backendPost))
+            ? content
+                .filter(Boolean)
+                .map((backendPost) => convertToFrontendFormat(backendPost))
             : [];
           setReposts(convertedReposts);
           setRepostsLoaded(true);
@@ -475,7 +442,9 @@ export default function Profile() {
             : data?.data?.content || data?.content || [];
           // Convert backend format to frontend format
           const convertedLiked = Array.isArray(content)
-            ? content.map((backendPost) => convertToFrontendFormat(backendPost))
+            ? content
+                .filter(Boolean)
+                .map((backendPost) => convertToFrontendFormat(backendPost))
             : [];
           setLikedPosts(convertedLiked);
           setLikedPostsLoaded(true);
@@ -488,35 +457,6 @@ export default function Profile() {
         .finally(() => setLikedPostsLoading(false));
     }
   }, [activeTab, profile?.id, likedPostsLoaded]);
-
-  // ──────────────────────────────────────────────────────
-  // Fetch Bookmarks (only if viewing own profile)
-  // ──────────────────────────────────────────────────────
-  useEffect(() => {
-    if (!profile?.id || !currentUser) return;
-    const isSelf = profile.isSelf || currentUser.id === profile.id;
-
-    if (isSelf && activeTab === "bookmarks" && !bookmarksLoaded) {
-      setBookmarksLoading(true);
-      bookmarkService
-        .getBookmarks(0, 50)
-        .then((data) => {
-          const bookmarkList = data?.data?.content || data?.content || [];
-          // Convert backend format to frontend format
-          const converted = Array.isArray(bookmarkList)
-            ? bookmarkList.map((post) => convertToFrontendFormat(post))
-            : [];
-          setBookmarks(converted);
-          setBookmarksLoaded(true);
-        })
-        .catch((err) => {
-          console.error("Failed to load bookmarks:", err);
-          setBookmarks([]);
-          setBookmarksLoaded(true);
-        })
-        .finally(() => setBookmarksLoading(false));
-    }
-  }, [activeTab, profile?.id, bookmarksLoaded, currentUser]);
 
   // ──────────────────────────────────────────────────────
   // Follow/Unfollow
@@ -744,16 +684,16 @@ export default function Profile() {
           {/* ─── CONTENT CONTAINER ─── */}
           <div className="max-w-5xl mx-auto w-full px-2 md:px-4">
             {/* ─── STICKY HEADER ─── */}
-            <div className="sticky top-0 z-30 bg-white/70 dark:bg-zinc-900/70 backdrop-blur-xl border border-white/20 dark:border-white/5 px-4 md:px-6 py-2.5 flex items-center gap-4 shadow-sm rounded-2xl mt-4">
+            <div className="sticky top-0 z-30 bg-white/70 dark:bg-zinc-900/70 backdrop-blur-xl border border-white/20 dark:border-white/5 px-4 md:px-6 py-2.5 flex items-center gap-3 shadow-sm rounded-2xl mt-2 md:mt-4">
               <button
                 onClick={() => navigate(-1)}
-                className="p-2 rounded-full hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors text-zinc-900 dark:text-white"
+                className="p-2 rounded-full hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors text-zinc-900 dark:text-white shrink-0"
                 title={t("common.back", { defaultValue: "Back" })}
               >
                 <ChevronLeft size={20} />
               </button>
-              <div className="flex-1">
-                <h1 className="text-lg font-bold text-zinc-900 dark:text-white leading-tight">
+              <div className="flex-1 min-w-0">
+                <h1 className="text-base sm:text-lg font-bold text-zinc-900 dark:text-white leading-tight truncate">
                   {profile.displayName || profile.username}
                 </h1>
                 <p className="text-sm text-zinc-600 dark:text-zinc-400">
@@ -777,13 +717,13 @@ export default function Profile() {
             {/* ─── PROFILE INFO CARD ─── */}
             <div className="mt-4 rounded-3xl bg-white/40 dark:bg-white/5 backdrop-blur-sm border border-white/30 dark:border-white/10 p-4 md:p-6 shadow-md">
               {/* Avatar & Action Buttons Row */}
-              <div className="flex items-end justify-between -mt-20 md:-mt-24 mb-4">
-                <div className="relative group">
+              <div className="flex flex-wrap items-end justify-between gap-3 -mt-16 sm:-mt-20 md:-mt-24 mb-4">
+                <div className="relative group shrink-0">
                   <Avatar
                     src={profile.avatarUrl || profile.avatar || ""}
                     name={profile.displayName || profile.username}
                     size="2xl"
-                    className="w-28 h-28 md:w-32 md:h-32 border-4 border-white/70 dark:border-white/20 shadow-lg shadow-black/20 bg-zinc-100 dark:bg-zinc-800"
+                    className="w-24 h-24 sm:w-28 sm:h-28 md:w-32 md:h-32 border-4 border-white/70 dark:border-white/20 shadow-lg shadow-black/20 bg-zinc-100 dark:bg-zinc-800"
                   />
                   {isSelf && (
                     <button
@@ -800,13 +740,13 @@ export default function Profile() {
                 </div>
 
                 {/* Action Buttons - Only show if not viewing own profile */}
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2 ml-auto">
                   {isSelf ? (
                     <button
                       onClick={() => setIsEditOpen(true)}
-                      className="px-5 py-2 rounded-full bg-white/60 dark:bg-white/10 backdrop-blur-sm border border-white/40 dark:border-white/20 font-semibold text-zinc-900 dark:text-white text-sm hover:bg-white/80 dark:hover:bg-white/20 transition-all flex items-center gap-1.5 active:scale-95 shadow-sm"
+                      className="px-4 sm:px-5 py-2 rounded-full bg-white/60 dark:bg-white/10 backdrop-blur-sm border border-white/40 dark:border-white/20 font-semibold text-zinc-900 dark:text-white text-xs sm:text-sm hover:bg-white/80 dark:hover:bg-white/20 transition-all flex items-center gap-1.5 active:scale-95 shadow-sm whitespace-nowrap"
                     >
-                      <Pencil size={18} />
+                      <Pencil size={16} className="sm:w-[18px] sm:h-[18px]" />
                       <span>
                         {t("profile.editProfile", {
                           defaultValue: "Edit Profile",
@@ -819,7 +759,7 @@ export default function Profile() {
                       <button
                         onClick={handleToggleFollowProfile}
                         disabled={actionLoadingId === profile.id}
-                        className={`px-6 py-2 rounded-full font-bold text-sm transition-all flex items-center gap-1.5 active:scale-95 shadow-sm ${
+                        className={`px-4 sm:px-6 py-2 rounded-full font-bold text-xs sm:text-sm transition-all flex items-center gap-1.5 active:scale-95 shadow-sm whitespace-nowrap ${
                           isFollowing
                             ? "bg-white/60 dark:bg-white/10 backdrop-blur-sm border border-white/40 dark:border-white/20 text-zinc-900 dark:text-white hover:border-red-400 dark:hover:border-red-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20"
                             : "bg-gradient-to-r from-emerald-600 to-teal-600 text-white hover:shadow-lg hover:shadow-emerald-500/50"
@@ -851,7 +791,7 @@ export default function Profile() {
                         <button
                           onClick={handleSendMessage}
                           disabled={messageSending}
-                          className="px-6 py-2 rounded-full bg-gradient-to-r from-emerald-500 to-teal-500 text-white font-bold text-sm hover:shadow-lg hover:shadow-emerald-500/50 transition-all flex items-center gap-1.5 active:scale-95 shadow-sm disabled:opacity-50"
+                          className="px-4 sm:px-6 py-2 rounded-full bg-gradient-to-r from-emerald-500 to-teal-500 text-white font-bold text-xs sm:text-sm hover:shadow-lg hover:shadow-emerald-500/50 transition-all flex items-center gap-1.5 active:scale-95 shadow-sm disabled:opacity-50 whitespace-nowrap"
                           title={t("profile.message", {
                             defaultValue: "Message",
                           })}
@@ -1022,24 +962,6 @@ export default function Profile() {
                     <div className="absolute bottom-0 left-0 right-0 h-1 bg-gradient-to-r from-emerald-600 to-teal-600 rounded-full"></div>
                   )}
                 </button>
-
-                {isSelf && (
-                  <button
-                    onClick={() => setActiveTab("bookmarks")}
-                    className={`flex-1 py-3.5 text-center text-sm font-semibold transition-all relative truncate min-w-max px-4 ${
-                      activeTab === "bookmarks"
-                        ? "text-emerald-600 dark:text-emerald-400 font-bold"
-                        : "text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white"
-                    }`}
-                  >
-                    <span>
-                      {t("post.bookmarks", { defaultValue: "Bookmarks" })}
-                    </span>
-                    {activeTab === "bookmarks" && (
-                      <div className="absolute bottom-0 left-0 right-0 h-1 bg-gradient-to-r from-emerald-600 to-teal-600 rounded-full"></div>
-                    )}
-                  </button>
-                )}
               </div>
             </div>
 
@@ -1099,14 +1021,7 @@ export default function Profile() {
                                                 profile.avatar ||
                                                 "",
                                             }),
-                                      createdAt: post.createdAt
-                                        ? new Date(
-                                            post.createdAt,
-                                          ).toLocaleDateString("vi-VN", {
-                                            day: "numeric",
-                                            month: "short",
-                                          })
-                                        : "Vừa xong",
+                                      createdAt: formatPostTimestamp(post.createdAt),
                                     }}
                                     onLike={() => {}}
                                     onBookmark={() => {}}
@@ -1195,14 +1110,7 @@ export default function Profile() {
                                 <PostCard
                                   post={{
                                     ...post,
-                                    createdAt: post.createdAt
-                                      ? new Date(
-                                          post.createdAt,
-                                        ).toLocaleDateString("vi-VN", {
-                                          day: "numeric",
-                                          month: "short",
-                                        })
-                                      : "Vừa xong",
+                                    createdAt: formatPostTimestamp(post.createdAt),
                                   }}
                                   onLike={() => {}}
                                   onBookmark={() => {}}
@@ -1260,14 +1168,7 @@ export default function Profile() {
                                 <PostCard
                                   post={{
                                     ...post,
-                                    createdAt: post.createdAt
-                                      ? new Date(
-                                          post.createdAt,
-                                        ).toLocaleDateString("vi-VN", {
-                                          day: "numeric",
-                                          month: "short",
-                                        })
-                                      : "Vừa xong",
+                                    createdAt: formatPostTimestamp(post.createdAt),
                                   }}
                                   onLike={() => {}}
                                   onBookmark={() => {}}
@@ -1294,65 +1195,6 @@ export default function Profile() {
                                   defaultValue:
                                     "@${profile.username} chưa thích bài viết nào.",
                                 })}
-                          </p>
-                        </div>
-                      )}
-                    </div>
-                  )}
-
-                  {/* TAB: BOOKMARKS (Only for own profile) */}
-                  {isSelf && activeTab === "bookmarks" && (
-                    <div>
-                      {bookmarksLoading ? (
-                        <div className="p-8 text-center text-zinc-600 dark:text-zinc-400">
-                          <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2" />
-                          <p className="text-sm">
-                            {t("common.loading", {
-                              defaultValue: "Đang tải...",
-                            })}
-                          </p>
-                        </div>
-                      ) : bookmarks && bookmarks.length > 0 ? (
-                        <div className="space-y-4 p-4">
-                          {bookmarks
-                            .filter((b) => b && b.post)
-                            .map((bookmark) => (
-                              <div
-                                key={bookmark.id}
-                                className="rounded-3xl bg-white/40 dark:bg-white/5 backdrop-blur-sm border border-white/30 dark:border-white/10 shadow-md overflow-hidden"
-                              >
-                                <PostCard
-                                  post={{
-                                    ...bookmark.post,
-                                    createdAt: bookmark.post.createdAt
-                                      ? new Date(
-                                          bookmark.post.createdAt,
-                                        ).toLocaleDateString("vi-VN", {
-                                          day: "numeric",
-                                          month: "short",
-                                        })
-                                      : "Vừa xong",
-                                  }}
-                                  onLike={() => {}}
-                                  onBookmark={() => {}}
-                                />
-                              </div>
-                            ))}
-                        </div>
-                      ) : (
-                        <div className="py-16 text-center px-4 bg-white/30 dark:bg-white/5 rounded-2xl m-4">
-                          <div className="w-14 h-14 rounded-2xl bg-white/50 dark:bg-white/10 backdrop-blur-sm flex items-center justify-center text-zinc-400 dark:text-zinc-500 mx-auto mb-3 border border-white/30 dark:border-white/10">
-                            <Bookmark size={30} />
-                          </div>
-                          <h3 className="text-base font-bold text-zinc-900 dark:text-white">
-                            {t("post.noBookmarks", {
-                              defaultValue: "Chưa có bài viết đã lưu",
-                            })}
-                          </h3>
-                          <p className="text-zinc-600 dark:text-zinc-400 text-sm mt-1 max-w-xs mx-auto">
-                            {t("post.noBookmarksMsg", {
-                              defaultValue: "Lưu bài viết để xem lại sau.",
-                            })}
                           </p>
                         </div>
                       )}

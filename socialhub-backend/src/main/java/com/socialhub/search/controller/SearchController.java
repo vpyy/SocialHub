@@ -85,6 +85,9 @@ public class SearchController {
         }
 
         String cleanTag = tag.trim().replaceAll("^#+", "");
+        if (cleanTag.isEmpty()) {
+            return ResponseEntity.ok(ApiResponse.success(List.of(), "Empty hashtag query"));
+        }
         List<PostDto> results = searchService.searchByHashtag(cleanTag, currentUserId);
         return ResponseEntity.ok(ApiResponse.success(results, "Posts found: " + results.size()));
     }

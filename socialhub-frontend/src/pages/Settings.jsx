@@ -242,7 +242,7 @@ export default function Settings() {
           {/* ─── CONTENT CONTAINER ─── */}
           <div className="max-w-5xl mx-auto w-full px-2 md:px-4">
             {/* ─── STICKY HEADER ─── */}
-            <div className="sticky top-0 z-30 bg-white/70 dark:bg-zinc-900/70 backdrop-blur-xl border border-white/20 dark:border-white/5 px-4 md:px-6 py-2.5 flex items-center gap-4 shadow-sm rounded-2xl mt-4">
+            <div className="sticky top-0 z-30 bg-white/70 dark:bg-zinc-900/70 backdrop-blur-xl border border-white/20 dark:border-white/5 px-4 md:px-6 py-2.5 flex items-center gap-4 shadow-sm rounded-2xl mt-2 md:mt-4">
               <SettingsIcon
                 size={20}
                 className="text-emerald-600 dark:text-emerald-400"
@@ -253,9 +253,9 @@ export default function Settings() {
             </div>
 
             {/* ─── SETTINGS LAYOUT: Sidebar + Content ─── */}
-            <div className="mt-4 flex gap-4 h-[calc(100vh-200px)]">
-              {/* ─── SIDEBAR TABS ─── */}
-              <div className="w-48 flex-shrink-0 overflow-y-auto space-y-1 p-2">
+            <div className="mt-3 md:mt-4 flex flex-col md:flex-row gap-3 md:gap-4 pb-6 md:pb-0 md:h-[calc(100vh-200px)]">
+              {/* ─── SIDEBAR TABS (horizontal scroll on mobile, vertical sidebar on md+) ─── */}
+              <div className="flex md:flex-col md:w-48 flex-shrink-0 overflow-x-auto md:overflow-x-visible md:overflow-y-auto gap-2 md:gap-0 md:space-y-1 p-1 md:p-2">
                 {[
                   { key: "display", label: t("settings.display"), icon: Sun },
                   {
@@ -289,7 +289,7 @@ export default function Settings() {
                     <button
                       key={tab.key}
                       onClick={() => setActiveTab(tab.key)}
-                      className={`w-full px-3 py-2.5 text-sm font-medium transition-all rounded-2xl flex items-center gap-2.5 whitespace-nowrap border ${
+                      className={`shrink-0 md:w-full px-3 py-2 md:py-2.5 text-xs sm:text-sm font-medium transition-all rounded-2xl flex items-center gap-2 md:gap-2.5 whitespace-nowrap border ${
                         activeTab === tab.key
                           ? "bg-white/70 dark:bg-emerald-900/25 ring-1 ring-emerald-400/50 border-emerald-400/50 text-emerald-600 dark:text-emerald-400"
                           : "bg-white/50 dark:bg-white/8 hover:bg-white/70 dark:hover:bg-white/12 border-white/40 dark:border-white/15 text-zinc-700 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-white"
@@ -303,7 +303,7 @@ export default function Settings() {
               </div>
 
               {/* ─── TAB CONTENT AREA ─── */}
-              <div className="flex-1 overflow-y-auto rounded-2xl bg-white/40 dark:bg-white/5 backdrop-blur-sm border border-white/20 dark:border-white/10 p-6">
+              <div className="flex-1 min-w-0 md:overflow-y-auto rounded-2xl bg-white/40 dark:bg-white/5 backdrop-blur-sm border border-white/20 dark:border-white/10 p-4 sm:p-6">
                 {/* Display Tab */}
                 {activeTab === "display" && (
                   <div className="space-y-4">

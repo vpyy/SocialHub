@@ -2,11 +2,13 @@ package com.socialhub.post.service;
 
 import com.socialhub.common.exception.ResourceNotFoundException;
 import com.socialhub.common.exception.ValidationException;
+import com.socialhub.common.util.HashtagUtils;
 import com.socialhub.post.document.Post;
 import com.socialhub.post.dto.CreatePostRequest;
 import com.socialhub.post.dto.PostDto;
 import com.socialhub.post.dto.UpdatePostRequest;
 import com.socialhub.post.repository.PostRepository;
+import com.socialhub.social.repository.BookmarkRepository;
 import com.socialhub.social.repository.FollowRepository;
 import com.socialhub.social.repository.LikeRepository;
 import com.socialhub.social.repository.RepostRepository;
@@ -44,6 +46,7 @@ public class PostService {
     private final BlockService blockService;
     private final LikeRepository likeRepository;
     private final RepostRepository repostRepository;
+    private final BookmarkRepository bookmarkRepository;
 
     private static final List<String> VALID_VISIBILITIES = Arrays.asList("PUBLIC", "FOLLOWERS", "PRIVATE");
     private static final int MAX_MEDIA_COUNT = 10;
@@ -224,17 +227,20 @@ public class PostService {
         }
 
         Pageable pageable = PageRequest.of(page, size, Sort.by("createdAt").descending());
-        Page<Post> posts = postRepository.findByAuthorIdOrderByCreatedAtDesc(userId, pageable);
+        Page<Post> posts;
+        if (currentUserId != null && currentUserId.equals(userId)) {
+            posts = postRepository.findByAuthorIdOrderByCreatedAtDesc(userId, pageable);
+        } else if (currentUserId != null) {
+            posts = postRepository.findByAuthorIdAndVisibilityInOrderByCreatedAtDesc(
+                    userId, Arrays.asList("PUBLIC", "FOLLOWERS"), pageable);
+        } else {
+            posts = postRepository.findByAuthorIdAndVisibilityInOrderByCreatedAtDesc(
+                    userId, Arrays.asList("PUBLIC"), pageable);
+        }
 
         User author = userRepository.findById(userId).orElse(null);
 
-        return posts.map(post -> {
-            // Filter by visibility
-            if (canViewPost(post, currentUserId)) {
-                return convertToDtoWithUserContext(post, author, currentUserId);
-            }
-            return null;
-        }).map(dto -> dto); // Remove nulls handled by Spring
+        return posts.map(post -> convertToDtoWithUserContext(post, author, currentUserId));
     }
 
     /**
@@ -438,7 +444,7 @@ public class PostService {
             String[] words = content.split("\\s+");
             for (String word : words) {
                 if (word.startsWith("#") && word.length() > 1) {
-                    String tag = word.substring(1).replaceAll("[^a-zA-Z0-9_]", "").toLowerCase();
+                    String tag = HashtagUtils.normalize(word);
                     if (!tag.isEmpty() && !hashtags.contains(tag)) {
                         hashtags.add(tag);
                     }
@@ -449,7 +455,7 @@ public class PostService {
         // Add provided hashtags
         if (providedHashtags != null) {
             for (String tag : providedHashtags) {
-                String cleanTag = tag.replaceAll("[^a-zA-Z0-9_]", "").toLowerCase();
+                String cleanTag = HashtagUtils.normalize(tag);
                 if (!cleanTag.isEmpty() && !hashtags.contains(cleanTag)) {
                     hashtags.add(cleanTag);
                 }
@@ -534,6 +540,7 @@ public class PostService {
         if (currentUserId != null && !currentUserId.isEmpty()) {
             dto.setLikedByCurrentUser(likeRepository.existsByUserIdAndPostId(currentUserId, post.getId()));
             dto.setRepostedByCurrentUser(repostRepository.existsByUserIdAndPostId(currentUserId, post.getId()));
+            dto.setBookmarkedByCurrentUser(bookmarkRepository.existsByUserIdAndPostId(currentUserId, post.getId()));
         }
 
         return dto;

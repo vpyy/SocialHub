@@ -4,6 +4,7 @@ import com.socialhub.chat.document.Conversation;
 import com.socialhub.chat.document.Message;
 import com.socialhub.chat.repository.ConversationRepository;
 import com.socialhub.chat.repository.MessageRepository;
+import com.socialhub.common.util.HashtagUtils;
 import com.socialhub.common.response.ApiResponse;
 import com.socialhub.notification.document.Notification;
 import com.socialhub.notification.repository.NotificationRepository;
@@ -128,9 +129,9 @@ public class DevSeedController {
     };
 
     private static final String[] HASHTAGS = {
-        "lập_trình", "java", "springboot", "react", "javascript", "python",
+        "lap_trinh", "java", "springboot", "react", "javascript", "python",
         "ai", "machinelearning", "saigon", "hanoi", "dalat", "dulich",
-        "food", "ẩmthực", "coding", "developer", "startup", "career",
+        "food", "amthuc", "coding", "developer", "startup", "career",
         "fitness", "travel", "photography", "lifestyle", "vietnam", "technology",
     };
 
@@ -300,17 +301,18 @@ public class DevSeedController {
             User author = users.get(RNG.nextInt(users.size()));
             String content = POST_CONTENTS[RNG.nextInt(POST_CONTENTS.length)];
 
-            // Extract hashtags from content
+            // Extract hashtags from content (normalized without Vietnamese accents)
             List<String> tags = new ArrayList<>();
             for (String word : content.split("\\s+")) {
                 if (word.startsWith("#")) {
-                    String tag = word.substring(1).replaceAll("[^a-zA-Z0-9_àáâãèéêìíòóôõùúýăđơưạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹ]", "").toLowerCase();
-                    if (!tag.isEmpty()) tags.add(tag);
+                    String tag = HashtagUtils.normalize(word);
+                    if (!tag.isEmpty() && !tags.contains(tag)) tags.add(tag);
                 }
             }
             // Add 1–3 random extra hashtags
             for (int h = 0; h < 1 + RNG.nextInt(3); h++) {
-                tags.add(HASHTAGS[RNG.nextInt(HASHTAGS.length)]);
+                String tag = HASHTAGS[RNG.nextInt(HASHTAGS.length)];
+                if (!tags.contains(tag)) tags.add(tag);
             }
 
             String[] visibilities = {"PUBLIC", "PUBLIC", "PUBLIC", "FOLLOWERS", "PRIVATE"};

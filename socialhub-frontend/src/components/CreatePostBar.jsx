@@ -275,17 +275,17 @@ export default function CreatePostBar({ onPostCreated }) {
   return (
     <>
       {/* Trigger bar - Modern glass design */}
-      <div className="bg-white/80 dark:bg-zinc-800/80 backdrop-blur-xl rounded-2xl p-5 shadow-lg border border-white/20 dark:border-zinc-700/50">
-        <div className="flex items-center gap-4">
+      <div className="bg-white/80 dark:bg-zinc-800/80 backdrop-blur-xl rounded-2xl p-3.5 sm:p-5 shadow-lg border border-white/20 dark:border-zinc-700/50">
+        <div className="flex items-center gap-3 sm:gap-4">
           <Avatar
             src={currentUser.avatarUrl || ""}
             name={currentUser.displayName || currentUser.username}
             size="lg"
-            className="ring-4 ring-emerald-500/20 shadow-md"
+            className="ring-4 ring-emerald-500/20 shadow-md shrink-0"
           />
           <button
             onClick={() => setShowModal(true)}
-            className="flex-1 py-3 px-5 bg-gradient-to-r from-zinc-100 to-zinc-50 dark:from-zinc-700 dark:to-zinc-800 hover:from-zinc-200 hover:to-zinc-100 dark:hover:from-zinc-600 dark:hover:to-zinc-700 text-zinc-600 dark:text-zinc-300 text-left rounded-full transition-all duration-200 text-base font-medium shadow-sm border border-zinc-200 dark:border-zinc-600"
+            className="flex-1 min-w-0 py-2.5 sm:py-3 px-4 sm:px-5 bg-gradient-to-r from-zinc-100 to-zinc-50 dark:from-zinc-700 dark:to-zinc-800 hover:from-zinc-200 hover:to-zinc-100 dark:hover:from-zinc-600 dark:hover:to-zinc-700 text-zinc-600 dark:text-zinc-300 text-left rounded-full transition-all duration-200 text-sm sm:text-base font-medium shadow-sm border border-zinc-200 dark:border-zinc-600 truncate"
           >
             {t("post.whatsOnMind", { defaultValue: "Bạn đang nghĩ gì?" })}
           </button>

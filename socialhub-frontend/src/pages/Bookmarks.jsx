@@ -95,7 +95,7 @@ function BookmarkCard({ item, onRemove, navigate }) {
           </div>
           <button
             onClick={() => onRemove(item.postId)}
-            className="p-1.5 rounded-full text-zinc-400 dark:text-zinc-500 hover:text-emerald-600 dark:hover:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-900/20 transition-colors"
+            className="p-1.5 rounded-full text-yellow-500 dark:text-yellow-400 hover:bg-yellow-500/10 transition-colors"
             title={t('bookmarks.remove', { defaultValue: 'Remove from bookmarks' })}
           >
             <Bookmark size={18} className="fill-current" />
@@ -160,10 +160,10 @@ export default function Bookmarks() {
   }
 
   return (
-    <section className="flex-1 w-full max-w-5xl mx-auto border-x border-white/20 dark:border-white/5 min-h-screen pb-20 flex flex-col">
+    <section className="flex-1 w-full max-w-5xl mx-auto border-x border-white/20 dark:border-white/5 min-h-full pb-8 flex flex-col">
 
       {/* Header — sticky glass */}
-      <div className="sticky top-0 z-20 bg-white/60 dark:bg-white/5 backdrop-blur-xl rounded-2xl border border-white/20 dark:border-white/10 px-4 md:px-6 py-3 flex items-center justify-between shrink-0 mx-4 mt-4">
+      <div className="sticky top-0 z-20 bg-white/60 dark:bg-white/5 backdrop-blur-xl rounded-2xl border border-white/20 dark:border-white/10 px-4 md:px-6 py-3 flex items-center justify-between shrink-0 mx-3 sm:mx-4 mt-2 md:mt-4">
         <div className="flex items-center gap-2">
           <Bookmark size={20} className="text-emerald-600 dark:text-emerald-400" />
           <h1 className="text-lg font-bold text-zinc-900 dark:text-white">{t('nav.bookmarks')}</h1>
@@ -182,7 +182,7 @@ export default function Bookmarks() {
       {/* Grid */}
       <div className="flex-1 overflow-y-auto p-4 md:p-6">
         {loading && (
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
             {[...Array(8)].map((_, i) => <SkeletonCard key={i} />)}
           </div>
         )}
@@ -215,7 +215,7 @@ export default function Bookmarks() {
         )}
 
         {!loading && items.length > 0 && (
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
             {items.map(item => (
               <BookmarkCard
                 key={item.id}

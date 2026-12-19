@@ -1,7 +1,8 @@
 import { useState, useEffect } from "react";
+import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { Heart, MessageCircle, Bookmark } from "lucide-react";
+import { Heart, MessageCircle, Bookmark, X } from "lucide-react";
 import likeService from "../services/likeService";
 import commentService from "../services/commentService";
 import postService from "../services/postService";
@@ -12,7 +13,10 @@ import ShareButton from "./ShareButton";
 import EngagementModal from "./EngagementModal";
 import Avatar from "./ui/Avatar";
 import ImageWithFallback from "./ui/ImageWithFallback";
+import PostImageGrid from "./PostImageGrid";
+import ImageLightbox from "./ImageLightbox";
 import { getImageUploadError, validateImageFile } from "../utils/imageUpload";
+import { formatPostTimestamp } from "../utils/dateUtils";
 
 export default function PostCard({
   post,
@@ -25,24 +29,37 @@ export default function PostCard({
 }) {
   const [showComments, setShowComments] = useState(showCommentsDefault);
   const [comments, setComments] = useState([]);
+  const [commentsLoaded, setCommentsLoaded] = useState(false);
   const [newComment, setNewComment] = useState("");
   const [isSubmittingComment, setIsSubmittingComment] = useState(false);
   const [isLoadingComments, setIsLoadingComments] = useState(false);
   const [isLiking, setIsLiking] = useState(false);
 
-  // Engagement modal state
-  const [engagementModal, setEngagementModal] = useState({
-    type: null,
-    open: false,
-  });
+  // Engagement modal state — only author can open likes list
+  const [engagementModal, setEngagementModal] = useState({ type: null, open: false });
+
+  // Lightbox state
+  const [lightbox, setLightbox] = useState({ open: false, index: 0 });
 
   // Local state for optimistic updates
   const [localLiked, setLocalLiked] = useState(post.isLiked);
   const [localLikeCount, setLocalLikeCount] = useState(post.likes);
   const [localCommentCount, setLocalCommentCount] = useState(post.comments);
-  const [localBookmarked, setLocalBookmarked] = useState(
-    post.isBookmarked ?? false,
-  );
+  const initialBookmarked =
+    post.isBookmarked ??
+    post.bookmarkedByCurrentUser ??
+    post.bookmarked ??
+    false;
+  const [localBookmarked, setLocalBookmarked] = useState(initialBookmarked);
+
+  useEffect(() => {
+    setLocalBookmarked(
+      post.isBookmarked ??
+        post.bookmarkedByCurrentUser ??
+        post.bookmarked ??
+        false,
+    );
+  }, [post.id, post.isBookmarked, post.bookmarkedByCurrentUser, post.bookmarked]);
 
   // Edit/Delete menu state
   const [showMenu, setShowMenu] = useState(false);
@@ -157,7 +174,7 @@ export default function PostCard({
   };
 
   const loadComments = async () => {
-    if (comments.length > 0) {
+    if (commentsLoaded) {
       setShowComments(!showComments);
       return;
     }
@@ -172,6 +189,7 @@ export default function PostCard({
       // Handle both response.data.content and response.content
       const commentsData = response.data?.content || response.content || [];
       setComments(commentsData);
+      setCommentsLoaded(true);
     } catch (error) {
       console.error("Error loading comments:", error);
       setComments([]); // Set empty array on error
@@ -401,7 +419,7 @@ export default function PostCard({
                 @{post.author?.username || "unknown"}
               </span>
               <span>•</span>
-              <span>{post.createdAt}</span>
+              <span>{formatPostTimestamp(post.createdAt)}</span>
             </div>
           </div>
         </div>
@@ -420,42 +438,22 @@ export default function PostCard({
 
             {/* Dropdown menu */}
             {showMenu && (
-              <div className="absolute right-0 top-8 bg-white rounded-lg shadow-lg border border-zinc-200 py-1 min-w-[150px] z-10">
+              <div className="absolute right-0 top-9 bg-white/80 dark:bg-zinc-900/80 backdrop-blur-xl rounded-2xl shadow-xl border border-white/40 dark:border-white/10 py-1.5 min-w-[160px] z-10">
                 <button
                   onClick={handleEditPost}
-                  className="w-full px-4 py-2 text-left text-sm text-zinc-700 hover:bg-zinc-100 flex items-center gap-2"
+                  className="w-full px-4 py-2 text-left text-sm text-zinc-700 dark:text-zinc-200 hover:bg-white/60 dark:hover:bg-white/10 flex items-center gap-2 transition-colors"
                 >
-                  <svg
-                    className="w-4 h-4"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"
-                    />
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
                   </svg>
                   Chỉnh sửa
                 </button>
                 <button
                   onClick={handleDeletePost}
-                  className="w-full px-4 py-2 text-left text-sm text-red-600 hover:bg-red-50 flex items-center gap-2"
+                  className="w-full px-4 py-2 text-left text-sm text-rose-500 hover:bg-rose-500/10 flex items-center gap-2 transition-colors"
                 >
-                  <svg
-                    className="w-4 h-4"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
-                    />
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
                   </svg>
                   Xóa bài viết
                 </button>
@@ -470,23 +468,73 @@ export default function PostCard({
         className="mb-2 text-[15px] text-zinc-900 dark:text-zinc-100 leading-relaxed whitespace-pre-wrap cursor-pointer"
         onClick={handlePostClick}
       >
-        {post.content}
+        {typeof post.content === "string"
+          ? post.content.split(/(#[\p{L}\p{N}_]+)/gu).map((part, idx) => {
+              if (/^#[\p{L}\p{N}_]+$/u.test(part)) {
+                const tagName = part.slice(1);
+                return (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      navigate(
+                        `/search?q=${encodeURIComponent(tagName)}&tab=hashtags`,
+                      );
+                    }}
+                    className="text-emerald-600 dark:text-emerald-400 hover:underline font-medium inline"
+                  >
+                    {part}
+                  </button>
+                );
+              }
+              return <span key={idx}>{part}</span>;
+            })
+          : post.content}
       </div>
 
-      {/* Media - Images */}
-      {post.imageUrl && (
-        <div
-          className="mb-2 rounded-lg overflow-hidden cursor-pointer bg-zinc-100 dark:bg-zinc-900"
-          onClick={handlePostClick}
-        >
-          <ImageWithFallback
-            src={post.imageUrl}
-            alt={post.imageCaption || "Post image"}
-            className="w-full min-h-48 max-h-[600px]"
-            imageClassName="h-auto object-contain max-h-[600px]"
-          />
+      {/* Hashtags */}
+      {Array.isArray(post.hashtags) && post.hashtags.length > 0 && (
+        <div className="flex flex-wrap gap-1.5 mb-2.5">
+          {Array.from(
+            new Set(
+              post.hashtags
+                .filter((t) => typeof t === "string" && t.trim())
+                .map((t) => t.trim().replace(/^#+/, "")),
+            ),
+          ).map((tag) => (
+            <button
+              key={tag}
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                navigate(`/search?q=${encodeURIComponent(tag)}&tab=hashtags`);
+              }}
+              className="px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-500/10 dark:bg-emerald-400/10 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20 dark:hover:bg-emerald-400/20 transition-colors"
+            >
+              #{tag}
+            </button>
+          ))}
         </div>
       )}
+
+      {/* Media - Images (Facebook-style grid) */}
+      {(() => {
+        const imageUrls = (post.media || [])
+          .filter((m) => m.type === "IMAGE")
+          .map((m) => m.url);
+        const imgs = imageUrls.length > 0
+          ? imageUrls
+          : post.imageUrl
+          ? [post.imageUrl]
+          : [];
+        return imgs.length > 0 ? (
+          <PostImageGrid
+            images={imgs}
+            onClick={(i) => setLightbox({ open: true, index: i })}
+          />
+        ) : null;
+      })()}
 
       {/* Media - Video */}
       {post.videoUrl && (
@@ -519,15 +567,21 @@ export default function PostCard({
             className={`transition-colors ${localLiked ? "text-rose-500" : "text-zinc-600 dark:text-zinc-400 group-hover:text-rose-500"}`}
             fill={localLiked ? "currentColor" : "none"}
           />
-          <span
-            onClick={(e) => {
-              e.stopPropagation();
-              setEngagementModal({ type: "likes", open: true });
-            }}
-            className="text-sm font-semibold text-zinc-700 dark:text-zinc-200 hover:underline cursor-pointer"
-          >
-            {localLikeCount}
-          </span>
+          {isAuthor ? (
+            <span
+              onClick={(e) => {
+                e.stopPropagation();
+                setEngagementModal({ type: "likes", open: true });
+              }}
+              className="text-sm font-semibold text-zinc-700 dark:text-zinc-200 hover:underline cursor-pointer"
+            >
+              {localLikeCount}
+            </span>
+          ) : (
+            <span className="text-sm font-semibold text-zinc-700 dark:text-zinc-200">
+              {localLikeCount}
+            </span>
+          )}
         </button>
 
         {/* Comment Button */}
@@ -540,13 +594,7 @@ export default function PostCard({
             strokeWidth={1.75}
             className="text-zinc-600 dark:text-zinc-400 group-hover:text-teal-500"
           />
-          <span
-            onClick={(e) => {
-              e.stopPropagation();
-              setEngagementModal({ type: "comments", open: true });
-            }}
-            className="text-sm font-semibold text-zinc-700 dark:text-zinc-200 hover:underline cursor-pointer"
-          >
+          <span className="text-sm font-semibold text-zinc-700 dark:text-zinc-200">
             {localCommentCount}
           </span>
         </button>
@@ -572,12 +620,12 @@ export default function PostCard({
         {/* Bookmark Button */}
         <button
           onClick={handleBookmark}
-          className="flex items-center justify-center py-1.5 rounded-xl hover:bg-teal-500/10 transition-colors group"
+          className="flex items-center justify-center py-1.5 rounded-xl hover:bg-amber-500/10 transition-colors group"
         >
           <Bookmark
             size={20}
             strokeWidth={1.75}
-            className={`transition-colors ${localBookmarked ? "text-emerald-500" : "text-zinc-600 dark:text-zinc-400 group-hover:text-emerald-500"}`}
+            className={`transition-colors ${localBookmarked ? "text-yellow-500 dark:text-yellow-400" : "text-zinc-600 dark:text-zinc-400 group-hover:text-yellow-500"}`}
             fill={localBookmarked ? "currentColor" : "none"}
           />
         </button>
@@ -670,32 +718,28 @@ export default function PostCard({
       )}
 
       {/* Edit Post Modal */}
-      {showEditModal && (
-        <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-2xl max-w-2xl w-full shadow-2xl max-h-[90vh] overflow-y-auto">
-            <div className="p-4 border-b border-zinc-200 flex items-center justify-between sticky top-0 bg-white z-10">
-              <h2 className="text-xl font-bold text-zinc-900">
+      {showEditModal && createPortal(
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-[300] p-4">
+          <div className="bg-white/80 dark:bg-zinc-900/80 backdrop-blur-xl rounded-3xl shadow-2xl border border-white/40 dark:border-white/10 max-w-2xl w-full max-h-[90vh] flex flex-col overflow-hidden">
+            {/* Header */}
+            <div className="px-6 py-4 border-b border-white/30 dark:border-white/10 flex items-center justify-between shrink-0">
+              <h2 className="text-lg font-bold text-zinc-900 dark:text-white">
                 Chỉnh sửa bài viết
               </h2>
               <button
                 onClick={() => setShowEditModal(false)}
                 disabled={isUpdating}
-                className="text-zinc-500 hover:text-zinc-700 disabled:opacity-50 p-1 hover:bg-zinc-100 rounded-full transition-colors"
+                className="p-1.5 rounded-full text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300 hover:bg-white/40 dark:hover:bg-white/10 transition-colors disabled:opacity-50"
               >
-                <svg
-                  className="w-6 h-6"
-                  fill="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z" />
-                </svg>
+                <X size={20} />
               </button>
             </div>
 
-            <div className="p-4 space-y-4">
+            {/* Body */}
+            <div className="flex-1 overflow-y-auto p-5 space-y-4">
               {/* Content Textarea */}
               <div>
-                <label className="block text-sm font-medium text-zinc-700 mb-2">
+                <label className="block text-xs font-semibold text-zinc-500 dark:text-zinc-400 uppercase tracking-wide mb-2">
                   Nội dung
                 </label>
                 <textarea
@@ -703,27 +747,23 @@ export default function PostCard({
                   onChange={(e) => setEditContent(e.target.value)}
                   placeholder="Bạn đang nghĩ gì?"
                   disabled={isUpdating}
-                  className="w-full min-h-[150px] p-3 bg-zinc-50 text-zinc-800 text-base resize-none focus:outline-none focus:ring-2 focus:ring-teal-500 rounded-lg border border-zinc-200 disabled:opacity-50"
+                  className="w-full min-h-[140px] p-3 bg-white/50 dark:bg-white/5 text-zinc-900 dark:text-zinc-100 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-emerald-400/50 rounded-2xl border border-white/40 dark:border-white/10 disabled:opacity-50 placeholder:text-zinc-400 dark:placeholder:text-zinc-500 transition-colors"
                 />
               </div>
 
               {/* Visibility Selector */}
               <div>
-                <label className="block text-sm font-medium text-zinc-700 mb-2">
-                  Ai có thể xem bài viết này?
+                <label className="block text-xs font-semibold text-zinc-500 dark:text-zinc-400 uppercase tracking-wide mb-2">
+                  Ai có thể xem?
                 </label>
                 <select
                   value={editVisibility}
                   onChange={(e) => setEditVisibility(e.target.value)}
                   disabled={isUpdating}
-                  className="w-full p-3 bg-zinc-50 text-zinc-800 text-base focus:outline-none focus:ring-2 focus:ring-teal-500 rounded-lg border border-zinc-200 disabled:opacity-50"
+                  className="w-full p-3 bg-white/50 dark:bg-white/5 text-zinc-900 dark:text-zinc-100 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400/50 rounded-2xl border border-white/40 dark:border-white/10 disabled:opacity-50 transition-colors"
                 >
-                  <option value="PUBLIC">
-                    Công khai - Mọi người có thể xem
-                  </option>
-                  <option value="FOLLOWERS">
-                    Người theo dõi - Chỉ người theo dõi tôi
-                  </option>
+                  <option value="PUBLIC">Công khai — Mọi người có thể xem</option>
+                  <option value="FOLLOWERS">Người theo dõi — Chỉ người theo dõi tôi</option>
                   <option value="PRIVATE">Chỉ mình tôi</option>
                 </select>
               </div>
@@ -731,29 +771,23 @@ export default function PostCard({
               {/* Current Images */}
               {editImages.length > 0 && (
                 <div>
-                  <label className="block text-sm font-medium text-zinc-700 mb-2">
+                  <label className="block text-xs font-semibold text-zinc-500 dark:text-zinc-400 uppercase tracking-wide mb-2">
                     Hình ảnh
                   </label>
                   <div className="grid grid-cols-2 gap-2">
                     {editImages.map((img, index) => (
-                      <div key={index} className="relative group">
+                      <div key={index} className="relative group rounded-2xl overflow-hidden">
                         <ImageWithFallback
                           src={img.url}
                           alt={`Image ${index + 1}`}
-                          className="w-full h-48 rounded-lg"
+                          className="w-full h-40 rounded-2xl"
                         />
                         <button
                           onClick={() => handleRemoveEditImage(index)}
                           disabled={isUpdating}
-                          className="absolute top-2 right-2 bg-red-500 text-white p-1.5 rounded-full opacity-0 group-hover:opacity-100 transition-opacity disabled:opacity-50"
+                          className="absolute top-2 right-2 p-1.5 rounded-full bg-black/50 backdrop-blur-sm text-white opacity-0 group-hover:opacity-100 transition-opacity hover:bg-rose-500/80 disabled:opacity-50"
                         >
-                          <svg
-                            className="w-4 h-4"
-                            fill="currentColor"
-                            viewBox="0 0 24 24"
-                          >
-                            <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z" />
-                          </svg>
+                          <X size={14} />
                         </button>
                       </div>
                     ))}
@@ -773,74 +807,69 @@ export default function PostCard({
                 />
                 <label
                   htmlFor="edit-image-upload"
-                  className={`inline-flex items-center gap-2 px-4 py-2 border-2 border-dashed border-zinc-300 rounded-lg hover:border-teal-500 hover:bg-teal-50 transition-colors cursor-pointer ${
-                    isUpdating || isUploadingImage
-                      ? "opacity-50 cursor-not-allowed"
-                      : ""
+                  className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl border-2 border-dashed border-white/40 dark:border-white/20 hover:border-emerald-400 hover:bg-emerald-500/5 transition-colors cursor-pointer ${
+                    isUpdating || isUploadingImage ? "opacity-50 cursor-not-allowed" : ""
                   }`}
                 >
-                  <svg
-                    className="w-5 h-5 text-zinc-500"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={2}
-                      d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"
-                    />
+                  <svg className="w-5 h-5 text-zinc-500 dark:text-zinc-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
                   </svg>
-                  <span className="text-sm font-medium text-zinc-700">
+                  <span className="text-sm font-medium text-zinc-600 dark:text-zinc-400">
                     {isUploadingImage ? "Đang tải lên..." : "Thêm hình ảnh"}
                   </span>
                 </label>
                 {imageUploadError && (
-                  <p className="mt-2 text-sm text-red-600" role="alert">
-                    {imageUploadError}
-                  </p>
+                  <p className="mt-2 text-sm text-rose-500" role="alert">{imageUploadError}</p>
                 )}
               </div>
             </div>
 
-            <div className="p-4 border-t border-zinc-200 flex justify-end gap-2 sticky bottom-0 bg-white">
+            {/* Footer */}
+            <div className="px-6 py-4 border-t border-white/30 dark:border-white/10 flex justify-end gap-3 shrink-0">
               <button
                 onClick={() => setShowEditModal(false)}
                 disabled={isUpdating}
-                className="px-6 py-2 text-zinc-700 hover:bg-zinc-100 rounded-lg transition-colors disabled:opacity-50 font-medium"
+                className="px-4 py-2 text-sm font-medium text-zinc-700 dark:text-zinc-300 hover:bg-white/50 dark:hover:bg-white/10 rounded-xl transition-colors disabled:opacity-50"
               >
                 Hủy
               </button>
               <button
                 onClick={handleUpdatePost}
-                disabled={
-                  isUpdating ||
-                  isUploadingImage ||
-                  (!editContent.trim() && editImages.length === 0)
-                }
-                className="px-6 py-2 bg-teal-500 text-white rounded-lg hover:bg-teal-600 disabled:opacity-50 disabled:cursor-not-allowed transition-colors font-medium"
+                disabled={isUpdating || isUploadingImage || (!editContent.trim() && editImages.length === 0)}
+                className="px-5 py-2 text-sm font-semibold bg-emerald-500 hover:bg-emerald-600 text-white rounded-xl transition-colors disabled:opacity-50 disabled:cursor-not-allowed shadow-sm shadow-emerald-500/30"
               >
                 {isUpdating ? "Đang lưu..." : "Lưu thay đổi"}
               </button>
             </div>
           </div>
         </div>
-      )}
+      , document.body)}
 
-      {/* Engagement Modal */}
+      {/* Engagement Modal — only author can open likes list */}
       {engagementModal.open && (
         <EngagementModal
           postId={post.id}
           type={engagementModal.type}
-          count={
-            engagementModal.type === "likes"
-              ? localLikeCount
-              : localCommentCount
-          }
+          count={localLikeCount}
           onClose={() => setEngagementModal({ type: null, open: false })}
         />
       )}
+
+      {/* Image Lightbox */}
+      {lightbox.open && (() => {
+        const imgs = (post.media || [])
+          .filter((m) => m.type === "IMAGE")
+          .map((m) => m.url);
+        const allImgs = imgs.length > 0 ? imgs : post.imageUrl ? [post.imageUrl] : [];
+        return allImgs.length > 0 ? (
+          <ImageLightbox
+            images={allImgs}
+            index={lightbox.index}
+            onClose={() => setLightbox({ open: false, index: 0 })}
+            onChange={(i) => setLightbox((prev) => ({ ...prev, index: i }))}
+          />
+        ) : null;
+      })()}
     </article>
   );
 }

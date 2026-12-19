@@ -1,8 +1,10 @@
 package com.socialhub.search.service;
 
+import com.socialhub.common.util.HashtagUtils;
 import com.socialhub.post.document.Post;
 import com.socialhub.post.dto.PostDto;
 import com.socialhub.post.repository.PostRepository;
+import com.socialhub.social.repository.BookmarkRepository;
 import com.socialhub.social.repository.LikeRepository;
 import com.socialhub.user.document.User;
 import com.socialhub.user.dto.UserDto;
@@ -14,7 +16,9 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /**
@@ -28,6 +32,7 @@ public class SearchService {
         private final UserRepository userRepository;
         private final PostRepository postRepository;
         private final LikeRepository likeRepository;
+        private final BookmarkRepository bookmarkRepository;
         private final UserService userService;
 
         /**
@@ -129,12 +134,27 @@ public class SearchService {
         }
 
         /**
-         * Search posts by hashtag
+         * Search posts by hashtag (case-insensitive, supports accented and unaccented Vietnamese)
          */
         public List<PostDto> searchByHashtag(String hashtag, String currentUserId) {
-                log.info("Searching posts with hashtag: {}", hashtag);
+                String cleanLower = hashtag == null ? ""
+                                : hashtag.trim().replaceAll("^#+", "").toLowerCase(Locale.ROOT);
+                String normalized = HashtagUtils.normalize(cleanLower);
+                if (cleanLower.isEmpty() && normalized.isEmpty()) {
+                        return List.of();
+                }
+
+                String regex;
+                if (!normalized.isEmpty() && !cleanLower.isEmpty() && !normalized.equals(cleanLower)) {
+                        regex = "^(?:" + Pattern.quote(normalized) + "|" + Pattern.quote(cleanLower) + ")$";
+                } else {
+                        String target = !normalized.isEmpty() ? normalized : cleanLower;
+                        regex = "^" + Pattern.quote(target) + "$";
+                }
+
+                log.info("Searching posts with hashtag: {} (regex: {})", hashtag, regex);
                 List<Post> posts = postRepository
-                                .findByHashtagAndVisibilities(hashtag, List.of("PUBLIC"), PageRequest.of(0, 50))
+                                .findByHashtagAndVisibilities(regex, List.of("PUBLIC"), PageRequest.of(0, 50))
                                 .getContent();
                 return convertPostsToDto(posts, currentUserId);
         }
@@ -175,6 +195,8 @@ public class SearchService {
 
                 boolean likedByCurrentUser = currentUserId != null
                                 && likeRepository.existsByUserIdAndPostId(currentUserId, post.getId());
+                boolean bookmarkedByCurrentUser = currentUserId != null
+                                && bookmarkRepository.existsByUserIdAndPostId(currentUserId, post.getId());
 
                 List<PostDto.MediaItemDto> mediaItems = post.getMedia() != null
                                 ? post.getMedia().stream()
@@ -199,6 +221,7 @@ public class SearchService {
                                 .commentCount(post.getCommentCount())
                                 .shareCount(post.getShareCount())
                                 .likedByCurrentUser(likedByCurrentUser)
+                                .bookmarkedByCurrentUser(bookmarkedByCurrentUser)
                                 .createdAt(post.getCreatedAt())
                                 .updatedAt(post.getUpdatedAt())
                                 .build();

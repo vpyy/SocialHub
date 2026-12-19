@@ -19,6 +19,7 @@ import {
   Loader2,
   X,
   ChevronDown,
+  ChevronLeft,
   MoreVertical,
   Heart,
   MessageCircle,
@@ -3153,9 +3154,13 @@ export default function Messages() {
   // ── Render ────────────────────────────────────────────────────────────
 
   return (
-    <div className="flex h-full max-h-full min-h-0 gap-4 pl-4 overflow-hidden">
+    <div className="flex h-full max-h-full min-h-0 gap-4 px-2 py-1 md:py-0 md:px-0 md:pl-4 overflow-hidden">
       {/* Sidebar - Floating Glass Card */}
-      <div className="w-72 lg:w-80 flex flex-col backdrop-blur-xl rounded-3xl overflow-hidden hidden md:flex shrink-0 border border-white/30 dark:border-white/10 shadow-lg shadow-black/5">
+      <div
+        className={`${
+          activeConvId ? "hidden md:flex" : "flex w-full"
+        } md:w-72 lg:w-80 flex-col backdrop-blur-xl rounded-3xl overflow-hidden shrink-0 border border-white/30 dark:border-white/10 shadow-lg shadow-black/5`}
+      >
         <div className="p-4 border-b border-white/30 dark:border-white/10 shrink-0">
           <div className="flex items-center justify-between mb-4">
             <h1 className="text-2xl font-bold text-zinc-900 dark:text-white">
@@ -3289,7 +3294,11 @@ export default function Messages() {
       </div>
 
       {/* Chat area - Floating Glass Card */}
-      <div className="flex-1 flex flex-col backdrop-blur-xl rounded-3xl overflow-hidden border border-white/30 dark:border-white/10 shadow-lg shadow-black/5 min-h-0">
+      <div
+        className={`${
+          activeConvId ? "flex" : "hidden md:flex"
+        } flex-1 flex-col backdrop-blur-xl rounded-3xl overflow-hidden border border-white/30 dark:border-white/10 shadow-lg shadow-black/5 min-h-0`}
+      >
         {!activeConvId ? (
           <div className="flex-1 flex flex-col items-center justify-center text-center px-6">
             <MessageCircle
@@ -3335,8 +3344,16 @@ export default function Messages() {
             )}
 
             {/* Header */}
-            <div className="bg-white/60 dark:bg-white/5 backdrop-blur-xl border-b border-white/20 dark:border-white/10 px-4 lg:px-8 py-3 flex items-center justify-between sticky top-0 z-10 shrink-0">
-              <div className="flex items-center gap-3 flex-1 min-w-0">
+            <div className="bg-white/60 dark:bg-white/5 backdrop-blur-xl border-b border-white/20 dark:border-white/10 px-2.5 sm:px-4 lg:px-8 py-2.5 sm:py-3 flex items-center justify-between gap-2 sticky top-0 z-10 shrink-0">
+              <div className="flex items-center gap-2 sm:gap-3 flex-1 min-w-0">
+                <button
+                  type="button"
+                  onClick={() => setActiveConvId(null)}
+                  aria-label={t("common.back")}
+                  className="md:hidden p-1.5 -ml-1 rounded-xl hover:bg-white/50 dark:hover:bg-white/10 text-zinc-700 dark:text-zinc-300 shrink-0 transition-colors"
+                >
+                  <ChevronLeft size={22} />
+                </button>
                 {activeConv?.isGroup ? (
                   <GroupAvatar conversation={activeConv} size="md" />
                 ) : (
@@ -3365,15 +3382,15 @@ export default function Messages() {
                   </p>
                 </div>
               </div>
-              <div className="flex gap-1 shrink-0">
+              <div className="flex gap-0.5 sm:gap-1 shrink-0">
                 <button
                   onClick={() => setSearchMessagesOpen(true)}
-                  className="p-2 rounded-xl hover:bg-white/50 dark:hover:bg-white/20 transition-colors"
+                  className="p-1.5 sm:p-2 rounded-xl hover:bg-white/50 dark:hover:bg-white/20 transition-colors"
                   title={t("messages.searchMessages")}
                 >
                   <Search
-                    size={20}
-                    className="text-zinc-700 dark:text-zinc-300"
+                    size={18}
+                    className="sm:w-5 sm:h-5 text-zinc-700 dark:text-zinc-300"
                   />
                 </button>
                 {!activeConv?.isGroup && otherUser && (
@@ -3381,56 +3398,56 @@ export default function Messages() {
                     onClick={() =>
                       setNicknameModal({ show: true, targetUser: otherUser })
                     }
-                    className="p-2 rounded-xl hover:bg-white/50 dark:hover:bg-white/20 transition-colors"
+                    className="p-1.5 sm:p-2 rounded-xl hover:bg-white/50 dark:hover:bg-white/20 transition-colors"
                     title={t("messages.setNickname")}
                   >
                     <Tag
-                      size={20}
-                      className="text-zinc-700 dark:text-zinc-300"
+                      size={18}
+                      className="sm:w-5 sm:h-5 text-zinc-700 dark:text-zinc-300"
                     />
                   </button>
                 )}
                 <button
                   onClick={() => setCallHistoryOpen(true)}
-                  className="p-2 rounded-xl hover:bg-white/50 dark:hover:bg-white/20 transition-colors"
+                  className="p-1.5 sm:p-2 rounded-xl hover:bg-white/50 dark:hover:bg-white/20 transition-colors"
                   title={t("messages.callHistory")}
                 >
                   <History
-                    size={20}
-                    className="text-zinc-700 dark:text-zinc-300"
+                    size={18}
+                    className="sm:w-5 sm:h-5 text-zinc-700 dark:text-zinc-300"
                   />
                 </button>
                 <button
                   onClick={() => handleInitiateCall("VOICE")}
                   disabled={isChatBlocked}
-                  className="p-2 rounded-xl hover:bg-white/50 dark:hover:bg-white/20 disabled:opacity-40 transition-colors"
+                  className="p-1.5 sm:p-2 rounded-xl hover:bg-white/50 dark:hover:bg-white/20 disabled:opacity-40 transition-colors"
                   title={t("messages.voiceCall")}
                 >
                   <Phone
-                    size={20}
-                    className="text-zinc-700 dark:text-zinc-300"
+                    size={18}
+                    className="sm:w-5 sm:h-5 text-zinc-700 dark:text-zinc-300"
                   />
                 </button>
                 <button
                   onClick={() => handleInitiateCall("VIDEO")}
                   disabled={isChatBlocked}
-                  className="p-2 rounded-xl hover:bg-white/50 dark:hover:bg-white/20 disabled:opacity-40 transition-colors"
+                  className="p-1.5 sm:p-2 rounded-xl hover:bg-white/50 dark:hover:bg-white/20 disabled:opacity-40 transition-colors"
                   title={t("messages.videoCall")}
                 >
                   <Video
-                    size={20}
-                    className="text-zinc-700 dark:text-zinc-300"
+                    size={18}
+                    className="sm:w-5 sm:h-5 text-zinc-700 dark:text-zinc-300"
                   />
                 </button>
                 {activeConv?.isGroup && (
                   <button
                     onClick={() => setGroupManageModal(true)}
-                    className="p-2 rounded-xl hover:bg-white/50 dark:hover:bg-white/20 transition-colors"
+                    className="p-1.5 sm:p-2 rounded-xl hover:bg-white/50 dark:hover:bg-white/20 transition-colors"
                     title={t("common.settings")}
                   >
                     <Users
-                      size={20}
-                      className="text-zinc-700 dark:text-zinc-300"
+                      size={18}
+                      className="sm:w-5 sm:h-5 text-zinc-700 dark:text-zinc-300"
                     />
                   </button>
                 )}
@@ -3528,7 +3545,7 @@ export default function Messages() {
                       className={
                         "flex flex-col " +
                         (isMe ? "items-end" : "items-start") +
-                        " max-w-[70%]"
+                        " max-w-[82%] sm:max-w-[70%]"
                       }
                     >
                       {!isMe && activeConv?.isGroup && showAvatar && (
@@ -3894,7 +3911,7 @@ export default function Messages() {
             )}
 
             {/* Input bar */}
-            <div className="bg-white/60 dark:bg-white/5 backdrop-blur-xl border-t border-white/20 dark:border-white/10 px-4 lg:px-8 py-3 shrink-0">
+            <div className="bg-white/60 dark:bg-white/5 backdrop-blur-xl border-t border-white/20 dark:border-white/10 px-2.5 sm:px-4 lg:px-8 py-2.5 sm:py-3 shrink-0">
               <form onSubmit={handleSend} className="flex gap-2 items-center">
                 <button
                   type="button"
@@ -3927,7 +3944,7 @@ export default function Messages() {
                       : "Aa"
                   }
                   disabled={isChatBlocked || sending}
-                  className="flex-1 px-4 py-2.5 bg-white/50 dark:bg-white/5 rounded-full text-sm outline-none focus:ring-2 focus:ring-emerald-400/60 text-zinc-900 dark:text-zinc-100 border border-white/20 dark:border-white/10 transition-all disabled:opacity-50"
+                  className="flex-1 min-w-0 px-3.5 sm:px-4 py-2.5 bg-white/50 dark:bg-white/5 rounded-full text-sm outline-none focus:ring-2 focus:ring-emerald-400/60 text-zinc-900 dark:text-zinc-100 border border-white/20 dark:border-white/10 transition-all disabled:opacity-50"
                   onKeyDown={(e) => {
                     if (e.key === "Enter" && !e.shiftKey) {
                       e.preventDefault();

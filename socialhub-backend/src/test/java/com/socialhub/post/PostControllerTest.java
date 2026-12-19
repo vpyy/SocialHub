@@ -265,6 +265,23 @@ class PostControllerTest extends AbstractApiTest {
                                 });
         }
 
+        @Test
+        @DisplayName("GET /posts/user/{userId} — excludes PRIVATE posts for other users without null entries")
+        void getUserPosts_excludesPrivateWithoutNulls() throws Exception {
+                postRepository.save(Post.builder()
+                                .authorId(pairA.user().getId()).content("Public A")
+                                .visibility("PUBLIC").createdAt(Instant.now()).updatedAt(Instant.now()).build());
+                postRepository.save(Post.builder()
+                                .authorId(pairA.user().getId()).content("Private A")
+                                .visibility("PRIVATE").createdAt(Instant.now().plusSeconds(1)).updatedAt(Instant.now()).build());
+
+                mockMvc.perform(get("/api/posts/user/" + pairA.user().getId())
+                                .header("Authorization", "Bearer " + pairB.token()))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.data.content", hasSize(1)))
+                                .andExpect(jsonPath("$.data.content[0].content", is("Public A")));
+        }
+
         // ══════════════════════════════════════════════════════════════════════════
         // POST /api/posts/{id}/repost — Toggle repost (like two-state toggle)
         // ══════════════════════════════════════════════════════════════════════════

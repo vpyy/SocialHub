@@ -12,6 +12,7 @@ import {
   Loader2,
 } from "lucide-react";
 import PostCard from "../components/PostCard";
+import { formatPostTimestamp } from "../utils/dateUtils";
 import searchService from "../services/searchService";
 
 export default function Search() {
@@ -22,12 +23,23 @@ export default function Search() {
   const debounceTimeout = useRef(null);
 
   // Active tab state: 'users' | 'posts' | 'hashtags'
-  const [activeTab, setActiveTab] = useState("users");
+  const tabParam = searchParams.get("tab");
+  const validTabs = ["users", "posts", "hashtags"];
+  const [activeTab, setActiveTab] = useState(
+    validTabs.includes(tabParam) ? tabParam : "users",
+  );
 
   // Search states
   const [results, setResults] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+
+  // Sync activeTab when URL ?tab=... changes (e.g. clicking a hashtag from Discover or PostCard)
+  useEffect(() => {
+    if (tabParam && validTabs.includes(tabParam) && tabParam !== activeTab) {
+      setActiveTab(tabParam);
+    }
+  }, [tabParam]);
 
   useEffect(() => {
     if (!query.trim()) {
@@ -89,11 +101,18 @@ export default function Search() {
 
   const handleSearchChange = (e) => {
     const value = e.target.value;
-    setSearchParams({ q: value }, { replace: true });
+    setSearchParams({ q: value, tab: activeTab }, { replace: true });
+  };
+
+  const handleTabChange = (tab) => {
+    setActiveTab(tab);
+    const next = { tab };
+    if (query) next.q = query;
+    setSearchParams(next, { replace: true });
   };
 
   return (
-    <section className="w-full max-w-4xl mx-auto min-h-screen pb-24 px-3 sm:px-4 flex flex-col">
+    <section className="w-full max-w-4xl mx-auto min-h-full pb-8 px-3 sm:px-4 flex flex-col">
       {/* Sticky Glass Header + Search Input + Tabs */}
       <header className="sticky top-0 z-20 mb-5 rounded-2xl bg-white/60 dark:bg-white/5 backdrop-blur-xl border border-white/40 dark:border-white/10 shadow-lg shadow-black/5 px-4 sm:px-6 py-4 space-y-3">
         <div className="relative">
@@ -113,7 +132,7 @@ export default function Search() {
         {/* Glass Pill Tabs */}
         <div className="flex gap-2 p-1 rounded-2xl bg-white/40 dark:bg-white/5 border border-white/30 dark:border-white/10">
           <button
-            onClick={() => setActiveTab("users")}
+            onClick={() => handleTabChange("users")}
             className={`flex-1 py-2 px-3 rounded-xl text-sm font-semibold transition-all flex items-center justify-center gap-1.5 whitespace-nowrap ${
               activeTab === "users"
                 ? "bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-md"
@@ -125,7 +144,7 @@ export default function Search() {
           </button>
 
           <button
-            onClick={() => setActiveTab("posts")}
+            onClick={() => handleTabChange("posts")}
             className={`flex-1 py-2 px-3 rounded-xl text-sm font-semibold transition-all flex items-center justify-center gap-1.5 whitespace-nowrap ${
               activeTab === "posts"
                 ? "bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-md"
@@ -137,7 +156,7 @@ export default function Search() {
           </button>
 
           <button
-            onClick={() => setActiveTab("hashtags")}
+            onClick={() => handleTabChange("hashtags")}
             className={`flex-1 py-2 px-3 rounded-xl text-sm font-semibold transition-all flex items-center justify-center gap-1.5 whitespace-nowrap ${
               activeTab === "hashtags"
                 ? "bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-md"
@@ -267,12 +286,7 @@ export default function Search() {
                     displayName: post.authorDisplayName,
                     avatarUrl: post.authorAvatarUrl,
                   },
-                  createdAt: post.createdAt
-                    ? new Date(post.createdAt).toLocaleDateString("vi-VN", {
-                        day: "numeric",
-                        month: "short",
-                      })
-                    : t("notifications.justNow"),
+                  createdAt: formatPostTimestamp(post.createdAt),
                 }}
                 onLike={() => {}}
                 onBookmark={() => {}}
@@ -295,12 +309,7 @@ export default function Search() {
                     displayName: post.authorDisplayName,
                     avatarUrl: post.authorAvatarUrl,
                   },
-                  createdAt: post.createdAt
-                    ? new Date(post.createdAt).toLocaleDateString("vi-VN", {
-                        day: "numeric",
-                        month: "short",
-                      })
-                    : t("notifications.justNow"),
+                  createdAt: formatPostTimestamp(post.createdAt),
                 }}
                 onLike={() => {}}
                 onBookmark={() => {}}

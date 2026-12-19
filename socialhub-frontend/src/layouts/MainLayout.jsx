@@ -1,6 +1,7 @@
 import { Outlet, useNavigate, useLocation, Navigate } from "react-router-dom";
 import Sidebar from "../components/common/Sidebar";
 import Header from "../components/common/Header";
+import MobileBottomNav from "../components/common/MobileBottomNav";
 import BackgroundLayer from "../components/common/BackgroundLayer";
 import { useAuth } from "../context/AuthContext";
 
@@ -31,9 +32,7 @@ export default function MainLayout() {
       <BackgroundLayer />
 
       {/* Mobile: header glass nổi; Desktop: hidden (Sidebar có search) */}
-      <div className="md:hidden">
-        <Header user={user} />
-      </div>
+      <Header user={user} />
 
       {/* Main layout: Sidebar + Content */}
       <div className="flex-1 flex flex-col md:flex-row min-w-0 md:gap-0 md:p-3 md:ml-[calc(16rem+1.5rem)] md:mr-3 min-h-0 overflow-hidden">
@@ -46,6 +45,9 @@ export default function MainLayout() {
           <Outlet />
         </main>
       </div>
+
+      {/* Mobile Bottom Navigation */}
+      <MobileBottomNav user={user} />
     </div>
   );
 }

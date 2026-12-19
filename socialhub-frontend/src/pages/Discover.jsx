@@ -13,6 +13,7 @@ import {
   RefreshCw,
   Hash,
   Flame,
+  ChevronRight,
 } from "lucide-react";
 import PostCard from "../components/PostCard";
 import discoverService from "../services/discoverService";
@@ -160,7 +161,7 @@ export default function Discover() {
     (activeTab === "hashtags" && hashtagsLoading);
 
   return (
-    <section className="w-full max-w-4xl mx-auto min-h-screen pb-24 px-3 sm:px-4 flex flex-col">
+    <section className="w-full max-w-4xl mx-auto min-h-screen pb-8 px-3 sm:px-4 flex flex-col">
       {/* Sticky Glass Header + Tabs */}
       <header className="sticky top-0 z-20 mb-5 rounded-2xl bg-white/60 dark:bg-white/5 backdrop-blur-xl border border-white/40 dark:border-white/10 shadow-lg shadow-black/5 px-4 sm:px-6 py-4">
         <div className="flex items-center justify-between gap-3 mb-3">
@@ -197,40 +198,40 @@ export default function Discover() {
         </div>
 
         {/* Glass Pill Tabs */}
-        <div className="flex gap-2 p-1 rounded-2xl bg-white/40 dark:bg-white/5 border border-white/30 dark:border-white/10">
+        <div className="flex gap-1.5 sm:gap-2 p-1 rounded-2xl bg-white/40 dark:bg-white/5 border border-white/30 dark:border-white/10 overflow-x-auto scrollbar-none">
           <button
             onClick={() => setActiveTab("posts")}
-            className={`flex-1 py-2.5 px-4 rounded-xl text-sm font-semibold transition-all flex items-center justify-center gap-2 ${
+            className={`flex-1 min-w-max py-2 sm:py-2.5 px-3 sm:px-4 rounded-xl text-xs sm:text-sm font-semibold transition-all flex items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap ${
               activeTab === "posts"
                 ? "bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-md"
                 : "text-zinc-700 dark:text-zinc-300 hover:bg-white/40 dark:hover:bg-white/10"
             }`}
           >
-            <TrendingUp size={18} />
+            <TrendingUp size={16} className="sm:w-[18px] sm:h-[18px] shrink-0" />
             <span>{t("discover.popularPosts")}</span>
           </button>
 
           <button
             onClick={() => setActiveTab("users")}
-            className={`flex-1 py-2.5 px-4 rounded-xl text-sm font-semibold transition-all flex items-center justify-center gap-2 ${
+            className={`flex-1 min-w-max py-2 sm:py-2.5 px-3 sm:px-4 rounded-xl text-xs sm:text-sm font-semibold transition-all flex items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap ${
               activeTab === "users"
                 ? "bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-md"
                 : "text-zinc-700 dark:text-zinc-300 hover:bg-white/40 dark:hover:bg-white/10"
             }`}
           >
-            <UserSearch size={18} />
+            <UserSearch size={16} className="sm:w-[18px] sm:h-[18px] shrink-0" />
             <span>{t("discover.suggestedUsers")}</span>
           </button>
 
           <button
             onClick={() => setActiveTab("hashtags")}
-            className={`flex-1 py-2.5 px-4 rounded-xl text-sm font-semibold transition-all flex items-center justify-center gap-2 ${
+            className={`flex-1 min-w-max py-2 sm:py-2.5 px-3 sm:px-4 rounded-xl text-xs sm:text-sm font-semibold transition-all flex items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap ${
               activeTab === "hashtags"
                 ? "bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-md"
                 : "text-zinc-700 dark:text-zinc-300 hover:bg-white/40 dark:hover:bg-white/10"
             }`}
           >
-            <Hash size={18} />
+            <Hash size={16} className="sm:w-[18px] sm:h-[18px] shrink-0" />
             <span>{t("discover.trendingHashtags")}</span>
           </button>
         </div>
@@ -283,10 +284,10 @@ export default function Discover() {
 
                   return (
                     <div key={item.post.id} className="relative">
-                      {/* Hot Badge - positioned absolutely on top */}
+                      {/* Hot Badge - subtle */}
                       {isHot && (
-                        <div className="absolute top-3 right-3 z-10 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-gradient-to-r from-orange-500 to-red-500 text-white text-xs font-bold shadow-lg animate-pulse">
-                          <Flame size={14} className="animate-bounce" />
+                        <div className="absolute top-3 right-3 z-10 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-rose-500/90 text-white text-[11px] font-semibold shadow-sm">
+                          <Flame size={12} />
                           <span>HOT</span>
                         </div>
                       )}
@@ -526,36 +527,39 @@ export default function Discover() {
             {!hashtagsLoading &&
               !hashtagsError &&
               trendingHashtags.length > 0 && (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                <div className="card-glass rounded-2xl overflow-hidden divide-y divide-zinc-200/60 dark:divide-white/10">
                   {trendingHashtags.map((hashtag, index) => (
-                    <div
+                    <button
                       key={hashtag.hashtag}
+                      type="button"
                       onClick={() =>
                         navigate(
                           `/search?q=${encodeURIComponent(hashtag.hashtag)}&tab=hashtags`,
                         )
                       }
-                      className="card-glass p-5 rounded-2xl hover:shadow-xl hover:-translate-y-0.5 transition-all cursor-pointer group"
+                      className="w-full px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3 hover:bg-white/60 dark:hover:bg-white/5 transition-colors text-left group"
                     >
-                      <div className="flex items-start justify-between mb-3">
-                        <div className="flex items-center gap-2">
-                          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white flex items-center justify-center font-bold shrink-0">
-                            {index + 1}
-                          </div>
-                          <div>
-                            <h3 className="text-lg font-bold text-zinc-900 dark:text-zinc-100 group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors break-all">
-                              #{hashtag.hashtag}
-                            </h3>
-                          </div>
-                        </div>
+                      <div className="flex items-center gap-3.5 min-w-0">
+                        <span className="w-6 text-right text-xs font-medium text-zinc-400 dark:text-zinc-500 tabular-nums shrink-0">
+                          {index + 1}
+                        </span>
+                        <span className="text-sm sm:text-base font-semibold text-zinc-900 dark:text-zinc-100 group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors truncate">
+                          #{hashtag.hashtag}
+                        </span>
                       </div>
-                      <p className="text-sm text-zinc-600 dark:text-zinc-300">
-                        {hashtag.postCount}{" "}
-                        {hashtag.postCount === 1
-                          ? t("discover.post")
-                          : t("discover.posts")}
-                      </p>
-                    </div>
+                      <div className="flex items-center gap-2 shrink-0 text-zinc-500 dark:text-zinc-400">
+                        <span className="text-xs sm:text-sm tabular-nums">
+                          {hashtag.postCount}{" "}
+                          {hashtag.postCount === 1
+                            ? t("discover.post")
+                            : t("discover.posts")}
+                        </span>
+                        <ChevronRight
+                          size={16}
+                          className="text-zinc-400 group-hover:text-emerald-600 dark:group-hover:text-emerald-400 group-hover:translate-x-0.5 transition-all"
+                        />
+                      </div>
+                    </button>
                   ))}
                 </div>
               )}

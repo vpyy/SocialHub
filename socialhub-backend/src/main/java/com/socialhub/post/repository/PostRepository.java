@@ -21,6 +21,10 @@ public interface PostRepository extends MongoRepository<Post, String> {
     // Tất cả bài của 1 user, mới nhất trước
     Page<Post> findByAuthorIdOrderByCreatedAtDesc(String authorId, Pageable pageable);
 
+    // Bài của 1 user theo danh sách visibility được phép xem
+    Page<Post> findByAuthorIdAndVisibilityInOrderByCreatedAtDesc(
+            String authorId, List<String> visibilities, Pageable pageable);
+
     // Feed: bài của nhiều user (following), mới nhất trước
     Page<Post> findByAuthorIdInAndVisibilityInOrderByCreatedAtDesc(
             List<String> authorIds, List<String> visibilities, Pageable pageable);
@@ -28,9 +32,9 @@ public interface PostRepository extends MongoRepository<Post, String> {
     // Feed public: dành cho người chưa đăng nhập / trang khám phá
     Page<Post> findByVisibilityOrderByCreatedAtDesc(String visibility, Pageable pageable);
 
-    // Tìm bài theo hashtag
-    @Query("{ 'hashtags': ?0, 'visibility': { $in: ?1 } }")
-    Page<Post> findByHashtagAndVisibilities(String hashtag, List<String> visibilities, Pageable pageable);
+    // Tìm bài theo hashtag (không phân biệt hoa/thường)
+    @Query("{ 'hashtags': { $regex: ?0, $options: 'i' }, 'visibility': { $in: ?1 } }")
+    Page<Post> findByHashtagAndVisibilities(String hashtagRegex, List<String> visibilities, Pageable pageable);
 
     // Tìm kiếm bài theo từ khóa trong content
     @Query("{ 'content': { $regex: ?0, $options: 'i' }, 'visibility': { $in: ?1 } }")

@@ -3,6 +3,7 @@ package com.socialhub.recommendation.service;
 import com.socialhub.post.document.Post;
 import com.socialhub.post.dto.PostResponseDto;
 import com.socialhub.post.repository.PostRepository;
+import com.socialhub.social.repository.BookmarkRepository;
 import com.socialhub.social.repository.LikeRepository;
 import com.socialhub.social.repository.RepostRepository;
 import com.socialhub.recommendation.dto.PopularPostDto;
@@ -33,6 +34,7 @@ public class RecommendationService {
         private final FollowRepository followRepository;
         private final LikeRepository likeRepository;
         private final RepostRepository repostRepository;
+        private final BookmarkRepository bookmarkRepository;
 
         // ──────────────────────────────────────────────────────
         // 1. Get the 30 highest-engagement public posts, then return the requested count.
@@ -221,11 +223,13 @@ public class RecommendationService {
                                 ? post.getMedia().get(0).getUrl()
                                 : null;
 
-                // Check if current user liked or reposted
+                // Check if current user liked, reposted, or bookmarked
                 boolean isLiked = currentUserId != null && !currentUserId.equals("anonymous") &&
                                 likeRepository.existsByUserIdAndPostId(currentUserId, post.getId());
                 boolean isReposted = currentUserId != null && !currentUserId.equals("anonymous") &&
                                 repostRepository.existsByUserIdAndPostId(currentUserId, post.getId());
+                boolean isBookmarked = currentUserId != null && !currentUserId.equals("anonymous") &&
+                                bookmarkRepository.existsByUserIdAndPostId(currentUserId, post.getId());
 
                 return PostResponseDto.builder()
                                 .id(post.getId())
@@ -247,6 +251,7 @@ public class RecommendationService {
                                 .shares(post.getShareCount())
                                 .isLiked(isLiked)
                                 .isReposted(isReposted)
+                                .isBookmarked(isBookmarked)
                                 .createdAt(post.getCreatedAt())
                                 .updatedAt(post.getUpdatedAt())
                                 .build();

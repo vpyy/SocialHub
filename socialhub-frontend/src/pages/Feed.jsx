@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { AlertCircle, RefreshCw } from "lucide-react";
 import PostCard from "../components/PostCard";
 import CreatePostBar from "../components/CreatePostBar";
+import { formatPostTimestamp } from "../utils/dateUtils";
 import postService from "../services/postService";
 import { useInfiniteScroll } from "../hooks/useInfiniteScroll";
 
@@ -121,7 +122,7 @@ export default function Feed() {
       isLiked: backendPost.likedByCurrentUser || false,
       repostedByCurrentUser: backendPost.repostedByCurrentUser || false,
       isReposted: backendPost.repostedByCurrentUser || false, // Keep for backward compatibility
-      isBookmarked: false,
+      isBookmarked: backendPost.bookmarkedByCurrentUser ?? backendPost.isBookmarked ?? backendPost.bookmarked ?? false,
       createdAt: formatTimestamp(backendPost.createdAt),
       privacy: backendPost.visibility?.toLowerCase() || "public",
       hashtags: backendPost.hashtags || [],
@@ -129,22 +130,7 @@ export default function Feed() {
   };
 
   // Format timestamp to relative time
-  const formatTimestamp = (timestamp) => {
-    if (!timestamp) return "Vừa xong";
-
-    const now = new Date();
-    const postTime = new Date(timestamp);
-    const diffMs = now - postTime;
-    const diffMins = Math.floor(diffMs / 60000);
-    const diffHours = Math.floor(diffMins / 60);
-    const diffDays = Math.floor(diffHours / 24);
-
-    if (diffMins < 1) return "Vừa xong";
-    if (diffMins < 60) return `${diffMins} phút trước`;
-    if (diffHours < 24) return `${diffHours} giờ trước`;
-    if (diffDays < 7) return `${diffDays} ngày trước`;
-    return postTime.toLocaleDateString("vi-VN");
-  };
+  const formatTimestamp = formatPostTimestamp;
 
   // Fisher-Yates shuffle algorithm
   const shuffleArray = (array) => {
@@ -198,7 +184,7 @@ export default function Feed() {
   };
 
   return (
-    <section className="w-full flex-1 min-w-0 flex flex-col min-h-0 md:h-full pb-20 md:pb-0">
+    <section className="w-full flex-1 min-w-0 flex flex-col min-h-0 md:h-full pb-4 md:pb-0">
       <div className="flex-1 min-h-0 flex justify-center gap-6">
         {/* Cột nội dung chính — căn giữa, max-w-3xl */}
         <div className="w-full max-w-3xl flex flex-col min-h-0 flex-1 md:flex-none md:h-full px-3 sm:px-0">
