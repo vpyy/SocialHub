@@ -27,18 +27,35 @@ const chatService = {
   uploadAttachment: (file) => {
     const formData = new FormData()
     formData.append('file', file)
+    const type = file.type.startsWith('video/') ? 'video'
+      : file.type.startsWith('image/') ? 'image' : 'document'
+    formData.append('type', type)
     return apiClient.post('/media/upload', formData, {
       headers: { 'Content-Type': 'multipart/form-data' }
     })
   },
 
   // Load messages in a conversation (oldest first)
-  getMessages: (conversationId, page = 0, size = 50) =>
-    apiClient.get(`/conversations/${conversationId}/messages`, { params: { page, size } }),
+  getMessages: (conversationId, page = 0, size = 50, options = {}) =>
+    apiClient.get(`/conversations/${conversationId}/messages`, { params: { page, size, ...options } }),
 
   // Send a message
   sendMessage: (conversationId, payload) =>
     apiClient.post(`/conversations/${conversationId}/messages`, payload),
+
+  getThread: (cid, root, before) =>
+    apiClient.get(`/conversations/${cid}/messages/${root}/thread`, { params: { before } }),
+
+  getThreads: (params) => apiClient.get('/threads', { params }),
+
+  getThreadSummaries: (cid, roots) =>
+    apiClient.get(`/conversations/${cid}/threads`, { params: { roots: roots.join(',') } }),
+
+  markThreadRead: (cid, root, lastMessageId) =>
+    apiClient.put(`/conversations/${cid}/threads/${root}/read`, null, { params: { lastMessageId } }),
+
+  followThread: (cid, root, follow) =>
+    apiClient[follow ? 'put' : 'delete'](`/conversations/${cid}/threads/${root}/follow`),
 
   // Mark all messages in a conversation as read
   markRead: (conversationId) =>

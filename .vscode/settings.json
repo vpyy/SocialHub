@@ -21,5 +21,6 @@
   "tailwindCSS.includeLanguages": {
     "javascript": "javascript",
     "javascriptreact": "javascriptreact"
-  }
+  },
+  "i18next.i18nPaths": "d:/HK126/125CPQH_Nhom/SocialHub/socialhub-frontend/src/i18n,d:/HK126/125CPQH_Nhom/SocialHub/socialhub-frontend/src/i18n/locales"
 }

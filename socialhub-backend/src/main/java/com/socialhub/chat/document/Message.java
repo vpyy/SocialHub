@@ -31,6 +31,10 @@ import java.time.Instant;
  */
 @Document(collection = "messages")
 @CompoundIndexes({
+    @CompoundIndex(name = "conversation_thread_time", def = "{'conversationId':1,'threadRootId':1,'createdAt':-1,'_id':-1}"),
+    @CompoundIndex(name = "thread_activity", def = "{'threadRootId':1,'_id':-1}"),
+    @CompoundIndex(name = "thread_retry", def = "{'senderId':1,'threadRootId':1,'clientMessageId':1}",
+            unique = true, partialFilter = "{'clientMessageId':{$type:'string'}}"),
     @CompoundIndex(name = "conversation_created_idx",
             def = "{'conversationId': 1, 'createdAt': 1}")
 })
@@ -76,6 +80,8 @@ public class Message {
     private Long voiceDuration;  // ms
 
     /** Reply to message - reference to original message ID */
+    private String threadRootId;
+    private String clientMessageId;
     private String replyToMessageId;
     
     /** Pinned message flag */

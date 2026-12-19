@@ -13,10 +13,6 @@ import com.socialhub.common.exception.ForbiddenException;
 import com.socialhub.common.exception.ResourceNotFoundException;
 import com.socialhub.common.exception.ValidationException;
 import com.socialhub.notification.service.NotificationService;
-import com.socialhub.post.document.Post;
-import com.socialhub.post.dto.PostDto;
-import com.socialhub.post.repository.PostRepository;
-import com.socialhub.post.service.PostService;
 import com.socialhub.user.document.User;
 import com.socialhub.user.repository.UserRepository;
 import com.socialhub.user.service.BlockService;
@@ -24,6 +20,8 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
@@ -42,8 +40,8 @@ public class ChatService {
     private final MessageRepository messageRepository;
     private final CallRepository callRepository;
     private final UserRepository userRepository;
-    private final PostRepository postRepository;
-    private final PostService postService;
+    private final MessageMapper mapper;
+    private final ThreadService threads;
     private final BlockService blockService;
     private final ConversationSettingsService settingsService;
     private final UserConversationSettingsRepository userConversationSettingsRepository;
@@ -221,7 +219,9 @@ public class ChatService {
      * Load message history with clearedBefore filter.
      * Messages before the user's clearedBefore timestamp are excluded.
      */
-    public Page<MessageDto> getMessages(String conversationId, String userId, int page, int size) {
+    public Page<MessageDto> getMessages(String conversationId, String userId, int page, int size,
+            boolean latest, String anchor) {
+        if (page < 0 || size < 1) throw new ValidationException("Invalid page");
         Conversation conv = conversationRepository.findById(conversationId)
                 .orElseThrow(() -> new ResourceNotFoundException("Conversation not found"));
         if (!conv.getParticipantIds().contains(userId)) {
@@ -232,13 +232,22 @@ public class ChatService {
                 .findByUserIdAndConversationId(userId, conversationId)
                 .map(UserConversationSettings::getClearedBefore);
 
+        if (anchor != null) {
+            Message root = threads.root(conversationId, anchor, userId);
+            long position = messageRepository.countBeforeRoot(conversationId, clearedBefore.orElse(Instant.EPOCH),
+                    root.getCreatedAt(), root.getId());
+            page = Math.toIntExact(position / size);
+        } else if (latest) {
+            long count = messageRepository.countVisible(conversationId, clearedBefore.orElse(Instant.EPOCH));
+            page = Math.toIntExact(Math.max(0, count - 1) / size);
+        }
         Page<Message> messages = clearedBefore.isPresent()
                 ? messageRepository.findByConversationIdAndCreatedAtAfterOrderByCreatedAtAsc(
                         conversationId, clearedBefore.get(), PageRequest.of(page, size))
                 : messageRepository.findByConversationIdOrderByCreatedAtAsc(
                         conversationId, PageRequest.of(page, size));
 
-        return messages.map(this::mapMessageToDto);
+        return threads.mainPage(messages.getContent(), userId, messages.getPageable(), messages.getTotalElements());
     }
 
     /**
@@ -257,16 +266,13 @@ public class ChatService {
                 .findByUserIdAndConversationId(userId, conversationId)
                 .map(UserConversationSettings::getClearedBefore);
 
+        Pageable limit = PageRequest.of(0, size, Sort.by("_id"));
         List<Message> messages = clearedBefore.isPresent()
                 ? messageRepository.findByConversationIdAndIdAfterAndCreatedAtAfter(
-                        conversationId, lastMessageId, clearedBefore.get())
-                : messageRepository.findByConversationIdAndIdAfter(conversationId, lastMessageId);
+                        conversationId, lastMessageId, clearedBefore.get(), limit)
+                : messageRepository.findByConversationIdAndIdAfter(conversationId, lastMessageId, limit);
 
-        List<MessageDto> dtos = messages.stream()
-                .limit(size)
-                .map(this::mapMessageToDto)
-                .collect(Collectors.toList());
-        return new PageImpl<>(dtos);
+        return threads.mainPage(messages, userId, limit, messages.size());
     }
 
     /**
@@ -282,8 +288,19 @@ public class ChatService {
             throw new ForbiddenException("Access denied");
         }
 
+        threads.checkBlock(conv, senderId);
+        Message root = req.getThreadRootId() == null ? null
+                : threads.root(conversationId, req.getThreadRootId(), senderId);
+        Message quote = req.getReplyToMessageId() == null ? null
+                : threads.quote(conversationId, req.getReplyToMessageId(), req.getThreadRootId(), senderId);
+
         String type = req.getMessageType() != null ? req.getMessageType().toUpperCase() : "TEXT";
 
+        if (root != null && !Set.of("TEXT", "IMAGE", "VIDEO").contains(type))
+            throw new ValidationException("Invalid thread message type");
+        if (root != null && req.getMediaUrl() != null) threads.validateMedia(req.getMediaUrl());
+        if (root != null && req.getContent() != null && req.getContent().length() > 10000)
+            throw new ValidationException("Message too long");
         if ("POST".equals(type) && (req.getSharedPostId() == null || req.getSharedPostId().isBlank())) {
             throw new ValidationException("sharedPostId is required for POST messages");
         }
@@ -304,6 +321,12 @@ public class ChatService {
                 throw new ValidationException("Toi da " + MAX_ATTACHMENTS + " file dinh kem");
             }
             for (SendMessageRequest.AttachmentDto a : req.getAttachments()) {
+                if (a == null || a.getUrl() == null || a.getUrl().isBlank())
+                    throw new ValidationException("Missing attachment");
+                if (root != null) {
+                    threads.validateMedia(a.getUrl());
+                    if (a.getThumbnailUrl() != null) threads.validateMedia(a.getThumbnailUrl());
+                }
                 validateAttachmentType(a.getType());
                 attachmentItems.add(Message.AttachmentItem.builder()
                         .id(a.getId()).type(a.getType()).url(a.getUrl())
@@ -315,6 +338,7 @@ public class ChatService {
         Message msg = Message.builder()
                 .conversationId(conversationId)
                 .senderId(senderId)
+                .threadRootId(req.getThreadRootId()).replyToMessageId(req.getReplyToMessageId())
                 .content(req.getContent())
                 .messageType(type)
                 .mediaUrl(req.getMediaUrl())
@@ -323,13 +347,14 @@ public class ChatService {
                 .isRead(false)
                 .createdAt(Instant.now())
                 .build();
+        if (root != null) return threads.send(conv, root, msg, quote, req.getClientMessageId());
         msg = messageRepository.save(msg);
 
         conv.setLastMessage(buildPreview(msg));
         conv.setLastMessageAt(msg.getCreatedAt());
         conversationRepository.save(conv);
 
-        MessageDto dto = mapMessageToDto(msg);
+        MessageDto dto = mapper.map(msg, quote);
 
         // Broadcast message:new to all other participants
         broadcastToConversation(conv, senderId,
@@ -450,30 +475,35 @@ public class ChatService {
     }
 
     @Transactional
-    public MessageDto editMessage(String messageId, String userId, EditMessageRequest req) {
-        Message msg = messageRepository.findById(messageId)
-                .orElseThrow(() -> new ResourceNotFoundException("Message not found"));
+    public MessageDto editMessage(String conversationId, String messageId, String userId, EditMessageRequest req) {
+        Message msg = threads.mutable(conversationId, messageId, userId);
         if (!msg.getSenderId().equals(userId)) {
             throw new ForbiddenException("Chi co the sua tin nhan cua chinh minh");
         }
         if (req.getContent() == null || req.getContent().trim().isEmpty()) {
             throw new ValidationException("Noi dung tin nhan khong duoc de trong");
         }
+        if (msg.getThreadRootId() != null && req.getContent().length() > 10000)
+            throw new ValidationException("Message too long");
         msg.setContent(req.getContent().trim());
         msg.setEditedAt(Instant.now());
         messageRepository.save(msg);
         log.info("Message {} edited", messageId);
-        return toMessageDto(msg);
+        return threads.changed(msg, "edited");
     }
 
     @Transactional
-    public void deleteMessage(String messageId, String userId) {
-        Message msg = messageRepository.findById(messageId)
-                .orElseThrow(() -> new ResourceNotFoundException("Message not found"));
+    public void deleteMessage(String conversationId, String messageId, String userId) {
+        Message msg = threads.mutable(conversationId, messageId, userId);
         if (!msg.getSenderId().equals(userId)) {
             throw new ForbiddenException("Chi co the xoa tin nhan cua chinh minh");
         }
+        if (msg.getThreadRootId() == null && messageRepository.existsByThreadRootId(messageId)) {
+            threads.recall(msg);
+            return;
+        }
         messageRepository.deleteById(messageId);
+        threads.changed(msg, "deleted");
         log.info("Message {} deleted", messageId);
     }
 
@@ -484,30 +514,30 @@ public class ChatService {
         if (!conv.getParticipantIds().contains(userId)) {
             throw new ForbiddenException("Access denied");
         }
-        return messageRepository
-                .findByConversationIdAndContentContainingIgnoreCaseOrderByCreatedAtDesc(
-                        conversationId, query, PageRequest.of(page, size))
-                .map(this::toMessageDto);
+        Page<Message> results = messageRepository
+                .findByConversationIdAndThreadRootIdIsNullAndContentContainingIgnoreCaseOrderByCreatedAtDesc(
+                        conversationId, query, PageRequest.of(page, size));
+        return threads.mainPage(results.getContent(), userId, results.getPageable(), results.getTotalElements());
     }
 
     // ── Reactions ─────────────────────────────────────────────────────────
 
     @Transactional
-    public MessageDto addReaction(String messageId, String userId, AddReactionRequest req) {
-        Message msg = messageRepository.findById(messageId)
-                .orElseThrow(() -> new ResourceNotFoundException("Message not found"));
+    public MessageDto addReaction(String conversationId, String messageId, String userId, AddReactionRequest req) {
+        Message msg = threads.mutable(conversationId, messageId, userId);
         Conversation conv = conversationRepository.findById(msg.getConversationId())
                 .orElseThrow(() -> new ResourceNotFoundException("Conversation not found"));
         if (!conv.getParticipantIds().contains(userId)) {
             throw new ForbiddenException("Access denied");
         }
+        if (req.getReaction() == null || req.getReaction().isBlank() || req.getReaction().length() > 64)
+            throw new ValidationException("Invalid reaction");
         if (msg.getReactions() == null)
             msg.setReactions(new HashMap<>());
         msg.getReactions().put(userId, req.getReaction());
         messageRepository.save(msg);
 
-        MessageDto dto = mapMessageToDto(msg);
-        broadcastReactionEvent(msg.getConversationId(), messageId, userId, dto);
+        MessageDto dto = threads.changed(msg, "reaction");
         log.info("Reaction added to message {} by {}", messageId, userId);
         return dto;
     }
@@ -517,9 +547,8 @@ public class ChatService {
      * Broadcasts message:reaction event so all participants update their UI.
      */
     @Transactional
-    public MessageDto removeReaction(String messageId, String userId) {
-        Message msg = messageRepository.findById(messageId)
-                .orElseThrow(() -> new ResourceNotFoundException("Message not found"));
+    public MessageDto removeReaction(String conversationId, String messageId, String userId) {
+        Message msg = threads.mutable(conversationId, messageId, userId);
         Conversation conv = conversationRepository.findById(msg.getConversationId())
                 .orElseThrow(() -> new ResourceNotFoundException("Conversation not found"));
         if (!conv.getParticipantIds().contains(userId)) {
@@ -529,8 +558,7 @@ public class ChatService {
             msg.getReactions().remove(userId);
             messageRepository.save(msg);
         }
-        MessageDto dto = mapMessageToDto(msg);
-        broadcastReactionEvent(msg.getConversationId(), messageId, userId, dto);
+        MessageDto dto = threads.changed(msg, "reaction");
         log.info("Reaction removed from message {} by {}", messageId, userId);
         return dto;
     }
@@ -599,6 +627,11 @@ public class ChatService {
         }
         conversationRepository.save(conv);
 
+        if (req.getRemoveMemberIds() != null) {
+            req.getRemoveMemberIds().stream().filter(id -> !conv.getParticipantIds().contains(id))
+                    .forEach(id -> threads.revoke(conv.getId(), id));
+        }
+
         // B5: Broadcast conversation:updated event to all participants
         broadcastConversationEvent(conv, WebSocketMessageEvent.EventType.CONVERSATION_UPDATED.getValue(), null);
 
@@ -617,6 +650,8 @@ public class ChatService {
         if (conv.getAdminIds() != null)
             conv.getAdminIds().remove(userId);
         conversationRepository.save(conv);
+
+        threads.revoke(conversationId, userId);
 
         // B5: Broadcast conversation:removed event to remaining participants (skip the
         // user who left)
@@ -657,8 +692,8 @@ public class ChatService {
         if (!conv.getParticipantIds().contains(userId))
             throw new ForbiddenException("Access denied");
 
-        Message originalMsg = messageRepository.findById(replyToMessageId)
-                .orElseThrow(() -> new ResourceNotFoundException("Original message not found"));
+        threads.checkBlock(conv, userId);
+        Message originalMsg = threads.quote(conversationId, replyToMessageId, null, userId);
 
         Message saved = messageRepository.save(Message.builder()
                 .conversationId(conversationId).senderId(userId)
@@ -672,7 +707,7 @@ public class ChatService {
         conv.setLastMessage(req.getContent());
         conv.setLastMessageAt(Instant.now());
         conversationRepository.save(conv);
-        return mapMessageToDto(saved, originalMsg);
+        return mapper.map(saved, originalMsg);
     }
 
     @Transactional
@@ -682,47 +717,42 @@ public class ChatService {
         if (!conv.getParticipantIds().contains(userId))
             throw new ForbiddenException("Access denied");
 
-        Message msg = messageRepository.findById(messageId)
-                .orElseThrow(() -> new ResourceNotFoundException("Message not found"));
+        Message msg = threads.mutable(conversationId, messageId, userId);
+        threads.requireMain(msg);
         msg.setPinned(true);
         messageRepository.save(msg);
         if (!conv.getPinnedMessageIds().contains(messageId)) {
             conv.getPinnedMessageIds().add(messageId);
             conversationRepository.save(conv);
         }
-        return mapMessageToDto(msg, null);
+        return mapper.map(msg, null);
     }
 
     @Transactional
     public MessageDto unpinMessage(String conversationId, String messageId, String userId) {
-        Message msg = messageRepository.findById(messageId)
-                .orElseThrow(() -> new ResourceNotFoundException("Message not found"));
+        Message msg = threads.mutable(conversationId, messageId, userId);
+        threads.requireMain(msg);
         msg.setPinned(false);
         messageRepository.save(msg);
         conversationRepository.findById(conversationId).ifPresent(conv -> {
             conv.getPinnedMessageIds().remove(messageId);
             conversationRepository.save(conv);
         });
-        return mapMessageToDto(msg, null);
+        return mapper.map(msg, null);
     }
 
     @Transactional
-    public void unsendMessage(String messageId, String userId) {
-        Message msg = messageRepository.findById(messageId)
-                .orElseThrow(() -> new ResourceNotFoundException("Message not found"));
+    public void unsendMessage(String conversationId, String messageId, String userId) {
+        Message msg = threads.mutable(conversationId, messageId, userId);
         if (!msg.getSenderId().equals(userId))
             throw new ForbiddenException("Chi nguoi gui moi co the thu hoi tin nhan");
-        msg.setDeletedForEveryone(true);
-        msg.setContent("Tin nhan da duoc thu hoi");
-        msg.setMediaUrl(null);
-        msg.setFileUrl(null);
-        messageRepository.save(msg);
+        threads.recall(msg);
     }
 
     @Transactional
-    public void forwardMessage(String messageId, String userId, List<String> targetConversationIds) {
-        Message orig = messageRepository.findById(messageId)
-                .orElseThrow(() -> new ResourceNotFoundException("Message not found"));
+    public void forwardMessage(String conversationId, String messageId, String userId, List<String> targetConversationIds) {
+        Message orig = threads.mutable(conversationId, messageId, userId);
+        threads.requireMain(orig);
         for (String targetId : targetConversationIds) {
             Conversation target = conversationRepository.findById(targetId).orElse(null);
             if (target == null || !target.getParticipantIds().contains(userId))
@@ -888,18 +918,6 @@ public class ChatService {
         }
     }
 
-    private void broadcastReactionEvent(String conversationId, String messageId,
-            String skipUserId, MessageDto dto) {
-        conversationRepository.findById(conversationId).ifPresent(conv -> broadcastToConversation(conv, skipUserId,
-                WebSocketMessageEvent.builder()
-                        .type(WebSocketMessageEvent.EventType.MESSAGE_REACTION.getValue())
-                        .conversationId(conversationId)
-                        .messageId(messageId)
-                        .message(dto)
-                        .timestamp(Instant.now())
-                        .build()));
-    }
-
     /**
      * B5: Broadcast conversation-level events to all participants
      * Event types: conversation:new, conversation:updated, conversation:removed
@@ -992,111 +1010,6 @@ public class ChatService {
                 c.getId(), c.isGroup(), c.getGroupName(), c.getGroupAvatarUrl());
 
         return dto;
-    }
-
-    /** Simple mapper — used for basic message responses (no reply context) */
-    private MessageDto toMessageDto(Message m) {
-        MessageDto.MessageDtoBuilder b = MessageDto.builder()
-                .id(m.getId()).conversationId(m.getConversationId())
-                .senderId(m.getSenderId()).content(m.getContent())
-                .messageType(m.getMessageType()).mediaUrl(m.getMediaUrl())
-                .sharedPostId(m.getSharedPostId()).isRead(m.isRead())
-                .createdAt(m.getCreatedAt()).editedAt(m.getEditedAt())
-                .reactions(m.getReactions()).readBy(m.getReadBy())
-                .voiceUrl(m.getVoiceUrl()).voiceDuration(m.getVoiceDuration())
-                .attachments(mapAttachments(m));
-
-        userRepository.findById(m.getSenderId()).ifPresent(u -> {
-            b.senderUsername(u.getUsername());
-            b.senderDisplayName(u.getDisplayName());
-            b.senderAvatarUrl(u.getAvatarUrl());
-        });
-
-        if ("POST".equals(m.getMessageType()) && m.getSharedPostId() != null) {
-            postRepository.findById(m.getSharedPostId()).ifPresent(
-                    post -> b.sharedPost(buildPostDto(post, userRepository.findById(post.getAuthorId()).orElse(null))));
-        }
-        return b.build();
-    }
-
-    /** Full mapper — used for reply messages and all new code */
-    private MessageDto mapMessageToDto(Message msg, Message replyToMsg) {
-        if (msg == null)
-            return null;
-        User sender = userRepository.findById(msg.getSenderId()).orElse(null);
-
-        MessageDto.MessageDtoBuilder builder = MessageDto.builder()
-                .id(msg.getId()).conversationId(msg.getConversationId())
-                .senderId(msg.getSenderId())
-                .senderUsername(sender != null ? sender.getUsername() : null)
-                .senderDisplayName(sender != null ? sender.getDisplayName() : null)
-                .senderAvatarUrl(sender != null ? sender.getAvatarUrl() : null)
-                .content(msg.getContent()).messageType(msg.getMessageType())
-                .mediaUrl(msg.getMediaUrl())
-                .sharedPostId(msg.getSharedPostId())
-                .isRead(msg.isRead())
-                .createdAt(msg.getCreatedAt()).editedAt(msg.getEditedAt())
-                .reactions(msg.getReactions()).readBy(msg.getReadBy())
-                .voiceUrl(msg.getVoiceUrl()).voiceDuration(msg.getVoiceDuration())
-                .replyToMessageId(msg.getReplyToMessageId())
-                .isPinned(msg.isPinned()).isDeletedForEveryone(msg.isDeletedForEveryone())
-                .fileUrl(msg.getFileUrl()).fileName(msg.getFileName()).fileSize(msg.getFileSize())
-                .attachments(mapAttachments(msg))
-                .linkPreviewUrl(msg.getLinkPreviewUrl()).linkPreviewTitle(msg.getLinkPreviewTitle())
-                .linkPreviewDescription(msg.getLinkPreviewDescription())
-                .linkPreviewImage(msg.getLinkPreviewImage());
-
-        // Populate shared post data if messageType is POST
-        if ("POST".equals(msg.getMessageType()) && msg.getSharedPostId() != null) {
-            try {
-                PostDto sharedPost = postService.getPostById(msg.getSharedPostId(), msg.getSenderId());
-                builder.sharedPost(sharedPost);
-            } catch (Exception e) {
-                log.warn("Failed to load shared post {}: {}", msg.getSharedPostId(), e.getMessage());
-                // Keep sharedPostId for reference, but sharedPost will be null (post deleted or
-                // access denied)
-            }
-        }
-
-        if (replyToMsg != null) {
-            User rSender = userRepository.findById(replyToMsg.getSenderId()).orElse(null);
-            builder.replyToMessage(MessageDto.builder()
-                    .id(replyToMsg.getId()).content(replyToMsg.getContent())
-                    .messageType(replyToMsg.getMessageType()).senderId(replyToMsg.getSenderId())
-                    .senderDisplayName(rSender != null ? rSender.getDisplayName() : null)
-                    .build());
-        }
-        return builder.build();
-    }
-
-    /** Convenience overload — no reply context */
-    private MessageDto mapMessageToDto(Message msg) {
-        return mapMessageToDto(msg, null);
-    }
-
-    /** Map Message.AttachmentItem list to MessageDto.AttachmentItem list */
-    private List<MessageDto.AttachmentItem> mapAttachments(Message m) {
-        if (m.getAttachments() == null || m.getAttachments().isEmpty())
-            return null;
-        return m.getAttachments().stream()
-                .map(a -> MessageDto.AttachmentItem.builder()
-                        .id(a.getId()).type(a.getType()).url(a.getUrl())
-                        .fileName(a.getFileName()).fileSize(a.getFileSize())
-                        .thumbnailUrl(a.getThumbnailUrl()).build())
-                .collect(Collectors.toList());
-    }
-
-    private PostDto buildPostDto(Post post, User author) {
-        PostDto.PostDtoBuilder pb = PostDto.builder()
-                .id(post.getId()).authorId(post.getAuthorId())
-                .content(post.getContent()).likeCount(post.getLikeCount())
-                .commentCount(post.getCommentCount()).createdAt(post.getCreatedAt());
-        if (author != null) {
-            pb.authorUsername(author.getUsername())
-                    .authorDisplayName(author.getDisplayName())
-                    .authorAvatarUrl(author.getAvatarUrl());
-        }
-        return pb.build();
     }
 
     private String buildPreview(Message m) {

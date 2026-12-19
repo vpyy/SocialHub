@@ -14,6 +14,11 @@ import java.util.List;
 @Builder
 public class SendMessageRequest {
 
+    private String threadRootId;
+    private String replyToMessageId;
+    @jakarta.validation.constraints.Pattern(regexp = "[a-zA-Z0-9_-]{8,80}")
+    private String clientMessageId;
+
     /** TEXT | IMAGE | VIDEO | POST | FILE (default TEXT) */
     private String messageType = "TEXT";
 

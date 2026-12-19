@@ -130,20 +130,26 @@ Ghi chú (D5): Đã xóa các hàm chết trong `authApi.js` (`login`, `refreshT
 | POST /conversations | chatService.startConversation | Messages.jsx (chọn user mới), Profile.jsx (nút Nhắn tin), ShareButton | OK |
 | POST /conversations/group | chatService.createGroup | Messages.jsx — modal tạo nhóm | OK |
 | GET /conversations | chatService.getConversations | Messages.jsx (danh sách hội thoại), Sidebar (badge), ShareButton | OK |
-| GET /conversations/{id}/messages | chatService.getMessages | Messages.jsx — mở hội thoại | OK |
+| GET /conversations/{id}/messages?latest=&anchor= | chatService.getMessages | Messages.jsx — mở hội thoại, tìm trang chứa tin gốc | OK |
+| GET /threads?page=&size=&unreadOnly=&followingOnly= | chatService.getThreads | ThreadList, badge chuỗi | OK |
+| GET /conversations/{id}/messages/{root}/thread?before=&page=&size= | chatService.getThread | ThreadPanel, tải lịch sử | OK |
+| GET /conversations/{id}/threads?roots= | chatService.getThreadSummaries | useThreads, cập nhật theo lô | OK |
+| PUT /conversations/{id}/threads/{root}/read?lastMessageId= | chatService.markThreadRead | ThreadPanel | OK |
+| PUT /conversations/{id}/threads/{root}/follow | chatService.followThread | ThreadPanel | OK |
+| DELETE /conversations/{id}/threads/{root}/follow | chatService.followThread | ThreadPanel | OK |
 | GET /conversations/{id}/messages?after= | chatService.getMessagesAfter | Messages.jsx — sync sau WS reconnect | OK |
-| POST /conversations/{id}/messages | chatService.sendMessage | Messages.jsx (nút Gửi), ShareButton (chia sẻ bài vào chat) | OK |
+| POST /conversations/{id}/messages | chatService.sendMessage | Messages, ShareButton, ThreadComposer — threadRootId, replyToMessageId, clientMessageId | OK |
 | PUT /conversations/{id}/messages/read | chatService.markRead | Messages.jsx — mở hội thoại / nhận tin mới | OK |
-| PUT /conversations/{id}/messages/{msgId} | chatService.editMessage | Messages.jsx — modal sửa tin | OK |
-| DELETE /conversations/{id}/messages/{msgId} | chatService.deleteMessage | Messages.jsx — confirm xóa tin | OK |
+| PUT /conversations/{id}/messages/{msgId} | chatService.editMessage | Messages, ThreadPanel | OK |
+| DELETE /conversations/{id}/messages/{msgId} | chatService.deleteMessage | Messages, ThreadPanel | OK |
 | POST /conversations/{id}/messages/{msgId}/reply | chatService.replyMessage | — | Có service nhưng chưa có UI |
-| DELETE /conversations/{id}/messages/{msgId}/unsend | chatService.unsendMessage | — (UI chỉ có "xóa", không có "thu hồi") | Có service nhưng chưa có UI |
+| DELETE /conversations/{id}/messages/{msgId}/unsend | chatService.unsendMessage | Messages, ThreadPanel | OK |
 | POST /conversations/{id}/messages/{msgId}/pin | chatService.pinMessage | — | Có service nhưng chưa có UI |
 | DELETE /conversations/{id}/messages/{msgId}/pin | chatService.unpinMessage | — | Có service nhưng chưa có UI |
 | POST /conversations/{id}/messages/{msgId}/forward | chatService.forwardMessage | — | Có service nhưng chưa có UI |
 | GET /conversations/{id}/messages/search | chatService.searchMessages | — | Có service nhưng chưa có UI |
-| POST /conversations/{id}/messages/{msgId}/reactions | chatService.addReaction | Messages.jsx — emoji picker trên tin | OK |
-| DELETE /conversations/{id}/messages/{msgId}/reactions | chatService.removeReaction | Messages.jsx — gỡ reaction | OK |
+| POST /conversations/{id}/messages/{msgId}/reactions | chatService.addReaction | Messages, ThreadPanel | OK |
+| DELETE /conversations/{id}/messages/{msgId}/reactions | chatService.removeReaction | Messages, ThreadPanel | OK |
 | POST /conversations/{id}/typing | chatService.startTyping | — (UI dùng WebSocket `/app/chat/typing`) | Có service nhưng chưa có UI |
 | DELETE /conversations/{id}/typing | chatService.stopTyping | — (UI dùng WebSocket) | Có service nhưng chưa có UI |
 | POST /conversations/{id}/messages/upload | chatService.uploadFile | — (UI dùng /media/upload) | Có service nhưng chưa có UI |

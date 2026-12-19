@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { motion, useReducedMotion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   Search,
   Send,
@@ -21,6 +21,8 @@ import {
   ChevronDown,
   MoreVertical,
   Heart,
+  ArrowLeft,
+  MessagesSquare,
   MessageCircle,
   Archive,
   ArchiveRestore,
@@ -35,12 +37,11 @@ import {
   Ban,
   AlertTriangle,
   RefreshCw,
-  FileText,
-  File,
-  FileVideo,
-  Package,
   Smile,
 } from "lucide-react";
+import ThreadPanel from "../components/chat/ThreadPanel";
+import ThreadList, { ThreadSummary } from "../components/chat/ThreadList";
+import { useThreads } from "../components/chat/useThreads";
 import chatService from "../services/chatService";
 import userService from "../services/userService";
 import nicknameService from "../services/nicknameService";
@@ -56,24 +57,10 @@ import {
   AudioFocusManager,
 } from "../utils/callControls";
 import AdvancedCallModal from "../components/AdvancedCallModal";
-import SharedPostCard from "../components/SharedPostCard";
+import { MessageBody, EMOJI_LIST, useChatAttachments, chatPayload, renderAttachmentPreview } from "../components/chat/MessageBody";
 import Avatar from "../components/ui/Avatar";
 import GroupAvatar from "../components/GroupAvatar";
-import ImageWithFallback from "../components/ui/ImageWithFallback";
 import { getImageUploadError, validateImageFile } from "../utils/imageUpload";
-
-const EMOJI_LIST = [
-  "\u{1F44D}",
-  "\u2764\uFE0F",
-  "\u{1F602}",
-  "\u{1F62E}",
-  "\u{1F622}",
-  "\u{1F621}",
-  "\u{1F389}",
-  "\u{1F525}",
-  "\u{1F4AF}",
-  "\u2728",
-];
 
 const VIDEO_MEDIA_FALLBACK_ERRORS = new Set([
   "NotAllowedError",
@@ -1719,6 +1706,27 @@ function ConversationItem({
 // MAIN MESSAGES COMPONENT
 // ════════════════════════════════════════════════════════════════════════════
 
+// Keep the floating actions inside the message scroller, even after scrolling.
+function positionMessageActions(list) {
+  const actions = list.querySelector(
+    ".message-bubble:hover > .message-actions, .message-actions[data-open]",
+  );
+  if (!actions || !window.matchMedia("(hover: hover)").matches) return;
+
+  const bubble = actions.parentElement;
+  const rect = bubble.getBoundingClientRect();
+  const bounds = list.getBoundingClientRect();
+  actions.style.maxWidth = `${list.clientWidth}px`;
+  const width = actions.offsetWidth;
+  const room = bubble.hasAttribute("data-own")
+    ? rect.right - bounds.left
+    : bounds.left + list.clientWidth - rect.left;
+  const below = rect.top - bounds.top < actions.offsetHeight - 2;
+  bubble.style.setProperty("--actions-width", `${width}px`);
+  bubble.style.setProperty("--actions-offset", `${Math.min(0, room - width)}px`);
+  bubble.toggleAttribute("data-below", below);
+}
+
 export default function Messages() {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -1734,16 +1742,19 @@ export default function Messages() {
   const [conversations, setConversations] = useState([]);
   const [activeConvId, setActiveConvId] = useState(null);
   const [messages, setMessages] = useState([]);
+  const threads = useThreads(activeConvId, messages, setMessages);
+  const [touchActions, setTouchActions] = useState(null);
+  const [threadConversation, setThreadConversation] = useState(null);
   const [loadingConvs, setLoadingConvs] = useState(true);
+  const [history, setHistory] = useState({ first: 0, last: 0, total: 0 });
+  const [paging, setPaging] = useState(false);
   const [loadingMsgs, setLoadingMsgs] = useState(false);
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
 
   // Attachments (multi-file, max 10)
-  const [attachments, setAttachments] = useState([]);
-  const [attachmentUploadError, setAttachmentUploadError] = useState("");
-  const [uploadingFile, setUploadingFile] = useState(false);
-  const fileInputRef = useRef(null);
+  const { attachments, setAttachments, attachmentUploadError, uploadingFile,
+    fileInputRef, handleFileSelect } = useChatAttachments();
 
   // Typing indicator
   const [typingUsers, setTypingUsers] = useState([]);
@@ -1806,6 +1817,8 @@ export default function Messages() {
 
   const searchDebounce = useRef(null);
   const isUserAtBottom = useRef(true);
+  const pendingJump = useRef(null);
+  const messageListRef = useRef(null);
   const messagesEndRef = useRef(null);
   const lastMessageIdRef = useRef(null);
   const callManagerRef = useRef(new CallStateManager());
@@ -1857,11 +1870,22 @@ export default function Messages() {
     if (!event || !event.type) return;
     const { type, message, messageId, conversationId, data } = event;
     const relevantConvId = conversationId || message?.conversationId;
+    if (type === "thread:revoked") {
+      setConversations(prev => prev.filter(c => c.id !== relevantConvId));
+      setArchivedConversations(prev => prev.filter(c => c.id !== relevantConvId));
+      if (activeConvIdRef.current === relevantConvId) {
+        activeConvIdRef.current = null;
+        setActiveConvId(null);
+        setMessages([]);
+      }
+      return;
+    }
+    if (event.threadRootId || message?.threadRootId || type.startsWith("thread:")) return;
 
     switch (type) {
       case "message:new": {
         if (!message) return;
-        setMessages((prev) => {
+        if (relevantConvId === activeConvIdRef.current) setMessages((prev) => {
           if (prev.find((m) => m.id === message.id)) return prev;
           lastMessageIdRef.current = message.id;
           return [...prev, message];
@@ -1895,30 +1919,28 @@ export default function Messages() {
       case "edited": {
         if (message)
           setMessages((prev) =>
-            prev.map((m) => (m.id === message.id ? message : m)),
+            prev.map((m) => (m.id === message.id ? { ...message, thread: m.thread } : m)),
           );
         break;
       }
       case "deleted": {
         const id = messageId || message?.id;
-        if (id) setMessages((prev) => prev.filter((m) => m.id !== id));
+        if (id) setMessages(prev => prev.filter(m => m.id !== id).map(m =>
+          m.replyToMessageId === id ? { ...m, replyToMessage: null } : m));
         break;
       }
       case "unsent": {
         const id = messageId || message?.id;
-        if (id)
-          setMessages((prev) =>
-            prev.map((m) =>
-              m.id === id
-                ? {
-                    ...m,
-                    isDeletedForEveryone: true,
-                    content: t("messages.messageRecalled"),
-                    attachments: [],
-                  }
-                : m,
-            ),
-          );
+        if (!id) break;
+        setMessages(prev => prev.map(m => {
+          if (m.replyToMessageId === id) return { ...m, replyToMessage: { isDeletedForEveryone: true } };
+          return m.id === id ? { ...message, thread: m.thread, isDeletedForEveryone: true } : m;
+        }));
+        setReplyingTo(prev => prev?.id === id ? null : prev);
+        setPinnedMessage(prev => prev?.id === id ? null : prev);
+        setConversations(prev => prev.map(c => c.id === relevantConvId &&
+          Date.parse(c.lastMessageAt) === Date.parse(message?.createdAt)
+            ? { ...c, lastMessage: t("messages.messageRecalled") } : c));
         break;
       }
       case "reaction": {
@@ -1960,7 +1982,7 @@ export default function Messages() {
         break;
     }
 
-    if (isUserAtBottom.current) {
+    if (type === "message:new" && relevantConvId === activeConvIdRef.current && isUserAtBottom.current) {
       requestAnimationFrame(() =>
         messagesEndRef.current?.scrollIntoView({ behavior: "smooth" }),
       );
@@ -1997,13 +2019,19 @@ export default function Messages() {
   };
 
   const handleReconnect = async () => {
+    const cid = activeConvIdRef.current;
     if (!activeConvIdRef.current || !lastMessageIdRef.current) return;
     try {
-      const res = await chatService.getMessagesAfter(
-        activeConvIdRef.current,
-        lastMessageIdRef.current,
-      );
-      const missed = res?.content ?? res?.data?.content ?? [];
+      let cursor = lastMessageIdRef.current;
+      const missed = [];
+      while (cursor) {
+        const { data } = await chatService.getMessagesAfter(cid, cursor, 100);
+        if (activeConvIdRef.current !== cid) return;
+        missed.push(...data.content);
+        const next = data.content.at(-1)?.id;
+        if (data.content.length < 100 || next === cursor) break;
+        cursor = next;
+      }
       if (missed.length > 0) {
         setMessages((prev) => {
           const existingIds = new Set(prev.map((m) => m.id));
@@ -2262,12 +2290,12 @@ export default function Messages() {
   }, []);
 
   useEffect(() => {
-    if (isUserAtBottom.current) {
-      setTimeout(
-        () => messagesEndRef.current?.scrollIntoView({ behavior: "smooth" }),
-        50,
-      );
-    }
+    if (!isUserAtBottom.current || pendingJump.current) return;
+    const timer = setTimeout(() => {
+      if (isUserAtBottom.current && !pendingJump.current)
+        messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    }, 50);
+    return () => clearTimeout(timer);
   }, [messages.length]);
 
   // ── Data loaders ──────────────────────────────────────────────────────
@@ -2372,8 +2400,15 @@ export default function Messages() {
     }
   };
 
-  const openConversation = async (convId) => {
+  const openConversation = async (convId, fallback) => {
+    threads.select(null);
+    pendingJump.current = null;
+    setThreadConversation(fallback || null);
+    setTouchActions(null);
+    activeConvIdRef.current = convId;
+    lastMessageIdRef.current = null;
     setActiveConvId(convId);
+    setHistory({ first: 0, last: 0, total: 0 });
     setMessages([]);
     setTypingUsers([]);
     setAttachments([]);
@@ -2383,15 +2418,26 @@ export default function Messages() {
     isUserAtBottom.current = true;
     const conv =
       conversations.find((c) => c.id === convId) ||
-      archivedConversations.find((c) => c.id === convId);
+      archivedConversations.find((c) => c.id === convId) || fallback;
     refreshBlockAndNickname(conv);
     try {
-      const res = await chatService.getMessages(convId, 0, 100);
-      const msgs = res?.data?.content ?? res?.content ?? [];
-      setMessages(msgs);
+      const res = await chatService.getMessages(convId, 0, 100, { latest: true });
+      if (activeConvIdRef.current !== convId) return;
+      let { number: first, content: msgs } = res.data;
+      if (first > 0 && msgs.length < 30) {
+        const previous = await chatService.getMessages(convId, first - 1, 100);
+        if (activeConvIdRef.current !== convId) return;
+        first -= 1;
+        msgs = [...previous.data.content, ...msgs];
+      }
+      setHistory({ first, last: res.data.number, total: res.data.totalPages });
+      setMessages(incoming => {
+        const byId = new Map([...msgs, ...incoming].map(row => [row.id, row]));
+        return [...byId.values()];
+      });
       if (msgs.length > 0) lastMessageIdRef.current = msgs[msgs.length - 1].id;
       setTimeout(
-        () => messagesEndRef.current?.scrollIntoView({ behavior: "instant" }),
+        () => { if (!pendingJump.current && activeConvIdRef.current === convId && isUserAtBottom.current) messagesEndRef.current?.scrollIntoView({ behavior: "instant" }); },
         50,
       );
       await chatService.markRead(convId);
@@ -2404,68 +2450,11 @@ export default function Messages() {
     } catch (e) {
       console.error(e);
     } finally {
-      setLoadingMsgs(false);
+      if (activeConvIdRef.current === convId) setLoadingMsgs(false);
     }
   };
 
   // ── Attachments ───────────────────────────────────────────────────────
-
-  const handleFileSelect = async (e) => {
-    const files = Array.from(e.target.files || []);
-    if (!files.length) return;
-    const invalidImage = files.find(
-      (file) =>
-        file.type.startsWith("image/") && validateImageFile(file, t),
-    );
-    if (invalidImage) {
-      setAttachmentUploadError(validateImageFile(invalidImage, t));
-      if (fileInputRef.current) fileInputRef.current.value = "";
-      return;
-    }
-    setAttachmentUploadError("");
-
-    const remaining = 10 - attachments.filter((a) => !a.uploading).length;
-    if (remaining <= 0) {
-      alert(t("messages.maxAttachments"));
-      return;
-    }
-    const toUpload = files.slice(0, remaining);
-    const placeholders = toUpload.map((f) => ({
-      id: null,
-      fileName: f.name,
-      fileSize: f.size,
-      type: f.type,
-      url: null,
-      uploading: true,
-      _tempId: Math.random().toString(36).slice(2),
-    }));
-    setAttachments((prev) => [...prev, ...placeholders]);
-    setUploadingFile(true);
-    const results = await Promise.allSettled(
-      toUpload.map(async (file, i) => {
-        try {
-          const res = await chatService.uploadAttachment(file);
-          const data = res?.data ?? res;
-          return { ...placeholders[i], ...data, uploading: false };
-        } catch (error) {
-          if (file.type.startsWith("image/")) {
-            setAttachmentUploadError(getImageUploadError(error, t));
-          }
-          throw error;
-        }
-      }),
-    );
-    setAttachments((prev) => {
-      const tempIds = new Set(placeholders.map((p) => p._tempId));
-      const without = prev.filter((a) => !tempIds.has(a._tempId));
-      const uploaded = results
-        .filter((r) => r.status === "fulfilled")
-        .map((r) => r.value);
-      return [...without, ...uploaded];
-    });
-    setUploadingFile(false);
-    if (fileInputRef.current) fileInputRef.current.value = "";
-  };
 
   const removeAttachment = (idx) =>
     setAttachments((prev) => prev.filter((_, i) => i !== idx));
@@ -2487,23 +2476,10 @@ export default function Messages() {
       isTypingRef.current = false;
     }
     try {
-      const payload = {
-        messageType: "TEXT",
-        content: text || null,
-        attachments: readyAtts.map((a) => ({
-          id: a.id,
-          type: a.type,
-          url: a.url,
-          fileName: a.fileName,
-          fileSize: a.fileSize,
-          thumbnailUrl: a.thumbnailUrl || null,
-        })),
-      };
-      if (replyingTo) {
-        payload.parentCommentId = replyingTo.id;
-      }
+      const payload = chatPayload(text, readyAtts, replyingTo);
       const res = await chatService.sendMessage(activeConvId, payload);
       const msg = res?.data ?? res;
+      if (activeConvId !== activeConvIdRef.current) return;
       setMessages((prev) => {
         if (prev.find((m) => m.id === msg.id)) return prev;
         lastMessageIdRef.current = msg.id;
@@ -2609,7 +2585,7 @@ export default function Messages() {
         editContent,
       );
       setMessages((prev) =>
-        prev.map((m) => (m.id === editingMessageId ? (res?.data ?? res) : m)),
+        prev.map((m) => (m.id === editingMessageId ? { ...(res?.data ?? res), thread: m.thread } : m)),
       );
       setEditingMessageId(null);
       setEditContent("");
@@ -2624,7 +2600,10 @@ export default function Messages() {
     if (!window.confirm(t("messages.confirmDelete"))) return;
     try {
       await chatService.deleteMessage(activeConvId, messageId);
-      setMessages((prev) => prev.filter((m) => m.id !== messageId));
+      setMessages((prev) => prev.flatMap(m => {
+        if (m.id !== messageId) return [m];
+        return m.thread ? [{ ...m, isDeletedForEveryone: true, content: null, attachments: [] }] : [];
+      }));
     } catch {
       alert(t("common.error"));
     }
@@ -2703,13 +2682,49 @@ export default function Messages() {
 
   // ── Search messages ──────────────────────────────────────────────────
 
-  const handleSelectSearchResult = (msg) => {
-    const element = document.getElementById(`msg-${msg.id}`);
-    if (element) {
-      element.scrollIntoView({ behavior: "smooth" });
-      element.classList.add("animate-pulse");
-      setTimeout(() => element.classList.remove("animate-pulse"), 2000);
-    }
+  const loadMainPage = async (page, anchor) => {
+    const cid = activeConvId;
+    setPaging(true);
+    try {
+      const { data } = await chatService.getMessages(cid, page, 100, { anchor });
+      if (cid !== activeConvIdRef.current) return;
+      const list = messageListRef.current;
+      const prior = list.scrollHeight - list.scrollTop;
+      const latest = data.content.at(-1);
+      if (anchor) {
+        setMessages(data.content);
+        setHistory({ first: data.number, last: data.number, total: data.totalPages });
+      } else {
+        setMessages(prev => {
+          const byId = new Map([...prev, ...data.content].map(row => [row.id, row]));
+          return [...byId.values()].sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt) || a.id.localeCompare(b.id));
+        });
+        setHistory(prev => ({ first: Math.min(prev.first, page), last: Math.max(prev.last, page), total: data.totalPages }));
+      }
+      if (latest && data.last) lastMessageIdRef.current = latest.id;
+      if (!anchor && page < history.first) requestAnimationFrame(() => {
+        if (list === messageListRef.current) list.scrollTop = list.scrollHeight - prior;
+      });
+    } catch (error) {
+      console.error(error);
+    } finally { setPaging(false); }
+  };
+
+  const handleSelectSearchResult = async (msg) => {
+    pendingJump.current = msg.id;
+    isUserAtBottom.current = false;
+    const find = () => document.getElementById(`msg-${msg.id}`);
+    if (!find()) await loadMainPage(0, msg.id);
+    requestAnimationFrame(() => {
+      if (pendingJump.current !== msg.id) return;
+      pendingJump.current = null;
+      const element = find();
+      if (!element) return;
+      const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      element.scrollIntoView({ behavior: reduce || history.total > 1 ? "instant" : "smooth", block: "center" });
+      element.classList.add("bg-emerald-500/15", "rounded-xl");
+      setTimeout(() => element.classList.remove("bg-emerald-500/15"), 1600);
+    });
   };
 
   // ── Clear conversation ──────────────────────────────────────────────
@@ -3020,7 +3035,7 @@ export default function Messages() {
 
   const activeConv =
     conversations.find((c) => c.id === activeConvId) ||
-    archivedConversations.find((c) => c.id === activeConvId);
+    archivedConversations.find((c) => c.id === activeConvId) || threadConversation;
   const otherUser = activeConv?.participants?.find(
     (p) => p.userId !== currentUser.id,
   );
@@ -3068,94 +3083,18 @@ export default function Messages() {
     return t("messages.offline");
   };
 
-  // ── Attachment renderers ──────────────────────────────────────────────
-
-  const renderAttachmentPreview = (att) => {
-    const type = (att.type || "").toLowerCase();
-    if (type.startsWith("image/") || type === "image") {
-      return (
-        <ImageWithFallback
-          src={att.url}
-          alt={att.fileName}
-          className="w-24 h-24 rounded-lg"
-          iconSize={20}
-        />
-      );
-    }
-    const getFileIcon = () => {
-      if (type.includes("pdf"))
-        return <FileText size={28} className="text-red-500" />;
-      if (type.includes("video"))
-        return <FileVideo size={28} className="text-emerald-500" />;
-      if (type.includes("zip") || type.includes("rar"))
-        return <Package size={28} className="text-amber-500" />;
-      if (type.includes("doc") || type.includes("word"))
-        return <FileText size={28} className="text-teal-500" />;
-      return <File size={28} className="text-zinc-500" />;
-    };
-    return (
-      <div className="flex flex-col items-center justify-center w-20 h-20 bg-white/40 dark:bg-white/10 rounded-lg p-1">
-        {getFileIcon()}
-        <span className="text-[10px] text-zinc-600 dark:text-zinc-300 truncate max-w-full mt-0.5">
-          {att.fileName}
-        </span>
-      </div>
-    );
-  };
-
-  const renderMessageAttachments = (msg) => {
-    if (!msg.attachments || msg.attachments.length === 0) return null;
-    return (
-      <div className="flex flex-wrap gap-1 mt-1">
-        {msg.attachments.map((a, i) => {
-          const type = (a.type || "").toLowerCase();
-          if (type.startsWith("image/") || type === "image") {
-            return (
-              <a key={i} href={a.url} target="_blank" rel="noopener noreferrer">
-                <ImageWithFallback
-                  src={a.url}
-                  alt={a.fileName}
-                  className="w-48 h-48 max-w-full rounded-lg cursor-pointer hover:opacity-90 transition-opacity"
-                />
-              </a>
-            );
-          }
-          const getFileIcon = () => {
-            if (type.includes("pdf"))
-              return <FileText size={16} className="text-red-500" />;
-            if (type.includes("video"))
-              return <FileVideo size={16} className="text-emerald-500" />;
-            if (type.includes("zip"))
-              return <Package size={16} className="text-amber-500" />;
-            if (type.includes("doc") || type.includes("word"))
-              return <FileText size={16} className="text-teal-500" />;
-            return <File size={16} className="text-zinc-500" />;
-          };
-          return (
-            <a
-              key={i}
-              href={a.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex items-center gap-2 px-3 py-2 bg-white/30 hover:bg-white/50 dark:hover:bg-white/20 rounded-lg transition-colors"
-            >
-              {getFileIcon()}
-              <span className="text-xs truncate max-w-[120px]">
-                {a.fileName}
-              </span>
-            </a>
-          );
-        })}
-      </div>
-    );
+  const openThread = (root, conversation) => {
+    if (conversation && conversation.id !== activeConvId) openConversation(conversation.id, conversation);
+    setTouchActions(null);
+    threads.select(root);
   };
 
   // ── Render ────────────────────────────────────────────────────────────
 
   return (
-    <div className="flex h-full max-h-full min-h-0 gap-4 pl-4 overflow-hidden">
+    <div className="relative flex h-full max-h-full min-h-0 gap-4 md:pl-4 overflow-hidden">
       {/* Sidebar - Floating Glass Card */}
-      <div className="w-72 lg:w-80 flex flex-col backdrop-blur-xl rounded-3xl overflow-hidden hidden md:flex shrink-0 border border-white/30 dark:border-white/10 shadow-lg shadow-black/5">
+      <div className={`w-full min-[980px]:w-72 lg:w-80 flex-col backdrop-blur-xl rounded-3xl overflow-hidden shrink-0 border border-white/30 dark:border-white/10 shadow-lg shadow-black/5 ${activeConvId ? "hidden min-[980px]:flex" : "flex"}`}>
         <div className="p-4 border-b border-white/30 dark:border-white/10 shrink-0">
           <div className="flex items-center justify-between mb-4">
             <h1 className="text-2xl font-bold text-zinc-900 dark:text-white">
@@ -3182,6 +3121,12 @@ export default function Messages() {
             />
           </div>
 
+          <button onClick={() => setConvTab(convTab === "threads" ? "active" : "threads")}
+            aria-label={t("threads.title")} aria-pressed={convTab === "threads"}
+            className="mt-3 flex items-center gap-2 w-full px-3 py-2 rounded-xl text-sm font-semibold text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/10 aria-pressed:bg-emerald-500/15">
+            <MessagesSquare size={20} strokeWidth={1.75} />{t("threads.title")}
+            {threads.unread && <span title={t("threads.unread")} className="ml-auto rounded-full bg-emerald-500 w-2 h-2" />}
+          </button>
           {/* Tabs: Tất cả / Đã lưu trữ */}
           <div className="flex gap-1.5 mt-3 p-1 bg-white/40 dark:bg-white/5 rounded-2xl border border-white/25 dark:border-white/10">
             <button
@@ -3215,6 +3160,9 @@ export default function Messages() {
           </div>
         </div>
 
+        {convTab === "threads" ? (
+          <ThreadList uid={currentUser.id} revision={threads.revision} onOpen={openThread} selected={threads.selected?.id} />
+        ) : <>
         {searchQ.trim() && searchResults.length > 0 && (
           <div className="border-b border-white/30 dark:border-white/10">
             <p className="text-xs font-bold text-zinc-600 dark:text-zinc-400 px-4 py-2">
@@ -3286,10 +3234,11 @@ export default function Messages() {
             />
           ))}
         </div>
+        </>}
       </div>
 
       {/* Chat area - Floating Glass Card */}
-      <div className="flex-1 flex flex-col backdrop-blur-xl rounded-3xl overflow-hidden border border-white/30 dark:border-white/10 shadow-lg shadow-black/5 min-h-0">
+      <div className={`min-w-0 flex-1 flex-col backdrop-blur-xl rounded-3xl overflow-hidden border border-white/30 dark:border-white/10 shadow-lg shadow-black/5 min-h-0 ${activeConvId ? "flex" : "hidden min-[980px]:flex"}`}>
         {!activeConvId ? (
           <div className="flex-1 flex flex-col items-center justify-center text-center px-6">
             <MessageCircle
@@ -3335,8 +3284,12 @@ export default function Messages() {
             )}
 
             {/* Header */}
-            <div className="bg-white/60 dark:bg-white/5 backdrop-blur-xl border-b border-white/20 dark:border-white/10 px-4 lg:px-8 py-3 flex items-center justify-between sticky top-0 z-10 shrink-0">
+            <div className="bg-white/60 dark:bg-white/5 backdrop-blur-xl border-b border-white/20 dark:border-white/10 px-2 xl:px-4 py-3 flex items-center justify-between sticky top-0 z-10 shrink-0">
               <div className="flex items-center gap-3 flex-1 min-w-0">
+                <button className="min-[980px]:hidden p-1 text-zinc-700 dark:text-zinc-200"
+                  title={t("threads.backToList")} onClick={() => { threads.select(null); setActiveConvId(null); }}>
+                  <ArrowLeft size={20} />
+                </button>
                 {activeConv?.isGroup ? (
                   <GroupAvatar conversation={activeConv} size="md" />
                 ) : (
@@ -3365,7 +3318,7 @@ export default function Messages() {
                   </p>
                 </div>
               </div>
-              <div className="flex gap-1 shrink-0">
+              <div className="flex gap-0 shrink-0 [&>button]:p-1 xl:[&>button]:p-2">
                 <button
                   onClick={() => setSearchMessagesOpen(true)}
                   className="p-2 rounded-xl hover:bg-white/50 dark:hover:bg-white/20 transition-colors"
@@ -3460,11 +3413,13 @@ export default function Messages() {
 
             {/* Messages scroll area */}
             <div
+              ref={messageListRef}
               className="flex-1 overflow-y-auto px-4 lg:px-8 py-4 space-y-1 min-h-0"
               onScroll={(e) => {
                 const el = e.target;
+                positionMessageActions(el);
                 isUserAtBottom.current =
-                  el.scrollHeight - el.scrollTop - el.clientHeight < 120;
+                  !pendingJump.current && el.scrollHeight - el.scrollTop - el.clientHeight < 120;
               }}
             >
               {loadingMsgs && (
@@ -3484,6 +3439,8 @@ export default function Messages() {
                 </div>
               )}
 
+              {history.first > 0 && <button disabled={paging} className="block mx-auto py-2 text-xs text-emerald-700 dark:text-emerald-400"
+                onClick={() => loadMainPage(history.first - 1)}>{t("threads.olderMain")}</button>}
               {messages.map((msg, idx) => {
                 const isMe = msg.senderId === currentUser.id;
                 const prevMsg = messages[idx - 1];
@@ -3565,49 +3522,23 @@ export default function Messages() {
                         </div>
                       ) : (
                         <div
+                          data-own={isMe || undefined}
+                          onClick={event => {
+                            if (window.matchMedia("(hover: none)").matches && !event.target.closest("a, button, video"))
+                              setTouchActions(touchActions === msg.id ? null : msg.id);
+                          }}
+                          onMouseEnter={() =>
+                            positionMessageActions(messageListRef.current)
+                          }
                           className={
-                            "group relative px-3.5 py-2.5 rounded-2xl " +
+                            "message-bubble group max-w-full [overflow-wrap:anywhere] relative px-3.5 py-2.5 rounded-2xl " +
                             (isMe
                               ? "bg-gradient-to-r from-emerald-600 to-teal-600 text-white"
                               : "bg-white/80 dark:bg-white/10 text-zinc-900 dark:text-white") +
                             (isDeleted ? " opacity-60" : "")
                           }
                         >
-                          {/* Text content */}
-                          {msg.content && (
-                            <p
-                              className={
-                                "text-sm break-words whitespace-pre-wrap" +
-                                (isDeleted ? " italic text-opacity-70" : "")
-                              }
-                            >
-                              {msg.content}
-                            </p>
-                          )}
-
-                          {/* Shared post preview */}
-                          {msg.messageType === "POST" && (
-                            <div className="mt-2">
-                              <SharedPostCard
-                                sharedPost={msg.sharedPost}
-                                sharedPostId={msg.sharedPostId}
-                                error={!msg.sharedPost && msg.sharedPostId}
-                              />
-                            </div>
-                          )}
-
-                          {/* Attachments */}
-                          {renderMessageAttachments(msg)}
-                          {msg.editedAt && !isDeleted && (
-                            <span
-                              className={
-                                "text-[10px] mt-0.5 block " +
-                                (isMe ? "text-emerald-200" : "text-zinc-400")
-                              }
-                            >
-                              {t("messages.edited")}
-                            </span>
-                          )}
+                          <MessageBody msg={msg} isMe={isMe} />
 
                           {/* Reactions display */}
                           {msg.reactions &&
@@ -3652,13 +3583,13 @@ export default function Messages() {
                           {/* Hover actions */}
                           {!isDeleted && (
                             <div
-                              className={
-                                "absolute " +
-                                (isMe
-                                  ? "right-full mr-1.5"
-                                  : "left-full ml-1.5") +
-                                " top-0 hidden group-hover:flex gap-0.5 items-center bg-white/80 dark:bg-zinc-800/80 backdrop-blur-md px-1.5 py-1 rounded-xl border border-white/30 dark:border-white/10 shadow-lg shadow-black/10"
+                              data-open={
+                                touchActions === msg.id ||
+                                reactionsModal.messageId === msg.id ||
+                                forwardModal.messageId === msg.id ||
+                                undefined
                               }
+                              className="message-actions absolute hidden group-hover:flex gap-0.5 items-center bg-white/80 dark:bg-zinc-800/80 backdrop-blur-md px-1.5 py-1 rounded-xl border border-white/30 dark:border-white/10 shadow-lg shadow-black/10"
                             >
                               <button
                                 onClick={() =>
@@ -3672,6 +3603,12 @@ export default function Messages() {
                               >
                                 <Smile size={18} />
                               </button>
+                              {!isChatBlocked && <button
+                                onClick={() => openThread(msg)}
+                                title={t("threads.replyInThread")} aria-label={t("threads.replyInThread")}
+                                className="p-1 rounded text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/15">
+                                <MessagesSquare size={16} strokeWidth={1.75} />
+                              </button>}
                               <button
                                 onClick={() =>
                                   setReplyingTo({
@@ -3754,6 +3691,7 @@ export default function Messages() {
                         </div>
                       )}
 
+                      {!isChatBlocked && <ThreadSummary msg={msg} conversation={activeConv} onOpen={() => openThread(msg)} />}
                       {/* Timestamp + read receipt */}
                       <div
                         className={
@@ -3778,6 +3716,8 @@ export default function Messages() {
                 );
               })}
 
+              {history.last + 1 < history.total && <button disabled={paging} className="block mx-auto py-2 text-xs text-emerald-700 dark:text-emerald-400"
+                onClick={() => loadMainPage(history.last + 1)}>{t("threads.newerMain")}</button>}
               <div ref={messagesEndRef} />
             </div>
 
@@ -3927,7 +3867,7 @@ export default function Messages() {
                       : "Aa"
                   }
                   disabled={isChatBlocked || sending}
-                  className="flex-1 px-4 py-2.5 bg-white/50 dark:bg-white/5 rounded-full text-sm outline-none focus:ring-2 focus:ring-emerald-400/60 text-zinc-900 dark:text-zinc-100 border border-white/20 dark:border-white/10 transition-all disabled:opacity-50"
+                  className="min-w-0 flex-1 px-4 py-2.5 bg-white/50 dark:bg-white/5 rounded-full text-sm outline-none focus:ring-2 focus:ring-emerald-400/60 text-zinc-900 dark:text-zinc-100 border border-white/20 dark:border-white/10 transition-all disabled:opacity-50"
                   onKeyDown={(e) => {
                     if (e.key === "Enter" && !e.shiftKey) {
                       e.preventDefault();
@@ -3958,6 +3898,31 @@ export default function Messages() {
           </>
         )}
       </div>
+
+      <AnimatePresence mode="wait">
+        {threads.selected && !isChatBlocked && (
+          <ThreadPanel key={threads.selected.id} selected={threads.selected} uid={currentUser.id}
+            title={activeConv?.groupName || otherNickname || otherUser?.displayName}
+            modalOpen={groupManageModal || createGroupModal || reactionsModal.show || nicknameModal.show ||
+              searchMessagesOpen || callHistoryOpen || forwardModal.show || callState.active || !!editingMessageId}
+            close={() => threads.select(null)}
+            jump={() => {
+              const target = threads.selected;
+              threads.select(null);
+              setTimeout(() => {
+                if (activeConvIdRef.current === target.conversationId) handleSelectSearchResult(target);
+              }, 200);
+            }}
+            reload={threads.reload}
+            syncRoot={root => {
+              threads.select(prev => prev?.id === root.id ? root : prev);
+              setMessages(prev => prev.map(msg => msg.id === root.id ? root : msg));
+            }} />
+        )}
+      </AnimatePresence>
+      {threads.notice && <div role="status" className="absolute z-40 top-3 right-3 max-w-[90%] rounded-2xl border border-emerald-500/20 bg-white/95 dark:bg-zinc-900/95 shadow-lg px-4 py-3 text-sm text-zinc-900 dark:text-zinc-100">
+        {t("threads.notification", { name: threads.notice.sender })}
+      </div>}
 
       {/* Reaction picker modal */}
       {reactionsModal.show && (

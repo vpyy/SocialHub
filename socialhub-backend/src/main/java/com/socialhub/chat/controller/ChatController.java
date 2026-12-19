@@ -74,7 +74,9 @@ public class ChatController {
             @AuthenticationPrincipal String userId,
             @RequestParam(defaultValue = "0")  int page,
             @RequestParam(defaultValue = "50") int size,
-            @RequestParam(required = false)    String after) {
+            @RequestParam(required = false)    String after,
+            @RequestParam(required = false)    String anchor,
+            @RequestParam(defaultValue = "false") boolean latest) {
 
         if (after != null && !after.isBlank()) {
             // Sync missed messages after reconnect
@@ -82,7 +84,7 @@ public class ChatController {
                     chatService.getMessagesAfter(id, userId, after, size), "OK"));
         }
         return ResponseEntity.ok(ApiResponse.success(
-                chatService.getMessages(id, userId, page, size), "OK"));
+                chatService.getMessages(id, userId, page, size, latest, anchor), "OK"));
     }
 
     /** POST /api/conversations/{id}/messages — send message (supports attachments[]) */
@@ -90,7 +92,7 @@ public class ChatController {
     public ResponseEntity<ApiResponse<MessageDto>> sendMessage(
             @PathVariable String id,
             @AuthenticationPrincipal String userId,
-            @RequestBody SendMessageRequest req) {
+            @Valid @RequestBody SendMessageRequest req) {
 
         MessageDto dto = chatService.sendMessage(id, userId, req);
         return ResponseEntity.status(HttpStatus.CREATED)
@@ -114,7 +116,7 @@ public class ChatController {
             @PathVariable String messageId,
             @AuthenticationPrincipal String userId) {
 
-        chatService.deleteMessage(messageId, userId);
+        chatService.deleteMessage(id, messageId, userId);
         return ResponseEntity.ok(ApiResponse.success(null, "Tin nhắn đã xóa"));
     }
 
@@ -126,7 +128,7 @@ public class ChatController {
             @AuthenticationPrincipal String userId,
             @Valid @RequestBody EditMessageRequest req) {
 
-        MessageDto dto = chatService.editMessage(messageId, userId, req);
+        MessageDto dto = chatService.editMessage(id, messageId, userId, req);
         return ResponseEntity.ok(ApiResponse.success(dto, "Tin nhắn đã được cập nhật"));
     }
 
@@ -151,7 +153,7 @@ public class ChatController {
             @AuthenticationPrincipal String userId,
             @Valid @RequestBody AddReactionRequest req) {
 
-        MessageDto dto = chatService.addReaction(messageId, userId, req);
+        MessageDto dto = chatService.addReaction(id, messageId, userId, req);
         return ResponseEntity.ok(ApiResponse.success(dto, "Phản ứng đã thêm"));
     }
 
@@ -165,7 +167,7 @@ public class ChatController {
             @PathVariable String messageId,
             @AuthenticationPrincipal String userId) {
 
-        MessageDto dto = chatService.removeReaction(messageId, userId);
+        MessageDto dto = chatService.removeReaction(id, messageId, userId);
         return ResponseEntity.ok(ApiResponse.success(dto, "Phản ứng đã xóa"));
     }
 
@@ -245,7 +247,7 @@ public class ChatController {
             @PathVariable String messageId,
             @AuthenticationPrincipal String userId) {
 
-        chatService.unsendMessage(messageId, userId);
+        chatService.unsendMessage(id, messageId, userId);
         return ResponseEntity.ok(ApiResponse.success(null, "Tin nhắn đã thu hồi"));
     }
 
@@ -257,7 +259,7 @@ public class ChatController {
             @AuthenticationPrincipal String userId,
             @Valid @RequestBody ForwardMessageRequest req) {
 
-        chatService.forwardMessage(messageId, userId, req.getTargetConversationIds());
+        chatService.forwardMessage(id, messageId, userId, req.getTargetConversationIds());
         return ResponseEntity.ok(ApiResponse.success(null, "Tin nhắn đã chuyển tiếp"));
     }
 

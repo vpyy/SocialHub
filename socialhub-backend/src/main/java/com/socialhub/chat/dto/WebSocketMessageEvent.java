@@ -44,6 +44,7 @@ public class WebSocketMessageEvent {
     
     private String type; // Event type
     private String conversationId;
+    private String threadRootId;
     private MessageDto message; // For new/edited messages
     private String messageId; // For deleted/unsent/reaction/pinned events
     private Map<String, Object> data; // Additional event data

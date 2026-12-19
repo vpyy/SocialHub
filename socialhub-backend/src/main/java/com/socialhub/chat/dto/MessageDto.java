@@ -47,6 +47,9 @@ public class MessageDto {
     private String voiceUrl;
     private Long voiceDuration;  // ms
 
+    private String threadRootId;
+    private ThreadSummary thread;
+
     // Reply feature
     private String replyToMessageId;
     private MessageDto replyToMessage;  // embedded original message
@@ -55,6 +58,7 @@ public class MessageDto {
     private boolean isPinned;
 
     // Delete for everyone
+    @com.fasterxml.jackson.annotation.JsonProperty("isDeletedForEveryone")
     private boolean isDeletedForEveryone;
 
     // Single file upload (legacy)

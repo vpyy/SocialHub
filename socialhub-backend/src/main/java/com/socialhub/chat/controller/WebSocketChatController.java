@@ -3,6 +3,7 @@ package com.socialhub.chat.controller;
 import com.socialhub.chat.dto.PresenceEvent;
 import com.socialhub.chat.dto.TypingEvent;
 import com.socialhub.chat.service.PresenceService;
+import com.socialhub.chat.service.ThreadService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.messaging.handler.annotation.DestinationVariable;
@@ -24,6 +25,7 @@ import java.util.List;
 public class WebSocketChatController {
     
     private final SimpMessagingTemplate messagingTemplate;
+    private final ThreadService threads;
     private final PresenceService presenceService;
     
     /**
@@ -41,11 +43,7 @@ public class WebSocketChatController {
         // Set userId from authenticated principal
         event.setUserId(userId);
         
-        // Broadcast to conversation topic
-        messagingTemplate.convertAndSend(
-                "/topic/conversation/" + event.getConversationId() + "/typing",
-                event
-        );
+        threads.typing(userId, event);
     }
     
     /**

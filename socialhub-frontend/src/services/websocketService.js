@@ -66,11 +66,15 @@ class WebSocketService {
         login: this.userId,
         Authorization: `Bearer ${token}`,
       },
+      beforeConnect: () => {
+        if (this.client) this.client.connectHeaders.Authorization = 'Bearer ' + localStorage.getItem('token')
+      },
       reconnectDelay: RECONNECT_DELAY_MS,
       onConnect: (frame) => this._onConnected(frame),
       onStompError: (frame) => this._onError(frame),
       onDisconnect: () => this._onDisconnected(),
       onWebSocketClose: () => {
+        this.connected = false
         if (!this._manuallyDisconnected) {
           console.warn('[WS] WebSocket closed, will reconnect...')
         }
@@ -198,8 +202,8 @@ class WebSocketService {
 
   // ── Send helpers ──────────────────────────────────────────────────────
 
-  sendTyping(conversationId, typing) {
-    this.publish('/app/chat/typing', { conversationId, typing })
+  sendTyping(conversationId, typing, threadRootId = null) {
+    this.publish('/app/chat/typing', { conversationId, typing, threadRootId })
   }
 
   publish(destination, body) {

@@ -120,6 +120,69 @@
   .post-card {
     @apply p-5 bg-white/80 dark:bg-zinc-900/75 border border-zinc-200/70 dark:border-zinc-800/80 rounded-2xl hover:bg-zinc-50 dark:hover:bg-zinc-900 transition-colors;
   }
+
+  @media (hover: hover) {
+    /* Bridge the rounded corners and diagonal paths from short messages. */
+    .message-bubble:hover {
+      @apply z-20;
+    }
+
+    .message-bubble:hover::before {
+      content: "";
+      @apply absolute -z-10 -top-4 h-14;
+      width: var(--actions-width, 0px);
+      clip-path: polygon(0 0, 100% 0, 1rem 100%, 0 100%);
+    }
+
+    .message-bubble::before,
+    .message-actions {
+      left: var(--actions-offset, 0px);
+    }
+
+    .message-bubble[data-own]::before,
+    .message-bubble[data-own] > .message-actions {
+      left: auto;
+      right: var(--actions-offset, 0px);
+    }
+
+    .message-bubble[data-own]::before {
+      @apply -scale-x-100;
+    }
+
+    .message-actions {
+      @apply z-20 w-max overflow-x-auto;
+      bottom: calc(100% - 2px);
+    }
+
+    .message-bubble[data-below]::before {
+      @apply top-auto -bottom-4 -scale-y-100;
+    }
+
+    .message-bubble[data-below] > .message-actions {
+      bottom: auto;
+      top: calc(100% - 2px);
+    }
+
+    .message-actions[data-open] {
+      display: flex;
+    }
+
+    .message-actions > button {
+      @apply shrink-0;
+    }
+  }
+
+  @media (hover: none) {
+    .message-bubble > .message-actions {
+      display: none;
+    }
+    .message-bubble > .message-actions[data-open] {
+      @apply flex z-20 w-max max-w-[75vw] overflow-x-auto top-full left-0;
+    }
+    .message-bubble[data-own] > .message-actions[data-open] {
+      @apply left-auto right-0;
+    }
+  }
 }
 
 /* Animation for Create Post Modal */

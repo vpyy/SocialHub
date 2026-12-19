@@ -1,5 +1,6 @@
 package com.socialhub.websocket.config;
 
+import com.socialhub.chat.repository.ConversationRepository;
 import com.socialhub.auth.util.JwtTokenProvider;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -45,6 +46,7 @@ import java.util.List;
 @RequiredArgsConstructor
 public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
 
+    private final ConversationRepository conversations;
     private final JwtTokenProvider jwtTokenProvider;
 
     @Value("${app.websocket.allowed-origins:http://localhost:5173,http://localhost:5174,http://localhost:3000}")
@@ -74,7 +76,7 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
 
     @Override
     public void configureClientInboundChannel(ChannelRegistration registration) {
-        registration.interceptors(new StompAuthorizationInterceptor(jwtTokenProvider));
+        registration.interceptors(new StompAuthorizationInterceptor(jwtTokenProvider, conversations));
     }
 
     /**
@@ -85,7 +87,10 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
 
         private final JwtTokenProvider jwtTokenProvider;
 
-        public StompAuthorizationInterceptor(JwtTokenProvider jwtTokenProvider) {
+        private final ConversationRepository conversations;
+
+        public StompAuthorizationInterceptor(JwtTokenProvider jwtTokenProvider, ConversationRepository conversations) {
+            this.conversations = conversations;
             this.jwtTokenProvider = jwtTokenProvider;
         }
 
@@ -103,12 +108,14 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
             switch (command) {
                 case CONNECT:
                     handleConnect(message, accessor);
+                    if (accessor.getUser() == null) return null;
                     break;
                 case SUBSCRIBE:
-                    handleSubscribe(message, accessor);
+                    if (!canSubscribe(accessor)) return null;
                     break;
                 case SEND:
-                    handleSend(message, accessor);
+                    if (accessor.getUser() == null || accessor.getDestination() == null
+                            || !accessor.getDestination().startsWith("/app/")) return null;
                     break;
                 default:
                     break;
@@ -162,70 +169,16 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
          * - Allow /topic/conversation/{id}/** (for authorized members)
          * - Log unauthorized attempts
          */
-        private void handleSubscribe(Message<?> message, StompHeaderAccessor accessor) {
-            try {
-                Object principal = accessor.getUser();
-                if (principal == null) {
-                    log.warn("[WebSocket:SUBSCRIBE] Not authenticated");
-                    return;
-                }
-
-                String userId = (String) ((Authentication) principal).getPrincipal();
-                String destination = accessor.getDestination();
-
-                // Allow /user/queue/** (auto-routed to this user)
-                if (destination != null && destination.startsWith("/user/queue/")) {
-                    log.debug("[WebSocket:SUBSCRIBE] User {} subscribing to personal queue: {}", userId, destination);
-                    return;
-                }
-
-                // Allow /topic/notifications/** for this user and broadcast
-                if (destination != null && (destination.equals("/topic/notifications/" + userId) || destination.equals("/topic/notifications/broadcast"))) {
-                    log.debug("[WebSocket:SUBSCRIBE] User {} subscribing to personal/broadcast notifications: {}", userId, destination);
-                    return;
-                }
-
-                // Allow /topic/conversation/{id}/** (would need to check membership)
-                if (destination != null && destination.startsWith("/topic/conversation/")) {
-                    log.info("[WebSocket:SUBSCRIBE] User {} subscribing to conversation: {}", userId, destination);
-                    // TODO: Validate user is member of conversation {id}
-                    return;
-                }
-
-                // Log all other subscription attempts (should not reach here normally)
-                log.warn("[WebSocket:SUBSCRIBE] User {} attempted subscription to unauthorized: {}", userId, destination);
-
-            } catch (Exception e) {
-                log.error("[WebSocket:SUBSCRIBE] Authorization error: {}", e.getMessage());
-            }
-        }
-
-        /**
-         * Handle SEND: validate destination must be /app/**
-         */
-        private void handleSend(Message<?> message, StompHeaderAccessor accessor) {
-            try {
-                Object principal = accessor.getUser();
-                if (principal == null) {
-                    log.warn("[WebSocket:SEND] Not authenticated");
-                    return;
-                }
-
-                String userId = (String) ((Authentication) principal).getPrincipal();
-                String destination = accessor.getDestination();
-
-                // Allow /app/** (application endpoints)
-                if (destination != null && destination.startsWith("/app/")) {
-                    log.debug("[WebSocket:SEND] User {} sending to: {}", userId, destination);
-                    return;
-                }
-
-                // Log unauthorized send attempts
-                log.warn("[WebSocket:SEND] User {} attempted unauthorized send to: {}", userId, destination);
-
-            } catch (Exception e) {
-                log.error("[WebSocket:SEND] Authorization error: {}", e.getMessage());
-            }
+        private boolean canSubscribe(StompHeaderAccessor accessor) {
+            if (accessor.getUser() == null || accessor.getDestination() == null) return false;
+            String uid = accessor.getUser().getName();
+            String dest = accessor.getDestination();
+            if (dest.matches("/user/queue/[a-zA-Z0-9_-]+")
+                    || dest.equals("/topic/notifications/" + uid)
+                    || dest.equals("/topic/notifications/broadcast")) return true;
+            if (!dest.matches("/topic/conversation/[a-zA-Z0-9_-]+/typing")) return false;
+            return conversations.findById(dest.split("/")[3])
+                    .filter(c -> c.getParticipantIds().contains(uid)).isPresent();
         }
     }
 }

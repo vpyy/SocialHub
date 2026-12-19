@@ -14,6 +14,7 @@ import lombok.NoArgsConstructor;
 @Builder
 public class TypingEvent {
     private String conversationId;
+    private String threadRootId;
     private String userId;
     private boolean typing;
 }
